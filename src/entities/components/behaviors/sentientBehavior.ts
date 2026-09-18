@@ -15,6 +15,12 @@ import { BaseBehavior } from "./baseBehavior.ts";
 const FLEE_DISTANCE = 15;
 const HURT_DISTANCE = 1;
 
+/** How long a drift lasts, and how long the pause between drifts is. */
+const WANDER_MIN_MS = 1_000;
+const WANDER_SPAN_MS = 3_000;
+const REST_MIN_MS = 1_000;
+const REST_SPAN_MS = 2_000;
+
 /**
  * Wander, chase, flee — the state machine `sentient.js` implemented, with
  * disposition as a collaborator rather than a mixin.
@@ -110,24 +116,45 @@ export class SentientBehavior extends BaseBehavior {
     return this.self.attention.filter(events);
   }
 
-  /** Start drifting; species call this from setup or on a schedule. */
+  /**
+   * Start drifting. Species kick this off once; from then on it sustains
+   * itself, alternating drift and rest the way `sentient.js` did.
+   */
   wander(): void {
     if (this.mood.kind !== "idle") {
       return;
     }
     const step = this.self.pathing.wander(this.self.pathingContext);
     if (!step) {
+      // Boxed in for the moment. Try again rather than idling forever, which
+      // is what the original did by dropping the schedule here.
+      this.restThenWander();
       return;
     }
     this.mood = wandering(step);
     this.self.movement.start(step[0], step[1]);
+    this.self.schedule(
+      () => this.stopWandering(),
+      WANDER_MIN_MS + this.self.rng.uniform() * WANDER_SPAN_MS,
+    );
   }
 
   stopWandering(): void {
-    if (this.mood.kind === "wandering") {
-      this.mood = IDLE;
-      this.self.movement.stop();
+    // Queue the next drift regardless: if something more urgent has taken
+    // over, `wander` no-ops until we are idle again.
+    this.restThenWander();
+    if (this.mood.kind !== "wandering") {
+      return;
     }
+    this.mood = IDLE;
+    this.self.movement.stop();
+  }
+
+  private restThenWander(): void {
+    this.self.schedule(
+      () => this.wander(),
+      REST_MIN_MS + this.self.rng.uniform() * REST_SPAN_MS,
+    );
   }
 
   /** Drop attention on anything no longer in view. */
