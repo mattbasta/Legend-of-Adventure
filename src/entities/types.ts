@@ -1,0 +1,131 @@
+/**
+ * Shared vocabulary for the entity system.
+ *
+ * See docs/entity-system.md. This is the redesign that replaces the phase-4
+ * hook chain in src/entities/npc/; both live side by side until the migration
+ * completes.
+ */
+import type { Event } from "../events.ts";
+import type { EntityType } from "../types.ts";
+import type { Disposition } from "./components/dispositions/disposition.ts";
+import type { Entity } from "./entity.ts";
+
+export type EntityId = string;
+
+/**
+ * Groups whose members never *target* each other. Factions do not affect
+ * damage: a zombie caught by another zombie's swing still takes it, which is
+ * what makes same-species brawls possible.
+ */
+export const Faction = {
+  undead: "undead",
+} as const;
+export type Faction = (typeof Faction)[keyof typeof Faction];
+
+export interface Blow {
+  readonly damage: number;
+  readonly weapon: string | null;
+}
+
+/** Every inbound event names its cause, which is what attention filters on. */
+export interface Sourced {
+  readonly source: EntityId;
+}
+
+/**
+ * A blow was struck somewhere nearby.
+ *
+ * There is deliberately no separate "witnessed" event: whether a swing landed
+ * is a question about the *receiver's* hitbox, not about the event, so it is
+ * answered by `entity.hitsMe(event)` rather than by two event types that
+ * would otherwise have to be kept in sync.
+ */
+export interface AttackEvent extends Sourced {
+  readonly x: number;
+  readonly y: number;
+  readonly blow: Blow;
+}
+
+export interface HeardEvent extends Sourced {
+  readonly x: number;
+  readonly y: number;
+  readonly message: string;
+}
+
+export interface DepartedEvent extends Sourced {}
+
+/** One tick's worth of discrete events, grouped by kind. */
+export interface EventBatch {
+  readonly departed: readonly DepartedEvent[];
+  readonly attacks: readonly AttackEvent[];
+  readonly heard: readonly HeardEvent[];
+}
+
+/** What one entity can see of another. Pulled, never pushed. */
+export interface Sighting {
+  readonly eid: EntityId;
+  readonly type: EntityType;
+  readonly faction: Faction | null;
+  readonly x: number;
+  readonly y: number;
+  readonly distance: number;
+}
+
+/** A read-only view of the region, consistent for the duration of a tick. */
+export interface RegionView {
+  entitiesWithin(x: number, y: number, radius: number): readonly Sighting[];
+  find(eid: EntityId): Sighting | null;
+}
+
+/** What an entity needs from the region it lives in. */
+export interface EntityHost {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  broadcast(event: Event): void;
+  add(entity: Entity): void;
+  remove(entity: Entity): void;
+  spawn(type: EntityType, x: number, y: number): EntityId;
+  view(): RegionView;
+}
+
+/** A fixed value, or a set to pick from once at spawn. */
+export type PerInstance<T> = T | readonly T[];
+
+export interface SpeciesTraits {
+  readonly health: number;
+  readonly size: readonly [width: number, height: number];
+  readonly speed: number;
+  readonly proto: "avatar" | "animal";
+  /** A list is resolved once at spawn, so sprites never flicker. */
+  readonly image: PerInstance<string>;
+  readonly nametag?: PerInstance<string>;
+  readonly faction?: Faction;
+  readonly weapon?: string;
+  readonly hurtParticle: string;
+  readonly disposition: Disposition;
+}
+
+/** The client-facing description, merged into `add` and `epu` frames. */
+export interface EntityDescription {
+  readonly proto?: "avatar" | "animal";
+  readonly image?: string;
+  readonly speed?: number;
+  readonly nametag?: string;
+  readonly movement?: string | null;
+  readonly clip?: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+  };
+}
+
+export type Axis = -1 | 0 | 1;
+/** A single step in one of the eight directions. */
+export type Step = readonly [dx: Axis, dy: Axis];
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}

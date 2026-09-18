@@ -265,6 +265,50 @@ pathological broadcaster cannot grow memory without bound. That is the
 runaway-event guard the Go version lacked, made explicit rather than hoped
 for.
 
+## Where validation belongs
+
+Inbound **wire** frames are parsed with Zod, at the boundary, today:
+`src/protocol.ts` for client commands and `src/eventParsing.ts` for event
+bodies. That is the trust boundary and it stays schema-backed.
+
+Inbox events are **not** parsed. They are built by `Entity.receive()` from an
+already-validated wire event plus server-side facts, so a schema there would
+be checking our own code's output against our own code's expectations — which
+the compiler already does statically, for free. The cost is not the reason:
+measured, Zod manages ~8M parses/sec against ~54M object literals, and a busy
+region produces a few thousand events/sec. It is simply validating the wrong
+thing. A tested translation function catches translation bugs once; a runtime
+parse re-checks a settled fact forever.
+
+Two futures would change that, and the design deliberately leaves room:
+
+- **Multiple communicating server instances.** Peers are semi-trusted, so a
+  schema genuinely suffices — the risk is version skew, not malice. No
+  retrofit is needed: cross-instance traffic would be the same wire frames the
+  client speaks, which are already parsed at the existing boundary.
+- **Accepting events originated by the player client.** Hostile input, where a
+  schema is necessary but nowhere near sufficient: it would happily accept a
+  `dak` whose source is another player's eid, or a `ded` for an entity the
+  sender does not control. That needs an authorization layer binding every
+  event to the connection that sent it. Today the property holds implicitly —
+  clients may only send the six verbs in `parseClientCommand`, and the server
+  synthesizes every event itself. Giving that up should be a deliberate act.
+
+What keeps both doors open is that inbox payloads are plain, JSON-round-
+trippable data. That is not automatic: `Event.origin` used to be a live
+`Entity` reference, which made events structurally untransmittable. It is now
+`EventOrigin { eid }`. **Keep event payloads free of live object references**,
+and a schema can be written mechanically whenever one is wanted.
+
+Validating hand-authored **content** is a separate question with a different
+answer. `SpeciesTraits` records are written by hand, and TypeScript checks
+their shape but not their values: nothing stops `health: -5`, `size: [0, 0]`,
+or an empty `image: []` — which resolves to `undefined` through the
+per-instance picker and spawns an entity with no sprite, silently. A schema
+validated **once at module load** catches that at startup rather than in-game,
+costs roughly ten parses at boot and nothing per event, and matters more as
+the species count goes from one to ten.
+
 ## Damage is unconditional; targeting is a policy
 
 A deliberate divergence from **both** ancestors, in favour of emergent
