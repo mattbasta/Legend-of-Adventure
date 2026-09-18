@@ -97,15 +97,23 @@ lifting it into a component.
 
 ## Components
 
-| Component   | Base                   | Specializations                     | Attached at        |
-| ----------- | ---------------------- | ----------------------------------- | ------------------ |
-| `Movement`  | `WalkingMovement`      | (`FlyingMovement`, if ether lands)  | `Animat`           |
-| `Vitals`    | `Vitals`               | —                                   | `Animat`           |
-| `Pathing`   | `VectorFieldPathing`   | `AStarPathing`                      | `Sentient`         |
-| `Behavior`  | `SentientBehavior`     | `GuardBehavior`, `SummonerBehavior` | `Sentient`         |
-| `Attention` | `Attention`            | —                                   | `Sentient`         |
-| `Speech`    | `Speech` (output only) | `ConversationalSpeech` (in + out)   | `Undead`, `Person` |
-| `Inventory` | existing `Inventory`   | —                                   | `Player`, `Chest`  |
+| Component     | Base                   | Specializations                               | Attached at        |
+| ------------- | ---------------------- | --------------------------------------------- | ------------------ |
+| `Movement`    | `WalkingMovement`      | (`FlyingMovement`, if ether lands)            | `Animat`           |
+| `Vitals`      | `Vitals`               | —                                             | `Animat`           |
+| `Disposition` | `Disposition`          | `Peaceful`/`Hostile`/`Neutral`/`Inert`, …     | `Animat` (traits)  |
+| `Pathing`     | `VectorFieldPathing`   | `AStarPathing`                                | `Sentient`         |
+| `Behavior`    | `SentientBehavior`     | `ChildBehavior`, `GuardBehavior`, `Summoner…` | `Sentient`         |
+| `Attention`   | `Attention`            | —                                             | `Sentient`         |
+| `Speech`      | `Speech` (output only) | `ConversationalSpeech` (in + out)             | `Undead`, `Person` |
+| `Inventory`   | existing `Inventory`   | —                                             | `Player`, `Chest`  |
+
+Disposition is the one component an entity does not construct. It arrives in
+the species' traits record, which is a module-level constant — so **every
+sheep in the world shares one `Peaceful` instance**. Dispositions must
+therefore stay stateless: they answer questions about a sighting, and anything
+they would want to remember belongs in the asking entity's `Attention` or
+`Behavior`. Nothing else in the table is shared this way.
 
 Three Python diamonds dissolve into this table, which is the main evidence
 that the split is cut in the right place:
@@ -132,41 +140,72 @@ event and self-destructs on the right hit, and that is the whole story.
 full A\* while animals used the vector field; that override becomes a
 different component rather than a method interception.
 
-## Disposition is data, not a class
+## Disposition is a collaborator, not a base class
 
 The otto `hostile` / `neutral` / `peaceful` mixins contain almost nothing:
 `hostile` is `doesAttack: true`, `attacked → chase`, `seenEntity → chase`;
 `neutral` is the same minus `seenEntity`; `peaceful` is `attacked → flee`.
-Three flags:
+
+The bully proves this cannot be a layer of the entity tree. It is declared
+`['npc', 'peaceful']` yet implements `seenEntity → chase` filtered to
+children: a peaceful thing that hunts one specific type. The child is its
+mirror image — peaceful, and additionally terrified of bullies on sight. Both
+are "peaceful, plus a reaction to seeing one particular thing", and
+"peaceful" and "hunts children" are not two points on one axis.
+
+So disposition is a small hierarchy of its own, off to the side, answering
+two questions:
 
 ```ts
-interface Disposition {
-  readonly attacksOnSight: boolean;
-  readonly onThreat: "flee" | "retaliate" | "ignore";
-  readonly targets: (ref: Sighting) => boolean;
+abstract class Disposition {
+  /** Whether seeing anything can change this entity's mind at all. */
+  abstract readonly watchful: boolean;
+  /** How seeing `ref` makes us feel, or null for indifference. */
+  abstract regards(ref: Sighting): Reaction | null;
+  /** The mood to adopt on being hurt, or null to carry on regardless. */
+  abstract threatened(attacker: EntityId): Reaction | null;
 }
 ```
 
-The bully proves this has to be data. It is declared `['npc', 'peaceful']`
-yet implements `seenEntity → chase` filtered to children: a peaceful thing
-that hunts one specific type. No single-inheritance disposition class can
-express that; a record can:
+Between them these cover every `seenEntity` and `attacked` hook the otto
+species wrote, and no species implements either one: the behavior asks the
+two questions and the disposition answers them.
 
-| Species     | attacksOnSight | onThreat  | targets                          |
-| ----------- | -------------- | --------- | -------------------------------- |
-| Sheep       | no             | flee      | nothing                          |
-| Wolf        | yes            | retaliate | anything outside its faction     |
-| Zombie      | yes            | retaliate | `faction !== "undead"`           |
-| Death waker | no             | flee      | nothing (see `SummonerBehavior`) |
-| Soldier     | no             | retaliate | provoker; see below              |
-| Child       | no             | flee      | nothing                          |
-| Bully       | yes            | flee      | `type === "child"`               |
-| Homely      | no             | flee      | nothing                          |
-| Trader      | no             | flee      | nothing                          |
+`Reaction` is `Extract<Mood, { kind: "chasing" | "fleeing" }>` — the subset of
+moods another entity can provoke, since drifting and standing still are things
+an entity decides on its own, never things it decides _about_ someone.
+Returning a mood rather than a string keeps the switch that consumes one
+exhaustive, and narrowing to two arms stops that switch growing a meaningless
+"seeing you makes me wander" case.
+
+`watchful` is a flag rather than an empty `regards` purely for economy: most
+entities in a region are sheep, and a sheep that reacts to nothing it sees
+should not scan its surroundings every tick.
+
+| Species     | Disposition         | watchful | regards               | threatened |
+| ----------- | ------------------- | -------- | --------------------- | ---------- |
+| Sheep       | `Peaceful`          | no       | —                     | flee       |
+| Wolf        | `Hostile()`         | yes      | chase anything        | chase      |
+| Zombie      | `Hostile("undead")` | yes      | chase non-undead      | chase      |
+| Child       | `Skittish("bully")` | yes      | flee bullies in range | flee       |
+| Bully       | `Bullying("child")` | yes      | chase children        | flee       |
+| Player      | `Inert`             | no       | —                     | —          |
+| Death waker | `Peaceful`          | no       | —                     | flee       |
+| Soldier     | `Neutral`           | no       | —                     | chase      |
+| Homely      | `Peaceful`          | no       | —                     | flee       |
+| Trader      | `Peaceful`          | no       | —                     | flee       |
+
+`Skittish` and `Bullying` are both a dozen lines extending `Peaceful`, and
+differ only in which `Reaction` they return. What makes the bully a bully
+rather than a hostile is the half it does _not_ override: `threatened` still
+returns `FLEEING`, so the moment something fights back, it runs.
 
 Soldiers additionally retaliate on a _witnessed_ attack within 50 tiles,
-unless the attacker wields a soldier weapon — friendly-fire suppression,
-which is disposition logic, not a separate class.
+unless the attacker wields a soldier weapon. That is friendly-fire
+suppression, and it fits neither question above — it reacts to an event, not
+to a sighting or to being hurt. It belongs in a `GuardBehavior` override of
+`threatened(events)`, which already receives every blow struck nearby whether
+or not it landed.
 
 ## Perception is pulled, not pushed
 
@@ -374,3 +413,15 @@ anything else in the design changing. That would need care around latency (a
 tick-based server cannot block on a network round trip) and around untrusted
 player text reaching a model, but the component boundary is the right place
 for both.
+
+**Pathing takes one goal at a time.** The vector field's real interface was
+_staging_: `stagePathElements` let each layer of the hook chain add attractors
+and repellers, and the field summed all of them. `Pathing` collapses that to
+`toward(target)` / `away(threats)` / `wander()`, which is far easier to
+implement against and covers every case but one — a goal held _while_ fleeing.
+The child is the only species that had one: `child.js` staged a homeward
+attractor alongside its bully repellers, so a cornered child ran away and
+edged back toward the square at the same time. Here the homeward pull applies
+only to wandering. If a second case turns up, the fix is to restore staging as
+the `Pathing` interface (`step({ attractors, repellers })`) rather than to add
+a parameter to `away`.

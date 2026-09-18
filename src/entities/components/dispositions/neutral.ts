@@ -1,16 +1,16 @@
-import type { EntityId } from "../../types.ts";
-import { chasing, type Mood } from "../mood.ts";
+import type { EntityId, Sighting } from "../../types.ts";
+import { chasing, type Reaction } from "../mood.ts";
 import { Disposition } from "./disposition.ts";
 
 /** Minds its own business until provoked, then fights back. */
 export class Neutral extends Disposition {
-  override readonly attacksOnSight = false;
+  override readonly watchful: boolean = false;
 
-  override targets(): boolean {
-    return false;
+  override regards(_ref: Sighting): Reaction | null {
+    return null;
   }
 
-  override threatened(attacker: EntityId): Mood | null {
+  override threatened(attacker: EntityId): Reaction | null {
     return chasing(attacker);
   }
 }

@@ -187,9 +187,17 @@ export abstract class Entity {
 
   // ----- perception -------------------------------------------------------
 
-  /** Everything we can see from where we are standing. */
+  /**
+   * Everything we can see from where we are standing, ourselves excluded.
+   *
+   * The exclusion has to happen here: `entitiesWithin` is asked about a point
+   * rather than an entity, so it has no idea who is doing the looking — and
+   * an unfiltered sighting of ourselves is a wolf that decides to give chase
+   * to a wolf.
+   */
   look(view: RegionView, radius: number): readonly Sighting[] {
-    return view.entitiesWithin(this.x, this.y, radius);
+    const seen = view.entitiesWithin(this.x, this.y, radius);
+    return seen.filter((ref) => ref.eid !== this.eid);
   }
 
   // ----- outbound ---------------------------------------------------------

@@ -1,5 +1,5 @@
-import type { EntityId } from "../../types.ts";
-import type { Mood } from "../mood.ts";
+import type { EntityId, Sighting } from "../../types.ts";
+import type { Reaction } from "../mood.ts";
 import { Disposition } from "./disposition.ts";
 
 /**
@@ -7,13 +7,13 @@ import { Disposition } from "./disposition.ts";
  * anything else, but nothing here ever decides anything on its behalf.
  */
 export class Inert extends Disposition {
-  override readonly attacksOnSight = false;
+  override readonly watchful: boolean = false;
 
-  override targets(): boolean {
-    return false;
+  override regards(_ref: Sighting): Reaction | null {
+    return null;
   }
 
-  override threatened(_attacker: EntityId): Mood | null {
+  override threatened(_attacker: EntityId): Reaction | null {
     return null;
   }
 }

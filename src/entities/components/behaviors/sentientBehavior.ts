@@ -1,19 +1,20 @@
 import { absurd, nearestTo } from "../../../util.ts";
-import { ENTITY_VISION } from "../../constants.ts";
+import {
+  ENTITY_VISION,
+  FLEE_DISTANCE,
+  HURT_DISTANCE,
+} from "../../constants.ts";
 import type { Sentient } from "../../sentient.ts";
 import type {
   AttackEvent,
   EntityId,
   Point,
   RegionView,
-  Sighting,
   Sourced,
+  Step,
 } from "../../types.ts";
 import { IDLE, type Mood, wandering } from "../mood.ts";
 import { BaseBehavior } from "./baseBehavior.ts";
-
-const FLEE_DISTANCE = 15;
-const HURT_DISTANCE = 1;
 
 /** How long a drift lasts, and how long the pause between drifts is. */
 const WANDER_MIN_MS = 1_000;
@@ -124,7 +125,7 @@ export class SentientBehavior extends BaseBehavior {
     if (this.mood.kind !== "idle") {
       return;
     }
-    const step = this.self.pathing.wander(this.self.pathingContext);
+    const step = this.nextDrift();
     if (!step) {
       // Boxed in for the moment. Try again rather than idling forever, which
       // is what the original did by dropping the schedule here.
@@ -157,33 +158,75 @@ export class SentientBehavior extends BaseBehavior {
     );
   }
 
+  /**
+   * Somewhere the entity would rather end up while drifting, or null for no
+   * preference.
+   *
+   * The general form of `stagePathElements`: species used it to bias
+   * wandering without taking it over, and this is the one thing they biased
+   * it with. Overriding it is cheaper than overriding `wander`, which would
+   * mean reimplementing the drift/rest cycle to change one destination.
+   */
+  protected wanderTarget(): Point | null {
+    return null;
+  }
+
+  private nextDrift(): Step | null {
+    const context = this.self.pathingContext;
+    const target = this.wanderTarget();
+    return target === null
+      ? this.self.pathing.wander(context)
+      : this.self.pathing.toward(context, target);
+  }
+
   /** Drop attention on anything no longer in view. */
   private reconcile(view: RegionView): void {
     for (const eid of [...this.self.attention.focused]) {
-      if (!view.find(eid)) {
+      if (!view.find(eid, this.self)) {
         this.forget(eid);
       }
     }
   }
 
+  /**
+   * Look around, and let the disposition say whether anything in view is
+   * worth reacting to.
+   *
+   * This is the whole of `seenEntity`: one scan, one question per sighting.
+   * The otto species each implemented the hook themselves, which is how the
+   * child ended up with a species-level `getType(id) == 'bully'` test.
+   */
   private lookForTrouble(view: RegionView): void {
-    if (!this.self.disposition.attacksOnSight) {
+    if (!this.self.disposition.watchful) {
       return;
     }
+    // One quarry at a time. `bully.js` refused to re-target mid-chase, and a
+    // predator that reconsidered every tick would never close the distance.
     if (this.mood.kind === "chasing") {
       return;
     }
-    const prey = this.spot(view);
-    if (!prey) {
-      return;
-    }
-    this.self.attention.focus(prey.eid);
-    this.mood = { kind: "chasing", target: prey.eid };
-  }
 
-  private spot(view: RegionView): Sighting | undefined {
-    const seen = this.self.look(view, ENTITY_VISION);
-    return seen.find((ref) => this.self.disposition.targets(ref));
+    for (const ref of this.self.look(view, ENTITY_VISION)) {
+      const reaction = this.self.disposition.regards(ref);
+      if (!reaction) {
+        continue;
+      }
+      switch (reaction.kind) {
+        case "chasing":
+          this.self.attention.focus(reaction.target);
+          this.mood = reaction;
+          return;
+        case "fleeing":
+          // Threats accumulate rather than displace: the vector field sums
+          // every repeller, so a child cornered by two bullies runs from
+          // both at once. Keep scanning for the rest of them.
+          this.self.attention.add(ref.eid);
+          this.mood = reaction;
+          break;
+        default:
+          absurd(reaction);
+      }
+    }
   }
 
   private keepWandering(): void {
@@ -195,7 +238,7 @@ export class SentientBehavior extends BaseBehavior {
     ) {
       return;
     }
-    const step = this.self.pathing.wander(this.self.pathingContext);
+    const step = this.nextDrift();
     if (!step) {
       this.mood = IDLE;
       this.self.movement.stop();
@@ -206,7 +249,7 @@ export class SentientBehavior extends BaseBehavior {
   }
 
   private pursue(target: EntityId, view: RegionView): void {
-    const seen = view.find(target);
+    const seen = view.find(target, this.self);
     if (!seen || seen.distance > FLEE_DISTANCE) {
       this.forget(target);
       return;
@@ -229,7 +272,7 @@ export class SentientBehavior extends BaseBehavior {
   private retreat(view: RegionView): void {
     const threats: Point[] = [];
     for (const eid of this.self.attention.focused) {
-      const seen = view.find(eid);
+      const seen = view.find(eid, this.self);
       if (seen && seen.distance < FLEE_DISTANCE) {
         threats.push(seen);
       } else {

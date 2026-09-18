@@ -74,7 +74,14 @@ export interface Sighting {
 /** A read-only view of the region, consistent for the duration of a tick. */
 export interface RegionView {
   entitiesWithin(x: number, y: number, radius: number): readonly Sighting[];
-  find(eid: EntityId): Sighting | null;
+  /**
+   * Both of these answer from a vantage point, because `Sighting.distance` is
+   * the whole reason to look something up — "how far away is it" has no
+   * meaning without saying what it is far away *from*. An earlier signature
+   * omitted `from` and every caller silently got whatever the region felt
+   * like putting there.
+   */
+  find(eid: EntityId, from: Point): Sighting | null;
 }
 
 /** What an entity needs from the region it lives in. */

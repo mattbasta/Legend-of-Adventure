@@ -4,7 +4,7 @@ import { Attention } from "./components/attention.ts";
 import { SentientBehavior } from "./components/behaviors/sentientBehavior.ts";
 import type { Pathing, PathingContext } from "./components/pathing/pathing.ts";
 import { VectorFieldPathing } from "./components/pathing/vectorFieldPathing.ts";
-import type { EntityHost, HeardEvent, Sighting } from "./types.ts";
+import type { EntityHost, Sighting } from "./types.ts";
 
 /**
  * Something that perceives, attends and decides.
@@ -37,13 +37,6 @@ export abstract class Sentient extends Animat {
 
   get pathingContext(): PathingContext {
     return { at: this, width: this.width, height: this.height };
-  }
-
-  protected override onHeard(events: readonly HeardEvent[]): void {
-    for (const _event of this.behavior.filterAttention(events)) {
-      // TODO: hand to Speech once Person exists. Animals have no speech, so
-      // there is nothing to do at this layer.
-    }
   }
 
   /** Throws a blow at whatever we have cornered. */

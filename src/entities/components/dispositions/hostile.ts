@@ -1,5 +1,5 @@
 import type { EntityId, Faction, Sighting } from "../../types.ts";
-import { chasing, type Mood } from "../mood.ts";
+import { chasing, type Reaction } from "../mood.ts";
 import { Disposition } from "./disposition.ts";
 
 /**
@@ -10,7 +10,7 @@ import { Disposition } from "./disposition.ts";
  * fight with each other.
  */
 export class Hostile extends Disposition {
-  override readonly attacksOnSight = true;
+  override readonly watchful: boolean = true;
 
   private readonly faction: Faction | null;
 
@@ -19,11 +19,14 @@ export class Hostile extends Disposition {
     this.faction = faction;
   }
 
-  override targets(ref: Sighting): boolean {
-    return this.faction === null || ref.faction !== this.faction;
+  override regards(ref: Sighting): Reaction | null {
+    if (this.faction !== null && ref.faction === this.faction) {
+      return null;
+    }
+    return chasing(ref.eid);
   }
 
-  override threatened(attacker: EntityId): Mood | null {
+  override threatened(attacker: EntityId): Reaction | null {
     return chasing(attacker);
   }
 }
