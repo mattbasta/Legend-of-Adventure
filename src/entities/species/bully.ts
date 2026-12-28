@@ -1,5 +1,6 @@
 import { EntityType } from "../../types.ts";
 import { Bullying } from "../components/dispositions/bullying.ts";
+import { TICKLING_FINGERS } from "../constants.ts";
 import { Person, type PersonTraits } from "../person.ts";
 import type { EntityHost } from "../types.ts";
 
@@ -11,8 +12,10 @@ const BULLY: PersonTraits = {
   image: "bully",
   nametag: "Timmy the Bully",
   hurtParticle: "bloodspatter",
-  // Slower than the child it chases, which is presumably why it never
-  // catches one. Left as it was.
+  // It means no real harm. `bully.js` chased children but never struck one, so
+  // what it does on catching one is tickle: the child minds, the soldiers don't.
+  weapon: TICKLING_FINGERS,
+  // Slower than the child it chases, so it only catches one that is cornered.
   disposition: new Bullying(EntityType.child),
 };
 

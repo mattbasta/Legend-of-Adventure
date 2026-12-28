@@ -272,6 +272,11 @@ export class SentientBehavior extends BaseBehavior {
       }
       switch (reaction.kind) {
         case "chasing":
+          // Fear outweighs appetite. A bully on the run would otherwise turn
+          // back, into whoever hit it, for the first child it saw.
+          if (this.mood.kind === "fleeing") {
+            break;
+          }
           this.chase(reaction.target);
           return;
         case "fleeing":
