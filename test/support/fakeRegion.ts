@@ -101,8 +101,14 @@ export class FakeRegion implements EntityHost {
     return new MT(this.seed + this.rngsIssued++);
   }
 
+  /** Heard by everyone but whoever said it, just as in `Region`. */
   broadcast(event: Event): void {
     this.broadcasts.push(event);
+    for (const entity of this.entities) {
+      if (entity.eid !== event.origin?.eid) {
+        entity.receive(event);
+      }
+    }
   }
 
   add(entity: Entity): void {

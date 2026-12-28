@@ -17,10 +17,6 @@ import type {
   SpeciesTraits,
 } from "./types.ts";
 
-// TODO: derive from the weapon that struck. Both prior implementations
-// hardcoded this and left the same TODO.
-const DAMAGE_PER_BLOW = 10;
-
 /**
  * Something that moves under its own power and can be hurt.
  *
@@ -182,8 +178,3 @@ export abstract class Animat extends Entity {
     };
   }
 }
-
-export const blowFrom = (weapon: string | null) => ({
-  damage: DAMAGE_PER_BLOW,
-  weapon,
-});
