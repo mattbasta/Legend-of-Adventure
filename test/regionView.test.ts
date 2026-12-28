@@ -3,11 +3,15 @@ import * as assert from "assert";
 
 import type { Entity } from "../src/entities/entity.ts";
 import { Faction, type RegionView } from "../src/entities/types.ts";
-import { Item } from "../src/entities/item.ts";
+import { Item, ITEM_SIZE } from "../src/entities/item.ts";
+import type { Body } from "../src/geometry.ts";
 import { VirtualEntity } from "../src/entity.ts";
 import { Region, RegionSnapshot, type Visible } from "../src/regions.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 import { EntityType } from "../src/types.ts";
+
+/** Somebody to do the looking. */
+const at = (x: number, y: number): Body => ({ x, y, width: 1, height: 1 });
 
 const eids = (refs: ReturnType<RegionView["entitiesWithin"]>) =>
   refs.map((ref) => ref.eid);
@@ -53,7 +57,7 @@ describe("Region.view", () => {
     const populated = new Region(WorldType.Overworld, RegionType.Field, 0, 0);
     try {
       populated.tick();
-      const everything = populated.view().entitiesWithin(0, 0, Infinity);
+      const everything = populated.view().entitiesWithin(at(0, 0), Infinity);
       assert.ok(everything.length > 0);
       assert.deepStrictEqual(
         new Set(eids(everything)),
@@ -72,25 +76,32 @@ describe("Region.view", () => {
       // Inside the bounding box but outside the circle.
       place(14, 14);
 
-      assert.deepStrictEqual(eids(freshView().entitiesWithin(10, 10, 5)), [
+      assert.deepStrictEqual(eids(freshView().entitiesWithin(at(10, 10), 5)), [
         inside.eid,
         edge.eid,
       ]);
     });
 
-    it("measures distance from the point asked about", () => {
+    it("measures distance from the body asked about", () => {
       place(13, 14);
-      const [ref] = freshView().entitiesWithin(10, 10, 20);
+      const [ref] = freshView().entitiesWithin(at(10, 10), 20);
       assert.strictEqual(ref!.distance, 5);
-      const [other] = freshView().entitiesWithin(13, 10, 20);
+      const [other] = freshView().entitiesWithin(at(13, 10), 20);
       assert.strictEqual(other!.distance, 4);
+    });
+
+    it("measures from middle to middle, whatever the sizes", () => {
+      // Dead center on somebody at 10,10, whose middle is at 10.5,9.5.
+      Item.drop(region, "f5", 10.5 - ITEM_SIZE / 2, 9.5 + ITEM_SIZE / 2);
+      const [ref] = freshView().entitiesWithin(at(10, 10), 5);
+      assert.ok(ref!.distance < 1e-9, `at ${ref!.distance}`);
     });
 
     it("lists the nearest first, whatever order they arrived in", () => {
       const far = place(18, 10);
       const near = place(11, 10);
       const middle = place(14, 10);
-      assert.deepStrictEqual(eids(freshView().entitiesWithin(10, 10, 20)), [
+      assert.deepStrictEqual(eids(freshView().entitiesWithin(at(10, 10), 20)), [
         near.eid,
         middle.eid,
         far.eid,
@@ -104,7 +115,7 @@ describe("Region.view", () => {
       Item.drop(region, "f5", 11, 10);
 
       const types = freshView()
-        .entitiesWithin(10, 10, 5)
+        .entitiesWithin(at(10, 10), 5)
         .map((ref) => ref.type);
       assert.deepStrictEqual(types.toSorted(), [
         EntityType.chest,
@@ -116,9 +127,9 @@ describe("Region.view", () => {
   });
 
   describe("find", () => {
-    it("describes an entity as seen from the given point", () => {
+    it("describes an entity as seen from the given body", () => {
       const target = place(13, 14, EntityType.child);
-      assert.deepStrictEqual(freshView().find(target.eid, { x: 10, y: 10 }), {
+      assert.deepStrictEqual(freshView().find(target.eid, at(10, 10)), {
         eid: target.eid,
         type: EntityType.child,
         faction: null,
@@ -128,21 +139,18 @@ describe("Region.view", () => {
         height: 1,
         distance: 5,
       });
-      assert.strictEqual(
-        freshView().find(target.eid, { x: 13, y: 13 })!.distance,
-        1,
-      );
+      assert.strictEqual(freshView().find(target.eid, at(13, 13))!.distance, 1);
     });
 
     it("returns null for an eid that is not here", () => {
       place(10, 10);
-      assert.strictEqual(freshView().find("nobody", { x: 0, y: 0 }), null);
+      assert.strictEqual(freshView().find("nobody", at(0, 0)), null);
     });
   });
 
   describe("consistency", () => {
     it("holds still for a whole tick while entities move, come and go", () => {
-      const from = { x: 0, y: 0 };
+      const from = at(0, 0);
       const mover = place(3, 4);
       const leaver = place(6, 8);
       let arrival: VirtualEntity | null = null;
@@ -215,18 +223,15 @@ describe("RegionSnapshot", () => {
     }
     const zombie: ReturnType<typeof fromNewTree> = new Shambler();
 
-    assert.deepStrictEqual(
-      new RegionSnapshot([zombie]).find("z", { x: 0, y: 0 }),
-      {
-        eid: "z",
-        type: EntityType.zombie,
-        faction: Faction.undead,
-        x: 3,
-        y: 4,
-        width: 1,
-        height: 1,
-        distance: 5,
-      },
-    );
+    assert.deepStrictEqual(new RegionSnapshot([zombie]).find("z", at(0, 0)), {
+      eid: "z",
+      type: EntityType.zombie,
+      faction: Faction.undead,
+      x: 3,
+      y: 4,
+      width: 1,
+      height: 1,
+      distance: 5,
+    });
   });
 });

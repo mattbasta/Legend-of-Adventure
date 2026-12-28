@@ -11,6 +11,7 @@ import type {
   Sighting,
 } from "../../src/entities/types.ts";
 import { Event, EventType } from "../../src/events.ts";
+import { type Body, distanceBetween, middleOf } from "../../src/geometry.ts";
 import { Inventory } from "../../src/inventory.ts";
 import { MT, type RNG } from "../../src/rng.ts";
 import { Hitmap } from "../../src/terrain.ts";
@@ -181,19 +182,19 @@ export class FakeRegion implements EntityHost {
     ]) {
       seen.set(eid, { eid, type, faction, x, y, width, height });
     }
-    const from = (ref: Omit<Sighting, "distance">, x: number, y: number) => ({
+    const from = (ref: Omit<Sighting, "distance">, body: Body) => ({
       ...ref,
-      distance: Math.hypot(ref.x - x, ref.y - y),
+      distance: distanceBetween(middleOf(body), middleOf(ref)),
     });
     return {
-      entitiesWithin: (x, y, radius) =>
+      entitiesWithin: (body, radius) =>
         [...seen.values()]
-          .map((ref) => from(ref, x, y))
+          .map((ref) => from(ref, body))
           .filter((ref) => ref.distance <= radius)
           .sort((a, b) => a.distance - b.distance),
-      find: (eid, { x, y }) => {
+      find: (eid, body) => {
         const ref = seen.get(eid);
-        return ref ? from(ref, x, y) : null;
+        return ref ? from(ref, body) : null;
       },
     };
   }

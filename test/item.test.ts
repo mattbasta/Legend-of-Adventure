@@ -3,7 +3,7 @@ import * as assert from "assert";
 
 import { Animat } from "../src/entities/animat.ts";
 import { Inert } from "../src/entities/components/dispositions/inert.ts";
-import { Item, ITEM_DESPAWN_MS } from "../src/entities/item.ts";
+import { Item, ITEM_DESPAWN_MS, ITEM_SIZE } from "../src/entities/item.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
 import { Event, EventType } from "../src/events.ts";
@@ -83,27 +83,42 @@ describe("Item", () => {
     );
   });
 
-  it("is picked up by whoever comes within half a tile", () => {
-    const region = new FakeRegion();
-    const item = Item.drop(region, "f5", 50, 50);
-    const player = region.addDummy({ ...PLAYER, x: 50.6, y: 50 });
-    const pockets = region.givePockets(player.eid, 5);
+  it("is picked up by whoever comes within half a tile, from any side", () => {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const region = new FakeRegion();
+      // Its middle is at 50,50.
+      const half = ITEM_SIZE / 2;
+      const item = Item.drop(region, "f5", 50 - half, 50 + half);
+      const player = region.addDummy({ ...PLAYER, x: 0, y: 0 });
+      const pockets = region.givePockets(player.eid, 5);
+      /** Puts the player's middle that far from the item's. */
+      const standOff = (tiles: number) => {
+        player.x = 49.5 + dx * tiles;
+        player.y = 50.5 + dy * tiles;
+      };
 
-    region.advance(1000);
-    assert.ok(region.has(item.eid), "0.6 tiles away is out of reach");
-    assert.strictEqual(pockets.numItems(), 0);
+      standOff(0.55);
+      region.advance(1000);
+      assert.ok(region.has(item.eid), `out of reach from ${dx},${dy}`);
+      assert.strictEqual(pockets.numItems(), 0);
 
-    player.x = 50.5;
-    region.tick();
-    assert.ok(!region.has(item.eid));
-    assert.deepStrictEqual([pockets.slots[0], pockets.counts[0]], ["f5", 1]);
-    assert.deepStrictEqual(
-      region.eventsOfType(EventType.REGION_EXIT).map((event) => event.body),
-      [item.eid],
-    );
+      standOff(0.45);
+      region.tick();
+      assert.ok(!region.has(item.eid), `within reach from ${dx},${dy}`);
+      assert.deepStrictEqual([pockets.slots[0], pockets.counts[0]], ["f5", 1]);
+      assert.deepStrictEqual(
+        region.eventsOfType(EventType.REGION_EXIT).map((event) => event.body),
+        [item.eid],
+      );
 
-    region.advance(1000);
-    assert.strictEqual(pockets.counts[0], 1, "collected exactly once");
+      region.advance(1000);
+      assert.strictEqual(pockets.counts[0], 1, "collected exactly once");
+    }
   });
 
   it("goes to the nearest of several collectors", () => {

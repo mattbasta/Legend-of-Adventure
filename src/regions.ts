@@ -7,13 +7,12 @@ import type {
   EntityHost,
   EntityId,
   Faction,
-  Point,
   RegionView,
   Sighting,
 } from "./entities/types.ts";
 import { VirtualEntity } from "./entity.ts";
 import { Event, EventType } from "./events.ts";
-import type { Body } from "./geometry.ts";
+import { type Body, distanceBetween, middleOf } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
 import {
   getCoordOption,
@@ -107,10 +106,11 @@ export class RegionSnapshot implements RegionView {
     }
   }
 
-  entitiesWithin(x: number, y: number, radius: number): readonly Sighting[] {
+  entitiesWithin(from: Body, radius: number): readonly Sighting[] {
+    const middle = middleOf(from);
     const sightings: Sighting[] = [];
     for (const ref of this.seen.values()) {
-      const distance = Math.hypot(ref.x - x, ref.y - y);
+      const distance = distanceBetween(middle, middleOf(ref));
       if (distance <= radius) {
         sightings.push({ ...ref, distance });
       }
@@ -118,12 +118,13 @@ export class RegionSnapshot implements RegionView {
     return sightings.sort((a, b) => a.distance - b.distance);
   }
 
-  find(eid: EntityId, from: Point): Sighting | null {
+  find(eid: EntityId, from: Body): Sighting | null {
     const ref = this.seen.get(eid);
     if (!ref) {
       return null;
     }
-    return { ...ref, distance: Math.hypot(ref.x - from.x, ref.y - from.y) };
+    const distance = distanceBetween(middleOf(from), middleOf(ref));
+    return { ...ref, distance };
   }
 }
 

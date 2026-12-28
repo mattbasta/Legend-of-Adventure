@@ -68,6 +68,7 @@ export interface Sighting extends Body {
   readonly eid: EntityId;
   readonly type: EntityType;
   readonly faction: Faction | null;
+  /** From the middle of whoever is looking to the middle of this. */
   readonly distance: number;
 }
 
@@ -81,20 +82,24 @@ export interface Sighting extends Body {
  */
 export interface RegionView {
   /**
-   * Everything no further than `radius` from the point, nearest first.
+   * Everything no further than `radius` from a body, nearest first.
    *
    * The order is part of the contract: a behavior commits to the first
    * sighting its disposition reacts to, so the order decides who gets chased.
    */
-  entitiesWithin(x: number, y: number, radius: number): readonly Sighting[];
+  entitiesWithin(from: Body, radius: number): readonly Sighting[];
   /**
    * Both of these answer from a vantage point, because `Sighting.distance` is
    * the whole reason to look something up — "how far away is it" has no
    * meaning without saying what it is far away *from*. An earlier signature
    * omitted `from` and every caller silently got whatever the region felt
    * like putting there.
+   *
+   * It is a body rather than a point because distances are from middle to
+   * middle. Between corners, something small like an item would be nearer on
+   * one side than on the other.
    */
-  find(eid: EntityId, from: Point): Sighting | null;
+  find(eid: EntityId, from: Body): Sighting | null;
 }
 
 /** What an entity needs from the region it lives in. */

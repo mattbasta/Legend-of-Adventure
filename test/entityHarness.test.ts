@@ -146,8 +146,14 @@ describe("FakeRegion", () => {
     const view = region.view();
     dummy.x = 30;
 
-    assert.strictEqual(view.find("p1", { x: 0, y: 0 })?.distance, 1);
-    assert.strictEqual(region.view().find("p1", { x: 0, y: 0 })?.distance, 30);
+    assert.strictEqual(
+      view.find("p1", { x: 0, y: 0, width: 1, height: 1 })?.distance,
+      1,
+    );
+    assert.strictEqual(
+      region.view().find("p1", { x: 0, y: 0, width: 1, height: 1 })?.distance,
+      30,
+    );
   });
 
   it("starts out as open ground, and takes a hitmap", () => {
