@@ -6,6 +6,7 @@ import { Event, EventType } from "../src/events.ts";
 import { parseClientCommand, parseClientMessage } from "../src/protocol.ts";
 import { getRegionData } from "../src/regions.ts";
 import type { Entity } from "../src/types.ts";
+import { entityUpdateBody } from "../src/wire.ts";
 
 describe("Event framing", () => {
   it("frames events as <type>evt:<origin eid>\\n<body>", () => {
@@ -17,6 +18,15 @@ describe("Event framing", () => {
   it("frames origin-less events with an empty eid", () => {
     const event = new Event(EventType.CHAT, "0 0\nhello", null);
     assert.strictEqual(event.toString(), "chaevt:\n0 0\nhello");
+  });
+});
+
+describe("entityUpdateBody", () => {
+  it("frames the payload with trailing coordinates", () => {
+    assert.strictEqual(
+      entityUpdateBody({ x: 1, y: 2 }, 1.5, 2.5),
+      '{"x":1,"y":2}\n1.5 2.5',
+    );
   });
 });
 

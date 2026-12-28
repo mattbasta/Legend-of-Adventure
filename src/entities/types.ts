@@ -1,9 +1,9 @@
 /**
  * Shared vocabulary for the entity system.
  *
- * See docs/entity-system.md. This is the redesign that replaces the phase-4
- * hook chain in src/entities/npc/; both live side by side until the migration
- * completes.
+ * See docs/entity-system.md. The player and the placeholders for unported
+ * species (src/player.ts, src/entity.ts) are still on the older classes in
+ * BaseEntity.ts, and live side by side with these until they migrate.
  */
 import type { Event } from "../events.ts";
 import type { RNG } from "../rng.ts";
