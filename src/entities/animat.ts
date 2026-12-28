@@ -181,6 +181,19 @@ export abstract class Animat extends Entity {
     };
   }
 
+  /**
+   * Includes which way we are going, for whoever arrives while we are already
+   * on the move: a client that enters mid-stride hears nothing more until we
+   * next change direction.
+   */
+  protected override snapshot(): object {
+    return {
+      ...super.snapshot(),
+      velocity: [this.movement.velX, this.movement.velY],
+      direction: [this.movement.dirX, this.movement.dirY],
+    };
+  }
+
   override describe(): EntityDescription {
     return {
       proto: this.traits.proto,

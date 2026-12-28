@@ -1,5 +1,5 @@
 import { KillableEntity } from "./entities/BaseEntity.ts";
-import { ItemEntity } from "./entities/itemEntity.ts";
+import { Item } from "./entities/item.ts";
 import { Event, EventType } from "./events.ts";
 import type { Entity } from "./types.ts";
 import { logger } from "./logger.ts";
@@ -231,25 +231,19 @@ export class Inventory {
     return item;
   }
 
+  /** Throws the front item a tile in the direction the dropper is facing. */
   drop(dropper: Entity) {
-    if (!this.slots[0]) {
+    const item = this.take();
+    if (item === null) {
       return;
     }
 
-    logger.debug(
-      { dropper: dropper.eid, item: this.slots[0] },
-      "dropping item",
+    logger.debug({ dropper: dropper.eid, item }, "dropping item");
+    Item.drop(
+      dropper.region,
+      item,
+      dropper.x + dropper.dirX,
+      dropper.y + dropper.dirY,
     );
-
-    const region = dropper.region;
-    const item = new ItemEntity(this.slots[0], dropper);
-    this.counts[0]! -= 1;
-
-    if (!this.counts[0]) {
-      this.slots[0] = null;
-    }
-    region.addEntity(item);
-    this.consolidate();
-    this.owner.updateInventory();
   }
 }

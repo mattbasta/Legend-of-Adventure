@@ -1,8 +1,7 @@
 import { Event, EventType } from "../events.ts";
 import type { Region } from "../regions.ts";
 import type { Entity, EntityType } from "../types.ts";
-
-let eid = 0;
+import { allocateEid } from "./entity.ts";
 
 export abstract class BaseEntity implements Entity {
   type: EntityType;
@@ -23,7 +22,7 @@ export abstract class BaseEntity implements Entity {
 
   constructor(type: EntityType, region: Region, x: number = 0, y: number = 0) {
     this.type = type;
-    this.eid = `e${eid++}`;
+    this.eid = allocateEid();
     this.region = region;
 
     this.x = x;
