@@ -86,8 +86,16 @@ export class SentientBehavior extends BaseBehavior {
     }
   }
 
+  /**
+   * How far off a quarry may be before we let it go. Also how far off one may
+   * be to begin with, since a chase is reconsidered on the tick it starts.
+   */
+  protected get pursuitRange(): number {
+    return FLEE_DISTANCE;
+  }
+
   /** Drops everything to go after one entity. */
-  private chase(eid: EntityId): void {
+  protected chase(eid: EntityId): void {
     this.clearWanderTimer();
     this.self.attention.focus(eid);
     this.mood = chasing(eid);
@@ -314,7 +322,7 @@ export class SentientBehavior extends BaseBehavior {
 
   private pursue(target: EntityId, view: RegionView): void {
     const seen = view.find(target, this.self);
-    if (!seen || seen.distance > FLEE_DISTANCE) {
+    if (!seen || seen.distance > this.pursuitRange) {
       this.forget(target);
       return;
     }
