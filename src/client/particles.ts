@@ -92,14 +92,12 @@ class GodMode extends ParticleBase {
 class ZombieSquish extends BloodSpatter {
   constructor() {
     super();
-    this.diameter = 25;
     this.color = "#7DCD77";
   }
 }
 class DeathWakerSquish extends BloodSpatter {
   constructor() {
     super();
-    this.diameter = 25;
     this.color = "#634A21";
   }
 }
