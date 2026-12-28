@@ -106,6 +106,8 @@ class DeathWakerSquish extends BloodSpatter {
 class DeathFlake extends ParticleBase {
   constructor() {
     super((Math.random() * 10 + 25) | 0, 4, "#222222");
+    this.velY = Math.random() * 2;
+    this.accY = Math.random() * 0.25;
     this.movement = "spiralUp";
   }
 }
