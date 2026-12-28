@@ -44,6 +44,10 @@ export const WEAPON_PREFIXES: Record<string, number> = {
 // How far outside an entity's hitbox an attack still lands.
 export const ATTACK_WIGGLE_ROOM = 0.5;
 
+// How long an entity needs between one blow and the next. As it was in the
+// Python version; the Go one struck on every tick.
+export const ATTACK_COOLDOWN_MS = 1_500;
+
 // How close something has to be before it is worth running from, and how far
 // a fleeing entity has to get before it stops. Shared by the behaviour and by
 // the dispositions that react on sight, so the two cannot drift apart and
@@ -52,7 +56,3 @@ export const FLEE_DISTANCE = 15;
 
 // How close an entity has to be to land a blow.
 export const HURT_DISTANCE = 1;
-
-// How long an entity needs between one blow and the next. As it was in the
-// Python version; the Go one struck on every tick.
-export const ATTACK_COOLDOWN_MS = 1_500;
