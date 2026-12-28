@@ -229,9 +229,12 @@ export class SentientBehavior extends BaseBehavior {
   private nextDrift(): Step | null {
     const context = this.self.pathingContext;
     const target = this.wanderTarget();
-    return target === null
-      ? this.self.pathing.wander(context)
-      : this.self.pathing.toward(context, target);
+    // A preference is only that. With no way to the target, or nowhere to
+    // stand at it, drift anywhere rather than stand and wait for one.
+    return (
+      (target && this.self.pathing.toward(context, target)) ??
+      this.self.pathing.wander(context)
+    );
   }
 
   /** Drop attention on anything no longer in view. */
