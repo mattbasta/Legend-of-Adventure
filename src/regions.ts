@@ -262,10 +262,18 @@ export class Region implements EntityHost {
 
   /**
    * Tells everyone but whoever said it.
+   *
+   * Position updates go to players only, whose clients draw from them. NPCs
+   * and items look around for themselves, through the view, so telling them
+   * would be a message per mover per bystander that nobody reads.
    */
   broadcast(event: Event) {
+    const forPlayersOnly = event.type === EventType.ENTITY_UPDATE;
     for (const entity of this.entities) {
       if (entity.eid === event.origin?.eid) {
+        continue;
+      }
+      if (forPlayersOnly && entity.type !== EntityType.player) {
         continue;
       }
       hear(entity, event);

@@ -166,6 +166,31 @@ describe("Region as an EntityHost", () => {
       );
       assert.strictEqual(toPlayer.mock.callCount(), 1);
     });
+
+    it("sends position updates to players and nobody else", () => {
+      const { region, place } = world;
+      const walker = join();
+      const watcher = join();
+      const sheep = place(new Sheep(region), 40, 50);
+      const placeholder = region.getEntity(
+        region.spawn(EntityType.wolf, 45, 50),
+      ) as VirtualEntity;
+      const ignored = [
+        mock.method(sheep, "receive"),
+        mock.method(placeholder, "onEvent"),
+      ];
+
+      walker.goTo(51, 52);
+      sheep.broadcastLocation();
+      assert.deepStrictEqual(
+        ignored.map(({ mock }) => mock.callCount()),
+        [0, 0],
+      );
+      assert.deepStrictEqual(
+        watcher.kinds("epu").map((frame) => frame.split("\n")[0]),
+        [`epuevt:${walker.player.eid}`, `epuevt:${sheep.eid}`],
+      );
+    });
   });
 
   it("delivers to one entity of either tree, and shrugs at strangers", () => {
