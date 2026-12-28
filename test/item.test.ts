@@ -1,0 +1,201 @@
+import { describe, it } from "node:test";
+import * as assert from "assert";
+
+import { Animat } from "../src/entities/animat.ts";
+import { Inert } from "../src/entities/components/dispositions/inert.ts";
+import { Item, ITEM_DESPAWN_MS } from "../src/entities/item.ts";
+import { Wolf } from "../src/entities/species/wolf.ts";
+import type { SpeciesTraits } from "../src/entities/types.ts";
+import { Event, EventType } from "../src/events.ts";
+import { EntityType } from "../src/types.ts";
+import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
+
+const PLAYER = { eid: "p1", type: EntityType.player } as const;
+
+/** The first line of an item's `add` frame, as the client would parse it. */
+const announced = (region: FakeRegion) =>
+  region
+    .eventsOfType(EventType.REGION_ENTRANCE)
+    .map((event) => JSON.parse(event.body.split("\n")[0]!))
+    .filter((record) => record.type === EntityType.item);
+
+describe("Item", () => {
+  it("describes itself for the client", () => {
+    const region = new FakeRegion();
+    const item = Item.drop(region, "f5", 50, 50);
+    assert.deepStrictEqual(announced(region), [
+      {
+        eid: item.eid,
+        type: "item",
+        x: 50,
+        y: 50,
+        width: 0.45,
+        height: 0.45,
+        proto: "item",
+        code: "f5",
+        clip: { x: 0, y: 24, width: 22.5, height: 22.5 },
+      },
+    ]);
+  });
+
+  it("clips its sprite out of the sheet by item code", () => {
+    const region = new FakeRegion();
+    const cell = (code: string) => {
+      const { x, y } = new Item(region, code).describe().clip!;
+      return [x / 24, y / 24];
+    };
+    assert.deepStrictEqual(cell("f0"), [0, 0]);
+    assert.deepStrictEqual(cell("f7"), [2, 1]);
+    assert.deepStrictEqual(cell("p0"), [0, 5]);
+    assert.deepStrictEqual(cell("p10"), [0, 7]);
+    assert.deepStrictEqual(cell("wsw.plain.1"), [5, 0]);
+    assert.deepStrictEqual(cell("wst.ancie.10"), [18, 5]);
+  });
+
+  it("survives a code it has no sprite for", () => {
+    const region = new FakeRegion();
+    for (const code of ["", "x1", "f", "wsw", "wsw.shiny.3", "wzz.plain.3"]) {
+      const { clip } = new Item(region, code).describe();
+      assert.deepStrictEqual([clip?.x, clip?.y], [0, 0], code);
+    }
+  });
+
+  it("is picked up by whoever comes within half a tile", () => {
+    const region = new FakeRegion();
+    const item = Item.drop(region, "f5", 50, 50);
+    const player = region.addDummy({ ...PLAYER, x: 50.6, y: 50 });
+    const pockets = region.givePockets(player.eid, 5);
+
+    region.advance(1000);
+    assert.ok(region.has(item.eid), "0.6 tiles away is out of reach");
+    assert.strictEqual(pockets.numItems(), 0);
+
+    player.x = 50.5;
+    region.tick();
+    assert.ok(!region.has(item.eid));
+    assert.deepStrictEqual([pockets.slots[0], pockets.counts[0]], ["f5", 1]);
+    assert.deepStrictEqual(
+      region.eventsOfType(EventType.REGION_EXIT).map((event) => event.body),
+      [item.eid],
+    );
+
+    region.advance(1000);
+    assert.strictEqual(pockets.counts[0], 1, "collected exactly once");
+  });
+
+  it("goes to the nearest of several collectors", () => {
+    const region = new FakeRegion();
+    region.addDummy({ eid: "far", type: "player", x: 50.4, y: 50 });
+    region.addDummy({ eid: "near", type: "player", x: 50.1, y: 50 });
+    const far = region.givePockets("far", 5);
+    const near = region.givePockets("near", 5);
+    Item.drop(region, "f5", 50, 50);
+
+    region.tick();
+    assert.deepStrictEqual([near.numItems(), far.numItems()], [1, 0]);
+  });
+
+  it("stays put when the inventory is full, until there is room", () => {
+    const region = new FakeRegion();
+    const player = region.addDummy({ ...PLAYER, x: 50, y: 50 });
+    const pockets = region.givePockets(player.eid, 1);
+    pockets.give("wsw.plain.1");
+    const item = Item.drop(region, "f5", 50, 50);
+
+    region.advance(1000);
+    assert.ok(region.has(item.eid));
+    assert.deepStrictEqual(pockets.slots, ["wsw.plain.1"]);
+
+    pockets.remove(0);
+    region.tick();
+    assert.ok(!region.has(item.eid));
+    assert.deepStrictEqual(pockets.slots, ["f5"]);
+  });
+
+  it("is passed over by things that do not pick items up", () => {
+    const region = new FakeRegion();
+    region.addDummy({ eid: "s1", type: "sheep", x: 50, y: 50 });
+    const first = Item.drop(region, "f5", 50, 50);
+    const second = Item.drop(region, "f5", 50, 50);
+
+    region.advance(1000);
+    assert.ok(region.has(first.eid) && region.has(second.eid));
+  });
+
+  it("despawns after ten minutes", () => {
+    const region = new FakeRegion();
+    const item = Item.drop(region, "f5", 50, 50);
+
+    region.advance(ITEM_DESPAWN_MS - TICK_MS);
+    assert.ok(region.has(item.eid));
+    region.tick();
+    assert.ok(!region.has(item.eid));
+    assert.strictEqual(region.eventsOfType(EventType.REGION_EXIT).length, 1);
+  });
+});
+
+const PINATA: SpeciesTraits = {
+  health: 10,
+  size: [1, 1],
+  speed: 0,
+  proto: "animal",
+  image: "sheep",
+  hurtParticle: "bloodspatter",
+  disposition: new Inert(),
+};
+
+/** Dies in one blow and has a great deal to drop. */
+class Pinata extends Animat {
+  override get type(): EntityType {
+    return EntityType.sheep;
+  }
+  protected override getTraits(): SpeciesTraits {
+    return PINATA;
+  }
+  protected override drops(): readonly string[] {
+    return new Array(200).fill("f5");
+  }
+}
+
+describe("death drops", () => {
+  const kill = (region: FakeRegion) => {
+    region.broadcast(
+      new Event(EventType.DIRECT_ATTACK, "50 50 null", { eid: "p1" }),
+    );
+    region.tick();
+  };
+
+  it("scatter within a tile and a half of the body", () => {
+    const region = new FakeRegion();
+    const pinata = region.place(new Pinata(region), 50, 50);
+    kill(region);
+
+    assert.ok(!region.has(pinata.eid));
+    const { items } = region;
+    assert.strictEqual(items.length, 200);
+    for (const axis of ["x", "y"] as const) {
+      const offsets = items.map((item) => item[axis] - 50);
+      const [least, most] = [Math.min(...offsets), Math.max(...offsets)];
+      assert.ok(least >= -1.5 && most <= 1.5, `${axis}: ${least}..${most}`);
+      // Scattered, that is, and not merely dropped in a heap.
+      assert.ok(least < -1.2 && most > 1.2, `${axis}: ${least}..${most}`);
+    }
+  });
+
+  it("are announced where they landed, after the death", () => {
+    const region = new FakeRegion();
+    const wolf = region.place(new Wolf(region), 50, 50);
+    kill(region);
+
+    const [item] = region.items;
+    assert.strictEqual(item?.code, "f5");
+    assert.deepStrictEqual(
+      announced(region).map(({ x, y }) => [x, y]),
+      [[item.x, item.y]],
+    );
+    const order = region.broadcasts.map((event) => event.type);
+    assert.ok(order.indexOf("ded") < order.lastIndexOf("add"));
+    assert.ok(order.lastIndexOf("add") < order.indexOf("del"));
+    assert.ok(!region.has(wolf.eid));
+  });
+});

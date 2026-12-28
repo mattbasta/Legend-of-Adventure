@@ -1,4 +1,5 @@
 import type { Entity } from "../../src/entities/entity.ts";
+import { Item } from "../../src/entities/item.ts";
 import type {
   EntityHost,
   EntityId,
@@ -8,6 +9,7 @@ import type {
   Sighting,
 } from "../../src/entities/types.ts";
 import { Event, EventType } from "../../src/events.ts";
+import { Inventory } from "../../src/inventory.ts";
 import { MT, type RNG } from "../../src/rng.ts";
 import { Hitmap } from "../../src/terrain.ts";
 import type { EntityType } from "../../src/types.ts";
@@ -71,6 +73,7 @@ export class FakeRegion implements EntityHost {
   /** Every `spawn` call, whether or not a factory was registered for it. */
   readonly spawned: Array<{ type: EntityType; eid: EntityId } & Point> = [];
 
+  private readonly pockets = new Map<EntityId, Inventory>();
   private readonly dummies = new Map<EntityId, Dummy>();
   private readonly factories = new Map<EntityType, () => Entity>();
   private readonly seed: number;
@@ -137,6 +140,15 @@ export class FakeRegion implements EntityHost {
     return eid;
   }
 
+  /** Only those given pockets pick things up, and only while present. */
+  offerItem(eid: EntityId, code: string): boolean {
+    if (!this.has(eid)) {
+      return false;
+    }
+    const [given] = this.pockets.get(eid)?.give(code) ?? [false];
+    return given;
+  }
+
   /** A snapshot: nothing that happens afterwards changes what it reports. */
   view(): RegionView {
     const seen = new Map<EntityId, Omit<Sighting, "distance">>();
@@ -183,6 +195,13 @@ export class FakeRegion implements EntityHost {
     return dummy;
   }
 
+  /** Lets an entity or dummy pick items up, into the inventory returned. */
+  givePockets(eid: EntityId, capacity: number): Inventory {
+    const inventory = new Inventory({ updateInventory() {} }, capacity);
+    this.pockets.set(eid, inventory);
+    return inventory;
+  }
+
   /** Takes a dummy out of sight, announcing the departure like any other. */
   removeDummy(eid: EntityId): void {
     if (this.dummies.delete(eid)) {
@@ -224,6 +243,11 @@ export class FakeRegion implements EntityHost {
     return this.broadcasts.filter(
       (event): event is Event<T> => event.type === type,
     );
+  }
+
+  /** Items lying on the ground right now. */
+  get items(): Item[] {
+    return [...this.entities].filter((entity) => entity instanceof Item);
   }
 
   /** Whether an entity or dummy with this eid is still here. */

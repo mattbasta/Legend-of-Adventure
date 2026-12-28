@@ -104,6 +104,17 @@ export interface EntityHost {
   add(entity: Entity): void;
   remove(entity: Entity): void;
   spawn(type: EntityType, x: number, y: number): EntityId;
+  /**
+   * Offers one item to an entity. True means it was taken, and the caller must
+   * then get rid of its copy; false means nothing changed hands.
+   *
+   * False covers every reason not to: the entity has already left (the caller
+   * is working from a snapshot), it is not the sort of thing that picks items
+   * up, or its pockets are full. Holding items is not the same as picking them
+   * up — a chest does the first and must refuse, or it would swallow whatever
+   * was dropped beside it.
+   */
+  offerItem(eid: EntityId, code: string): boolean;
   view(): RegionView;
 }
 
@@ -126,8 +137,10 @@ export interface SpeciesTraits {
 
 /** The client-facing description, merged into `add` and `epu` frames. */
 export interface EntityDescription {
-  readonly proto?: "avatar" | "animal";
+  readonly proto?: "avatar" | "animal" | "item";
   readonly image?: string;
+  /** Items only. */
+  readonly code?: string;
   readonly speed?: number;
   readonly nametag?: string;
   readonly movement?: string | null;
