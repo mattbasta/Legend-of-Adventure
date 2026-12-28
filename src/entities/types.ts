@@ -6,6 +6,7 @@
  * completes.
  */
 import type { Event } from "../events.ts";
+import type { RNG } from "../rng.ts";
 import type { EntityType } from "../types.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
 import type { Entity } from "./entity.ts";
@@ -89,6 +90,16 @@ export interface EntityHost {
   readonly id: string;
   readonly width: number;
   readonly height: number;
+  /**
+   * The current time, in the same milliseconds as the `now` handed to `tick`.
+   *
+   * The host's to answer rather than the entity's, because species schedule
+   * their first bleat or howl while they are still being constructed: a clock
+   * assigned to the entity afterwards would already be too late.
+   */
+  clock(): number;
+  /** The entity's private source of randomness, asked for once at birth. */
+  rngFor(eid: EntityId): RNG;
   broadcast(event: Event): void;
   add(entity: Entity): void;
   remove(entity: Entity): void;

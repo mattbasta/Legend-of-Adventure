@@ -3,7 +3,6 @@ import type { Logger } from "pino";
 import { Event, type EventBodies, EventType } from "../events.ts";
 import { logger } from "../logger.ts";
 import type { RNG } from "../rng.ts";
-import { getNameRNG } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
 import { ATTACK_WIGGLE_ROOM } from "./constants.ts";
 import { EventInbox } from "./inbox.ts";
@@ -47,9 +46,6 @@ export abstract class Entity {
 
   host: EntityHost;
 
-  /** Injectable so behaviour tests can run on a fake clock. */
-  clock: () => number = Date.now;
-
   protected readonly inbox = new EventInbox();
   private readonly scheduled: ScheduledTask[] = [];
   private removed = false;
@@ -64,7 +60,7 @@ export abstract class Entity {
   constructor(host: EntityHost) {
     this.eid = `e${nextEid++}`;
     this.host = host;
-    this.rng = getNameRNG(`${host.id}:${this.eid}`);
+    this.rng = host.rngFor(this.eid);
   }
 
   /** Built lazily: `type` is abstract and unreadable during construction. */
@@ -108,6 +104,11 @@ export abstract class Entity {
   }
 
   // ----- scheduling -------------------------------------------------------
+
+  /** Read through the host, so it follows us if we change regions. */
+  clock(): number {
+    return this.host.clock();
+  }
 
   /**
    * Runs `task` on the first tick at least `inMs` from now. Tick-driven
