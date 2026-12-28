@@ -1,16 +1,306 @@
-import { Event, EventType } from "./events.ts";
-import type { Entity } from "./types.ts";
+import { z } from "zod";
 
-function sayToPlayer(message: string, player: Entity) {
-  player.onEvent(new Event(EventType.CHAT, `0 0\n${message}`, null));
+import { logger } from "./logger.ts";
+import { RegionType, WorldType } from "./terrainGen/constants.ts";
+import { EntityType } from "./types.ts";
+
+/**
+ * Slash commands typed into chat, ported from legacy/cheats.go.
+ *
+ * Commands only ever see a `CheatTarget`, never the player class, so whatever
+ * represents a connected player just has to implement that interface.
+ */
+
+/** The slice of a region that `/spn` needs. */
+export interface CheatRegion {
+  readonly terrain: {
+    readonly hitmap: {
+      fits(x: number, y: number, w: number, h: number): boolean;
+    };
+  };
+  spawn(type: EntityType, x: number, y: number): unknown;
 }
 
-export function handleCheat(message: string, player: Entity) {
+export type TeleportResult = "ok" | "unknown-region" | "out-of-bounds";
+
+/** Everything the commands need from the player who typed them. */
+export interface CheatTarget {
+  readonly eid: string;
+  readonly x: number;
+  readonly y: number;
+  readonly health: number;
+  readonly region: CheatRegion;
+
+  /** Shows a console message to this player only. */
+  reply(message: string): void;
+  /** Clamps to the maximum; zero or less kills, unless invulnerable. */
+  setHealth(health: number): void;
+  setInvulnerable(invulnerable: boolean): void;
+  /** Returns the slot the item landed in, or null if there was no room. */
+  giveItem(itemCode: string): number | null;
+  /** Omitting `regionID` moves within the current region. */
+  teleport(x: number, y: number, regionID?: string): TeleportResult;
+  rename(name: string): void;
+  /** Overrides one client-side entity property, for every observer. */
+  overrideProperty(key: string, value: string): void;
+  /** Applies a screen effect until it is replaced or cleared. */
+  showEffect(effect: string): void;
+  clearEffect(): void;
+}
+
+interface Command {
+  /** Clients render chat as HTML, so `<placeholders>` would vanish. */
+  usage: string;
+  run(player: CheatTarget, rawArgs: string): void;
+}
+
+/**
+ * Ties a command's handler to its argument schema. Arguments that do not
+ * parse get the schema's complaint and the usage line instead of the handler.
+ */
+function command<S extends z.ZodType>(definition: {
+  usage: string;
+  args: S;
+  run(player: CheatTarget, args: z.output<S>): void;
+}): Command {
+  const { usage, args, run } = definition;
+  return {
+    usage,
+    run(player, rawArgs) {
+      const parsed = args.safeParse(rawArgs);
+      if (!parsed.success) {
+        const problem = parsed.error.issues[0]!.message;
+        player.reply(`${problem}. Usage: ${usage}`);
+        return;
+      }
+      run(player, parsed.data);
+    },
+  };
+}
+
+/** Splits an argument string into words, for piping into a tuple. */
+const words = z
+  .string()
+  .transform((raw): Array<string | undefined> => raw.split(/\s+/));
+
+const integer = (error: string) =>
+  z
+    .string({ error })
+    .regex(/^[+-]?\d+$/, { error })
+    .transform(Number);
+const coordinate = z
+  .string({ error: "Invalid coordinates" })
+  .regex(/^\d+$/, { error: "Invalid coordinates" })
+  .transform(Number);
+
+/** `<world>,<type>:<x>:<y>`, with a further `,<type>:<x>:<y>` per level. */
+const regionID = z
+  .string()
+  .regex(
+    new RegExp(
+      `^(${Object.values(WorldType).join("|")})` +
+        `(,(${Object.values(RegionType).join("|")}):-?\\d+:-?\\d+)+$`,
+    ),
+    { error: "Invalid region" },
+  );
+
+/**
+ * `player` is left out: a region counts any entity of that type as a
+ * connected player, so a fake one would stop it from ever being unloaded.
+ */
+const spawnableTypes = Object.values(EntityType).filter(
+  (type) => type !== EntityType.player,
+);
+const spawnableType = z.enum(spawnableTypes, {
+  error: `Unknown entity type. Try one of: ${spawnableTypes.join(", ")}`,
+});
+
+/** Where `/spn` tries to put things, nearest first, relative to the player. */
+const SPAWN_OFFSETS: ReadonlyArray<[dx: number, dy: number]> = [
+  1.5, 2.5, 3.5,
+].flatMap((d): Array<[dx: number, dy: number]> => [
+  [d, 0],
+  [-d, 0],
+  [0, d],
+  [0, -d],
+  [d, d],
+  [-d, d],
+  [d, -d],
+  [-d, -d],
+]);
+
+// A Map rather than an object, so "/constructor" is just an unknown command.
+const COMMANDS: ReadonlyMap<string, Command> = new Map([
+  [
+    "get",
+    command({
+      usage: "/get #health",
+      args: z.literal("#health", { error: "Unknown property" }),
+      run(player) {
+        player.reply(String(player.health));
+      },
+    }),
+  ],
+  [
+    "hea",
+    command({
+      usage: "/hea HEALTH",
+      args: integer("Invalid health"),
+      run(player, health) {
+        player.setHealth(health);
+        player.reply(`Updating health to ${player.health}`);
+      },
+    }),
+  ],
+  [
+    "giv",
+    command({
+      usage: "/giv ITEM_CODE",
+      // Whitespace and colons delimit items on the wire.
+      args: z.string().regex(/^[^\s:]+$/, { error: "Invalid item code" }),
+      run(player, itemCode) {
+        const slot = player.giveItem(itemCode);
+        player.reply(
+          slot === null ? "Item could not be given" : `Item is in slot ${slot}`,
+        );
+      },
+    }),
+  ],
+  [
+    "tel",
+    command({
+      usage: "/tel X Y [REGION_ID]",
+      args: words
+        .pipe(
+          z.tuple([coordinate, coordinate, regionID.optional()], {
+            error: "Expected coordinates and an optional region",
+          }),
+        )
+        .transform(([x, y, region]) => ({ x, y, region })),
+      run(player, { x, y, region }) {
+        switch (player.teleport(x, y, region)) {
+          case "unknown-region":
+            player.reply("No such region");
+            return;
+          case "out-of-bounds":
+            player.reply("Those coordinates are outside the region");
+            return;
+        }
+      },
+    }),
+  ],
+  [
+    "nam",
+    command({
+      usage: "/nam NAME",
+      args: z.string().regex(/^[a-zA-Z0-9 ]+$/, { error: "Invalid name" }),
+      run(player, name) {
+        player.rename(name);
+      },
+    }),
+  ],
+  [
+    "epu",
+    command({
+      usage: "/epu KEY VALUE",
+      args: words
+        .pipe(
+          z.tuple(
+            [
+              z
+                .string()
+                .regex(/^[a-zA-Z0-9.]+$/, { error: "Invalid entity key" }),
+              z
+                .string({ error: "Invalid entity value" })
+                .regex(/^[a-zA-Z0-9._-]+$/, { error: "Invalid entity value" }),
+            ],
+            { error: "Expected a key and a value" },
+          ),
+        )
+        .transform(([key, value]) => ({ key, value })),
+      run(player, { key, value }) {
+        player.overrideProperty(key, value);
+      },
+    }),
+  ],
+  [
+    "god",
+    command({
+      usage: "/god on|off",
+      args: z.enum(["on", "off"], { error: "Expected on or off" }),
+      run(player, state) {
+        player.setInvulnerable(state === "on");
+      },
+    }),
+  ],
+  [
+    "efx",
+    command({
+      usage: "/efx EFFECT",
+      args: z.string().min(1, { error: "Expected an effect" }),
+      run(player, effect) {
+        player.showEffect(effect);
+      },
+    }),
+  ],
+  [
+    "efc",
+    command({
+      usage: "/efc",
+      // The Go version could not match a command without an argument, so
+      // "/efc x" was the only way to call it. Both spellings work here.
+      args: z.string(),
+      run(player) {
+        player.clearEffect();
+      },
+    }),
+  ],
+  [
+    "spn",
+    command({
+      usage: "/spn TYPE",
+      args: spawnableType,
+      run(player, type) {
+        const { hitmap } = player.region.terrain;
+        for (const [dx, dy] of SPAWN_OFFSETS) {
+          const x = player.x + dx;
+          const y = player.y + dy;
+          if (hitmap.fits(x, y, 1, 1)) {
+            player.region.spawn(type, x, y);
+            player.reply(`Spawned ${type}`);
+            return;
+          }
+        }
+        player.reply(`No room to spawn ${type} here`);
+      },
+    }),
+  ],
+]);
+
+/**
+ * Runs `message` if it is a slash command. Returns whether it was one, in
+ * which case it must not be broadcast as chat, even if it was unknown,
+ * malformed or failed.
+ */
+export function handleCheat(message: string, player: CheatTarget): boolean {
   if (!message.startsWith("/")) {
     return false;
   }
-  // Command handling is not yet ported from legacy/cheats.go. Swallow the
-  // message so it is neither broadcast as chat nor crashes the ws handler.
-  sayToPlayer("Unknown command", player);
+
+  const [, name = "", args = ""] = /^\/(\S*)\s*(.*)$/s.exec(message) ?? [];
+  const found = COMMANDS.get(name);
+  if (!found) {
+    player.reply("Unknown command");
+    return true;
+  }
+
+  logger.info({ eid: player.eid, cheat: name, args }, "running cheat");
+  try {
+    found.run(player, args.trim());
+  } catch (err) {
+    // This runs inside the websocket handler, where a throw is fatal.
+    logger.error({ err, eid: player.eid, cheat: name, args }, "cheat failed");
+    player.reply("Command failed");
+  }
   return true;
 }
