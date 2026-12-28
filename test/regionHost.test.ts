@@ -9,7 +9,13 @@ import { Entity } from "../src/entities/entity.ts";
 import { Item } from "../src/entities/item.ts";
 import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
+import { Bully } from "../src/entities/species/bully.ts";
+import { Child } from "../src/entities/species/child.ts";
+import { DeathWaker } from "../src/entities/species/deathWaker.ts";
+import { Homely } from "../src/entities/species/homely.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
+import { Soldier } from "../src/entities/species/soldier.ts";
+import { Trader } from "../src/entities/species/trader.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import type { RegionView } from "../src/entities/types.ts";
@@ -176,9 +182,8 @@ describe("Region as an EntityHost", () => {
       const walker = join();
       const watcher = join();
       const sheep = place(new Sheep(region), 40, 50);
-      const placeholder = region.getEntity(
-        region.spawn(EntityType.soldier, 45, 50),
-      ) as VirtualEntity;
+      const placeholder = new VirtualEntity(EntityType.soldier, region);
+      region.addEntity(placeholder);
       const ignored = [
         mock.method(sheep, "receive"),
         mock.method(placeholder, "onEvent"),
@@ -234,7 +239,7 @@ describe("Region as an EntityHost", () => {
     }
   });
 
-  it("spawns the new classes, and placeholders for the rest", () => {
+  it("spawns the real thing for every type but the player", () => {
     const { region } = world;
     const spawned = (type: EntityType) =>
       region.getEntity(region.spawn(type, 30, 40))!;
@@ -245,7 +250,13 @@ describe("Region as an EntityHost", () => {
       [EntityType.pot, Pot],
       [EntityType.wolf, Wolf],
       [EntityType.zombie, Zombie],
-      [EntityType.soldier, VirtualEntity],
+      [EntityType.deathWaker, DeathWaker],
+      [EntityType.homely, Homely],
+      [EntityType.trader, Trader],
+      [EntityType.child, Child],
+      [EntityType.bully, Bully],
+      [EntityType.soldier, Soldier],
+      [EntityType.player, VirtualEntity],
     ] as const) {
       const entity = spawned(type);
       assert.ok(entity instanceof Class, type);
