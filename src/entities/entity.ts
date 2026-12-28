@@ -41,6 +41,9 @@ const blowFrom = (weapon: string): Blow => ({
   weapon: weapon === "null" ? null : weapon,
 });
 
+/** Names a scheduled task, for `unschedule`. Never reused by an entity. */
+export type TaskId = number;
+
 interface ScheduledTask {
   at: number;
   run: () => void;
@@ -66,7 +69,8 @@ export abstract class Entity {
   host: EntityHost;
 
   protected readonly inbox = new EventInbox();
-  private readonly scheduled: ScheduledTask[] = [];
+  private readonly scheduled = new Map<TaskId, ScheduledTask>();
+  private nextTaskId: TaskId = 0;
   private removed = false;
 
   /**
@@ -132,10 +136,17 @@ export abstract class Entity {
   /**
    * Runs `task` on the first tick at least `inMs` from now. Tick-driven
    * rather than setTimeout-driven, so it cannot fire between ticks and dies
-   * with the entity.
+   * with the entity. The ID returned will call it off again.
    */
-  schedule(task: () => void, inMs: number): void {
-    this.scheduled.push({ at: this.clock() + inMs, run: task });
+  schedule(task: () => void, inMs: number): TaskId {
+    const id = this.nextTaskId++;
+    this.scheduled.set(id, { at: this.clock() + inMs, run: task });
+    return id;
+  }
+
+  /** Like clearTimeout, does nothing if the task has already run. */
+  unschedule(id: TaskId): void {
+    this.scheduled.delete(id);
   }
 
   // ----- ingress ----------------------------------------------------------
@@ -250,19 +261,18 @@ export abstract class Entity {
   protected onHeard(_events: readonly HeardEvent[]): void {}
 
   private runScheduled(now: number): void {
-    for (let i = this.scheduled.length - 1; i >= 0; i--) {
-      const task = this.scheduled[i]!;
-      if (task.at > now) {
+    // Settled up front, because tasks schedule and unschedule one another.
+    // Newest first, as it has always been.
+    const due = [...this.scheduled].filter(([, { at }]) => at <= now).reverse();
+    for (const [id, task] of due) {
+      // Called off by a task that ran before it, or by our removal.
+      if (!this.scheduled.delete(id)) {
         continue;
       }
-      this.scheduled.splice(i, 1);
       try {
         task.run();
       } catch (err) {
         this.log.error({ err }, "scheduled task failed");
-      }
-      if (this.removed) {
-        return;
       }
     }
   }
@@ -298,7 +308,7 @@ export abstract class Entity {
       return;
     }
     this.removed = true;
-    this.scheduled.length = 0;
+    this.scheduled.clear();
     this.inbox.clear();
     this.host.remove(this);
   }

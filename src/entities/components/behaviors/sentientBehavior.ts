@@ -1,5 +1,6 @@
 import { absurd, nearestTo } from "../../../util.ts";
 import { FLEE_DISTANCE, HURT_DISTANCE } from "../../constants.ts";
+import type { TaskId } from "../../entity.ts";
 import type { Sentient } from "../../sentient.ts";
 import type {
   AttackEvent,
@@ -26,8 +27,8 @@ export class SentientBehavior extends BaseBehavior {
   declare protected readonly self: Sentient;
 
   private mood: Mood = IDLE;
-  /** Which turn of the drift/rest cycle is current. See `inTurn`. */
-  private turn = 0;
+  /** What ends the current drift, or the current rest. */
+  private wanderTimer: TaskId | null = null;
 
   constructor(self: Sentient) {
     super(self);
@@ -87,6 +88,7 @@ export class SentientBehavior extends BaseBehavior {
 
   /** Drops everything to go after one entity. */
   private chase(eid: EntityId): void {
+    this.clearWanderTimer();
     this.self.attention.focus(eid);
     this.mood = chasing(eid);
   }
@@ -98,6 +100,7 @@ export class SentientBehavior extends BaseBehavior {
    */
   private flee(eid: EntityId): void {
     if (this.mood.kind !== "fleeing") {
+      this.clearWanderTimer();
       this.self.attention.clear();
       this.mood = FLEEING;
     }
@@ -157,13 +160,13 @@ export class SentientBehavior extends BaseBehavior {
     if (!step) {
       // Boxed in for the moment. Try again rather than idling forever, which
       // is what the original did by dropping the schedule here.
-      this.restThenWander();
+      this.rest();
       return;
     }
     this.mood = wandering(step);
     this.self.movement.start(step[0], step[1]);
-    this.inTurn(
-      () => this.stopWandering(),
+    this.setWanderTimer(
+      () => this.rest(),
       WANDER_MIN_MS + this.self.rng.uniform() * WANDER_SPAN_MS,
     );
   }
@@ -175,42 +178,35 @@ export class SentientBehavior extends BaseBehavior {
       this.self.movement.stop();
     }
     if (this.mood.kind === "idle") {
-      this.inTurn(() => this.wander(), ms);
+      this.setWanderTimer(() => this.wander(), ms);
     }
   }
 
-  private stopWandering(): void {
-    // Chasing or fleeing by now. The cycle ends here, and `settle` starts a
-    // fresh one when that is over.
-    if (this.mood.kind !== "wandering") {
-      return;
-    }
-    this.restThenWander();
-  }
-
-  private restThenWander(): void {
+  /** The breather between one drift and the next. */
+  private rest(): void {
     this.pause(REST_MIN_MS + this.self.rng.uniform() * REST_SPAN_MS);
   }
 
   /**
-   * Schedules the next turn of the drift/rest cycle, in place of whichever one
-   * was pending. The scheduler cannot cancel, so a superseded turn still fires
-   * and is ignored; otherwise every interruption would leave a second cycle
-   * running, each cutting the other's drifts short.
+   * There is only ever one of these: a drift or a rest that is cut short takes
+   * its timer with it, or that would go off in the middle of a later one.
    */
-  private inTurn(next: () => void, inMs: number): void {
-    const turn = ++this.turn;
-    this.self.schedule(() => {
-      if (turn === this.turn) {
-        next();
-      }
-    }, inMs);
+  private setWanderTimer(task: () => void, inMs: number): void {
+    this.clearWanderTimer();
+    this.wanderTimer = this.self.schedule(task, inMs);
+  }
+
+  private clearWanderTimer(): void {
+    if (this.wanderTimer !== null) {
+      this.self.unschedule(this.wanderTimer);
+      this.wanderTimer = null;
+    }
   }
 
   /**
    * Whatever had us worked up is over, so go back to drifting, at once, as
-   * `reevaluateBehavior` did. Nothing else would: the cycle that a chase or a
-   * flight interrupted has usually run out by the time it ends.
+   * `reevaluateBehavior` did. Nothing else would: taking up the chase or the
+   * flight called off whatever drift was planned.
    */
   private settle(): void {
     this.mood = IDLE;

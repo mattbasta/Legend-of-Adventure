@@ -66,6 +66,40 @@ describe("FakeRegion", () => {
     assert.deepStrictEqual(ranAt, [300]);
   });
 
+  it("calls off a scheduled task by its ID, and only that one", () => {
+    const region = new FakeRegion();
+    const probe = region.place(new Probe(region), 50, 50);
+    const ran: string[] = [];
+    const first = probe.schedule(() => ran.push("first"), 100);
+    const second = probe.schedule(() => ran.push("second"), 200);
+    probe.schedule(() => ran.push("third"), 300);
+
+    region.tick();
+    probe.unschedule(first); // Too late, and harmless.
+    probe.unschedule(second);
+    region.advance(1000);
+
+    assert.deepStrictEqual(ran, ["first", "third"]);
+  });
+
+  it("lets a task call off others that are due on the same tick", () => {
+    const region = new FakeRegion();
+    const probe = region.place(new Probe(region), 50, 50);
+    const ran: string[] = [];
+    // Whichever goes first calls off the rest.
+    const ids = ["a", "b", "c"].map((name) =>
+      probe.schedule(() => {
+        ran.push(name);
+        ids.forEach((id) => probe.unschedule(id));
+      }, 100),
+    );
+    probe.schedule(() => ran.push("later"), 200);
+
+    region.advance(1000);
+
+    assert.deepStrictEqual(ran, ["c", "later"]);
+  });
+
   it("drops scheduled tasks along with the entity", () => {
     const region = new FakeRegion();
     const probe = region.place(new Probe(region), 50, 50);
