@@ -26,6 +26,15 @@ import type {
 let nextEid = 0;
 
 /**
+ * Names a new entity, uniquely for the life of the process.
+ *
+ * Every entity has to come here for its eid, the old tree's included: both
+ * kinds share regions, and an eid is how a region, its view and the client all
+ * tell them apart.
+ */
+export const allocateEid = (): EntityId => `e${nextEid++}`;
+
+/**
  * The source of an event that names no origin. Never a real eid, so tracking
  * it finds nobody — but the event still counts, because damage always lands.
  */
@@ -77,7 +86,7 @@ export abstract class Entity {
   abstract get type(): EntityType;
 
   constructor(host: EntityHost) {
-    this.eid = `e${nextEid++}`;
+    this.eid = allocateEid();
     this.host = host;
     this.rng = host.rngFor(this.eid);
   }
