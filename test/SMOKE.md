@@ -47,6 +47,29 @@ errors. `T` opens chat, where the commands go.
 - [ ] Turn to face a direction and drop an item (Q): it lands a tile away, and
       comes back when you walk onto it
 
+## Wolves and zombies
+
+`/god on` first: a hunter that reaches you bites ten times a second, and kills
+in about one. You swing at the spot you stand on, so step into a hunter that is
+above you or to your right before hitting it. For open ground with nothing else
+about, use `/tel 24 20 overworld,field:3:7`.
+
+- [ ] `/spn wolf`, then walk away and stop: it comes straight to where you are,
+      not to where you last turned, and bites
+- [ ] Hit it once: it dies in a burst and always leaves meat
+- [ ] `/spn wolf`, then `/tel` 30 tiles off: within half a minute it howls, and
+      stands still for 4 seconds
+- [ ] `/spn wolf` twice: they fight until one is left
+- [ ] `/spn zombie`: no nametag, faster than a wolf, and groans aloud and in
+      chat every 5 to 8 seconds
+- [ ] Hit it: a squish rather than blood. It takes eight hits and drops nothing
+- [ ] `/spn zombie` twice, then `/tel` 30 tiles off: they leave each other
+      alone. Come back and let both at you, and they end up fighting
+- [ ] `/tel 14 14 overworld,field:0:0,dungeon:1:1`: a zombie and a death waker,
+      which is still a placeholder. The zombie may prefer it to you
+- [ ] Hold a direction through a house door and out again: you keep walking on
+      the other side, and are not thrown back through
+
 ## Slash commands and deaths
 
 - [ ] `/help` lists the commands; a bad argument gets a usage line
