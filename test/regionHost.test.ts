@@ -4,6 +4,7 @@ import * as assert from "assert";
 
 import type { WebSocket } from "ws";
 
+import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
 import { Entity } from "../src/entities/entity.ts";
 import { Item } from "../src/entities/item.ts";
 import { Chest } from "../src/entities/props/chest.ts";
@@ -14,6 +15,7 @@ import { Zombie } from "../src/entities/species/zombie.ts";
 import type { RegionView } from "../src/entities/types.ts";
 import { VirtualEntity } from "../src/entity.ts";
 import { Event, EventType } from "../src/events.ts";
+import { middleOf } from "../src/geometry.ts";
 import { Player } from "../src/player.ts";
 import { disposeAllRegions, getRegion, Region } from "../src/regions.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
@@ -354,6 +356,25 @@ describe("old players among new entities", () => {
       assert.ok(!far.gone, `hit one at ${dx * 2},${dy * 2}`);
       region.remove(far);
     }
+  });
+
+  it("a tickle does a player no harm, unlike a blow from a real weapon", () => {
+    const { region } = world;
+    const { player, frames, kinds } = join();
+    const { x, y } = middleOf(player);
+    const strike = (weapon: string) => {
+      const body = `${x} ${y} ${weapon}` as const;
+      region.broadcast(new Event(EventType.DIRECT_ATTACK, body, { eid: "e" }));
+    };
+
+    strike(TICKLING_FINGERS);
+    assert.strictEqual(player.health, player.maxHealth);
+    assert.deepStrictEqual(frames, [], "no blood, no grunt, no word of it");
+
+    strike(SOLDIER_WEAPON);
+    strike("null");
+    assert.strictEqual(player.health, player.maxHealth - 20);
+    assert.strictEqual(kinds("pma").length, 2);
   });
 
   it("a zombie hunts a player too, but takes eight swings", () => {
