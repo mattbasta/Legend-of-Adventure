@@ -55,3 +55,7 @@ export const FLEE_DISTANCE = 15;
 
 // How close an entity has to be to land a blow.
 export const HURT_DISTANCE = 1;
+
+// How long an entity needs between one blow and the next. As it was in the
+// Python version; the Go one struck on every tick.
+export const ATTACK_COOLDOWN_MS = 1_500;

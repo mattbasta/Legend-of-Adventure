@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { HURT_DISTANCE } from "../src/entities/constants.ts";
+import {
+  ATTACK_COOLDOWN_MS,
+  HURT_DISTANCE,
+} from "../src/entities/constants.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
@@ -74,6 +77,36 @@ describe("Wolf", () => {
       assert.strictEqual(strikes()[0]!.origin?.eid, wolf.eid);
       assert.strictEqual(strikes()[0]!.body, `${x} ${y} null`);
     }
+  });
+
+  it("takes a second and a half between bites, whoever it is biting", () => {
+    const region = new FakeRegion();
+    const wolf = makeWolf(region);
+    const bites: number[] = [];
+    const watch = (forMs: number) => {
+      for (const until = region.now + forMs; region.now < until;) {
+        const before = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+        region.tick();
+        if (region.eventsOfType(EventType.DIRECT_ATTACK).length > before) {
+          bites.push(region.now);
+        }
+      }
+    };
+
+    const player = addPlayer(region, 50.5, 50);
+    watch(5_000);
+    // Something new to bite does not get it a bite any sooner.
+    region.removeDummy(player.eid);
+    region.addDummy({ eid: "p2", type: EntityType.player, x: wolf.x, y: 50 });
+    watch(5_000);
+
+    const [first, ...rest] = bites;
+    assert.ok(first! <= 2 * TICK_MS, "expected the first bite at once");
+    assert.deepStrictEqual(
+      rest,
+      rest.map((_, i) => first! + (i + 1) * ATTACK_COOLDOWN_MS),
+    );
+    assert.strictEqual(bites.length, 7);
   });
 
   it("ignores items, chests and pots, however close", () => {

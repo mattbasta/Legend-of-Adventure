@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { Sheep } from "../src/entities/species/sheep.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import { EventType } from "../src/events.ts";
 import { EntityType, INANIMATE_TYPES, UNDEAD_TYPES } from "../src/types.ts";
@@ -126,16 +125,16 @@ describe("Zombie", () => {
   it("comes to blows with another over the same prey", () => {
     const region = new FakeRegion();
     const zombies = [44, 56].map((x) => makeZombie(region, x));
-    // Too weak to outlast them, so any fighting after that is their own.
-    const sheep = region.place(new Sheep(region), 50, 50);
+    region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
 
-    region.advance(20_000);
+    while (zombies.every((zombie) => wounds(region, zombie) === 0)) {
+      region.tick();
+      assert.ok(region.now < 30_000, "expected a swing to go astray");
+    }
 
-    assert.ok(!region.has(sheep.eid), "expected the sheep to be caught");
-    assert.ok(
-      zombies.some((zombie) => wounds(region, zombie) > 0),
-      "expected one to be caught by the other's swing",
-    );
+    // With nobody else left to hit, any fighting after this is their own.
+    region.removeDummy("p1");
+    region.advance(60_000);
     assert.strictEqual(
       zombies.filter(({ eid }) => region.has(eid)).length,
       1,
