@@ -51,7 +51,8 @@ describe("slash commands in a running server", () => {
     };
 
     await waitFor("lev");
-    return { frames, cheat, waitFor };
+    const send = (frame: string) => ws.send(frame);
+    return { frames, cheat, send, waitFor };
   }
 
   const spawnRegion = () => getRegion("overworld", "field", 0, 0)!;
@@ -169,6 +170,24 @@ describe("slash commands in a running server", () => {
       frames.some((f) => f.startsWith("add") && f.includes('"type":"sheep"')),
     );
     assert.ok(frames.some((frame) => frame.endsWith("\nSpawned sheep")));
+  });
+
+  it("announces a killed NPC as a death, then as a departure", async () => {
+    const { frames, cheat, send, waitFor } = await join();
+    await cheat("/spn sheep");
+    const sheep = [...spawnRegion().entities].at(-1)!;
+    assert.strictEqual(sheep.type, EntityType.sheep);
+
+    // Within reach of the sword in slot 0, which takes two swings.
+    [sheep.x, sheep.y] = [onlyPlayer().x, onlyPlayer().y];
+    send("use\n0");
+    send("use\n0");
+
+    await waitFor(`delevt:${sheep.eid}\n`);
+    assert.deepStrictEqual(
+      frames.filter((frame) => /^de[dl]/.test(frame)),
+      [`dedevt:${sheep.eid}\n`, `delevt:${sheep.eid}\n${sheep.eid}`],
+    );
   });
 
   it("/efx and /efc reach the player's client", async () => {

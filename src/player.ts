@@ -190,13 +190,6 @@ export class Player extends KillableEntity implements CheatTarget {
 
   onEvent(event: Event) {
     switch (event.type) {
-      case EventType.DEATH: {
-        // Rewrite deaths as region exits: the client removes the entity by
-        // eid (stringifying the entity here would embed its whole JSON blob).
-        const eid = event.origin?.eid ?? "";
-        this.send(`delevt:${eid}\n${eid}`);
-        return;
-      }
       case EventType.DIRECT_ATTACK: {
         const [x, y] = event.body
           .split(" ")
