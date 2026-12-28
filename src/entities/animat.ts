@@ -1,0 +1,190 @@
+import { EventType } from "../events.ts";
+import { pickOne } from "../util.ts";
+import { entityUpdateBody } from "../wire.ts";
+import { BaseBehavior } from "./components/behaviors/baseBehavior.ts";
+import { InertBehavior } from "./components/behaviors/inertBehavior.ts";
+import { WalkingMovement } from "./components/movement.ts";
+import { Vitals } from "./components/vitals.ts";
+import type { Disposition } from "./components/dispositions/disposition.ts";
+import { Entity } from "./entity.ts";
+import { Item } from "./item.ts";
+import type {
+  AttackEvent,
+  DepartedEvent,
+  EntityDescription,
+  EntityHost,
+  Faction,
+  RegionView,
+  SpeciesTraits,
+} from "./types.ts";
+
+/** How far a dead thing's belongings can land from it, in tiles per axis. */
+const DROP_SCATTER = 1.5;
+
+/**
+ * Something that moves under its own power and can be hurt.
+ *
+ * This is the seam where movement stops and cognition starts. The player sits
+ * here rather than under Sentient: it moves and it bleeds, but it carries an
+ * InertBehavior, because its decisions arrive over a socket.
+ */
+export abstract class Animat extends Entity {
+  readonly movement: WalkingMovement;
+  readonly vitals: Vitals;
+  readonly behavior: BaseBehavior;
+
+  /** Resolved once at spawn, so the sprite never flickers between frames. */
+  readonly image: string;
+  readonly nametag: string | null;
+  readonly traits: SpeciesTraits;
+
+  /**
+   * A method rather than an abstract getter only because TypeScript forbids
+   * reading abstract *properties* during construction (TS2715) — a subclass
+   * getter could touch fields that are not initialized yet. Abstract methods
+   * are allowed, and the leaf stays declarative either way.
+   */
+  protected abstract getTraits(): SpeciesTraits;
+
+  constructor(host: EntityHost) {
+    super(host);
+    const traits = this.getTraits();
+    this.traits = traits;
+    [this.width, this.height] = traits.size;
+    this.movement = new WalkingMovement(traits.speed);
+    this.vitals = new Vitals(traits.health);
+    this.image = pickOne(traits.image, this.rng);
+    this.nametag =
+      traits.nametag === undefined ? null : pickOne(traits.nametag, this.rng);
+    this.behavior = this.createBehavior();
+  }
+
+  /** Overridden to narrow both the instance and the declared type. */
+  protected createBehavior(): BaseBehavior {
+    return new InertBehavior(this);
+  }
+
+  get disposition(): Disposition {
+    return this.traits.disposition;
+  }
+
+  override get faction(): Faction | null {
+    return this.traits.faction ?? null;
+  }
+
+  override tick(now: number, view: RegionView): void {
+    super.tick(now, view);
+    if (this.gone) {
+      return;
+    }
+
+    this.integrate(now);
+    // One frame per tick however many times movement changed during it.
+    if (this.movement.takeChanged()) {
+      this.broadcastLocation();
+    }
+
+    this.behavior.decide(now, view);
+  }
+
+  /** Split out so the player can skip it: its position is client-driven. */
+  protected integrate(now: number): void {
+    const moved = this.movement.integrate(now, this, this.host);
+    this.x = moved.x;
+    this.y = moved.y;
+  }
+
+  protected override onDeparted(events: readonly DepartedEvent[]): void {
+    for (const event of events) {
+      this.behavior.forget(event.source);
+    }
+  }
+
+  /**
+   * Damage always lands. Factions decide who an entity *targets*, never what
+   * is allowed to hurt it — that is what lets allies brawl by accident.
+   *
+   * Every attack in earshot arrives here; `hitsMe` decides which ones
+   * connected. The behavior sees all of them, so a guard can react to a swing
+   * that missed.
+   */
+  protected override onAttack(events: readonly AttackEvent[]): void {
+    let taken = 0;
+    for (const event of events) {
+      if (this.hitsMe(event)) {
+        taken += this.vitals.apply(event.blow);
+      }
+    }
+    if (taken > 0) {
+      this.onHurt();
+    }
+    if (this.vitals.dead) {
+      this.die();
+      return;
+    }
+    this.behavior.threatened(events);
+  }
+
+  protected onHurt(): void {
+    this.emit(
+      EventType.PARTICLE_MACRO,
+      `0.5 0 ${this.traits.hurtParticle} 5 ${this.eid}`,
+    );
+    this.sound(`hit_grunt${(this.rng.uniform() * 4) | 0}`);
+  }
+
+  die(): void {
+    if (this.gone) {
+      return;
+    }
+    this.log.debug("died");
+    this.emit(EventType.DEATH, "");
+    for (const code of this.drops()) {
+      // A bad item code costs us that item. It must not keep us from leaving,
+      // or the region would be ticking a corpse.
+      try {
+        this.dropItem(code);
+      } catch (err) {
+        this.log.error({ err, code }, "could not drop item");
+      }
+    }
+    this.remove();
+  }
+
+  /** Item codes scattered on death. */
+  protected drops(): readonly string[] {
+    return [];
+  }
+
+  /** Lands somewhere nearby, so several drops do not stack on one spot. */
+  protected dropItem(code: string): void {
+    const scatter = () => (this.rng.uniform() * 2 - 1) * DROP_SCATTER;
+    Item.drop(this.host, code, this.x + scatter(), this.y + scatter());
+  }
+
+  broadcastLocation(): void {
+    this.emit(
+      EventType.ENTITY_UPDATE,
+      entityUpdateBody(this.locationUpdate(), this.x, this.y),
+    );
+  }
+
+  protected locationUpdate(): object {
+    return {
+      x: this.x,
+      y: this.y,
+      velocity: [this.movement.velX, this.movement.velY],
+      direction: [this.movement.dirX, this.movement.dirY],
+      ...this.describe(),
+    };
+  }
+
+  override describe(): EntityDescription {
+    return {
+      proto: this.traits.proto,
+      image: this.image,
+      speed: this.traits.speed,
+      ...(this.nametag === null ? {} : { nametag: this.nametag }),
+    };
+  }
+}

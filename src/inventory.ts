@@ -7,14 +7,19 @@ import { logger } from "./logger.ts";
 const FOOD_HEALTH_INCREASE = 75;
 const INV_MAX_STACK = 32;
 
+/** All an inventory asks of its owner is to be told when it changes. */
+export interface InventoryOwner {
+  updateInventory(): void;
+}
+
 export class Inventory {
-  owner: Entity;
+  owner: InventoryOwner;
   capacity: number;
 
   slots: Array<null | string>;
   counts: Array<number>;
 
-  constructor(owner: Entity, capacity: number) {
+  constructor(owner: InventoryOwner, capacity: number) {
     this.owner = owner;
     this.capacity = capacity;
 
@@ -34,7 +39,7 @@ export class Inventory {
     return this.slots.every((x) => x);
   }
 
-  give(item: string) {
+  give(item: string): [given: true, slot: number] | [given: false, slot: null] {
     for (let i = 0; i < this.capacity; i++) {
       if (this.slots[i] === item && this.counts[i]! < INV_MAX_STACK) {
         this.counts[i]! += 1;
@@ -216,6 +221,16 @@ export class Inventory {
     this.consolidate();
     this.owner.updateInventory();
   }
+
+  /** Takes one item from the front slot, or returns null if there are none. */
+  take(): string | null {
+    const item = this.slots[0] ?? null;
+    if (item !== null) {
+      this.remove(0);
+    }
+    return item;
+  }
+
   drop(dropper: Entity) {
     if (!this.slots[0]) {
       return;

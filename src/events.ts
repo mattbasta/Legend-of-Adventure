@@ -1,4 +1,11 @@
-import type { Entity } from "./types.ts";
+/**
+ * An event only ever needs its origin's identity — `toString` reads `eid` and
+ * nothing else. Keeping this minimal is what lets entity implementations
+ * change without the wire format caring.
+ */
+export interface EventOrigin {
+  readonly eid: string;
+}
 
 export const EventType = {
   // A new entity has entered the region.
@@ -104,9 +111,13 @@ export interface EventBodies {
 export class Event<T extends EventType = EventType> {
   readonly type: T;
   readonly body: EventBodies[T];
-  readonly origin: Entity | null;
+  readonly origin: EventOrigin | null;
 
-  constructor(type: T, body: EventBodies[T], origin: Entity | null = null) {
+  constructor(
+    type: T,
+    body: EventBodies[T],
+    origin: EventOrigin | null = null,
+  ) {
     this.type = type;
     this.body = body;
     this.origin = origin;

@@ -27,7 +27,11 @@ export class ItemEntity extends BaseEntity {
   onEvent(event: Event) {
     switch (event.type) {
       case EventType.ENTITY_UPDATE:
-        const entity = event.origin;
+        // Events carry only their origin's identity, so resolve the live
+        // entity through the region rather than off the event.
+        const entity = event.origin
+          ? this.region.getEntity(event.origin.eid)
+          : null;
         if (!entity || !entity.inventory) {
           return;
         }
