@@ -71,7 +71,9 @@ type SpriteCell = z.infer<typeof itemCode>;
 export function checkItemCode(code: string): SpriteCell {
   const parsed = itemCode.safeParse(code);
   if (!parsed.success) {
-    throw new Error(`invalid item code: ${JSON.stringify(code)}`);
+    throw new Error(`invalid item code: ${JSON.stringify(code)}`, {
+      cause: parsed.error,
+    });
   }
   return parsed.data;
 }

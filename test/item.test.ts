@@ -75,6 +75,14 @@ describe("Item", () => {
     assert.deepStrictEqual(region.broadcasts, [], "nothing was announced");
   });
 
+  it("says what is wrong with an invalid code", () => {
+    assert.throws(
+      () => new Item(new FakeRegion(), "wsw.shiny.3"),
+      (err: Error) =>
+        err.cause instanceof Error && err.cause.message.includes("forged"),
+    );
+  });
+
   it("is picked up by whoever comes within half a tile", () => {
     const region = new FakeRegion();
     const item = Item.drop(region, "f5", 50, 50);
