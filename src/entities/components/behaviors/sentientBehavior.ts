@@ -13,7 +13,7 @@ import type {
   Sourced,
   Step,
 } from "../../types.ts";
-import { IDLE, type Mood, wandering } from "../mood.ts";
+import { chasing, FLEEING, IDLE, type Mood, wandering } from "../mood.ts";
 import { BaseBehavior } from "./baseBehavior.ts";
 
 /** How long a drift lasts, and how long the pause between drifts is. */
@@ -69,13 +69,43 @@ export class SentientBehavior extends BaseBehavior {
     if (!worst) {
       return;
     }
-    const mood = this.self.disposition.threatened(worst.source);
-    if (!mood) {
+    const reaction = this.self.disposition.threatened(worst.source);
+    if (!reaction) {
       return;
     }
     // Being hit displaces whatever we were attending to.
-    this.self.attention.focus(worst.source);
-    this.mood = mood;
+    switch (reaction.kind) {
+      case "chasing":
+        // Only one of them can be hit back.
+        this.chase(reaction.target);
+        return;
+      case "fleeing":
+        for (const { source } of landed) {
+          this.flee(source);
+        }
+        return;
+      default:
+        absurd(reaction);
+    }
+  }
+
+  /** Drops everything to go after one entity. */
+  private chase(eid: EntityId): void {
+    this.self.attention.focus(eid);
+    this.mood = chasing(eid);
+  }
+
+  /**
+   * Runs from one more entity, along with any we are already running from:
+   * the vector field sums every repeller. Whatever else had our attention was
+   * not a threat, so the first one displaces it.
+   */
+  private flee(eid: EntityId): void {
+    if (this.mood.kind !== "fleeing") {
+      this.self.attention.clear();
+      this.mood = FLEEING;
+    }
+    this.self.attention.add(eid);
   }
 
   override forget(eid: EntityId): void {
@@ -240,15 +270,12 @@ export class SentientBehavior extends BaseBehavior {
       }
       switch (reaction.kind) {
         case "chasing":
-          this.self.attention.focus(reaction.target);
-          this.mood = reaction;
+          this.chase(reaction.target);
           return;
         case "fleeing":
-          // Threats accumulate rather than displace: the vector field sums
-          // every repeller, so a child cornered by two bullies runs from
-          // both at once. Keep scanning for the rest of them.
-          this.self.attention.add(ref.eid);
-          this.mood = reaction;
+          // A child cornered by two bullies runs from both at once, so keep
+          // scanning for the rest of them.
+          this.flee(ref.eid);
           break;
         default:
           absurd(reaction);
@@ -296,19 +323,19 @@ export class SentientBehavior extends BaseBehavior {
     this.self.movement.start(step[0], step[1]);
   }
 
+  /**
+   * Runs until nobody we fear is close, and from all of them until then. One
+   * that has dropped out of range still counts while another keeps us running,
+   * or we would double back towards it.
+   */
   private retreat(view: RegionView): void {
-    const threats: Point[] = [];
-    for (const eid of this.self.attention.focused) {
-      const seen = view.find(eid, this.self);
-      if (seen && seen.distance < FLEE_DISTANCE) {
-        threats.push(seen);
-      } else {
-        this.forget(eid);
-      }
-    }
+    const threats = [...this.self.attention.focused]
+      .map((eid) => view.find(eid, this.self))
+      .filter((seen) => seen !== null);
 
-    // Forgetting the last of them has already sent us back to drifting.
-    if (threats.length === 0) {
+    if (!threats.some((seen) => seen.distance < FLEE_DISTANCE)) {
+      this.self.attention.clear();
+      this.settle();
       return;
     }
 
