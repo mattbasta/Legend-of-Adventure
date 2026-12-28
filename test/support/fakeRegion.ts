@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { Entity } from "../../src/entities/entity.ts";
 import { Item } from "../../src/entities/item.ts";
 import type {
@@ -38,6 +40,15 @@ export interface Dummy {
   x: number;
   y: number;
 }
+
+/** What an `epu` frame says about how its sender is moving. */
+const locationUpdate = z.object({
+  x: z.number(),
+  y: z.number(),
+  velocity: z.tuple([z.number(), z.number()]),
+  movement: z.string().nullish(),
+});
+export type LocationUpdate = z.infer<typeof locationUpdate>;
 
 /**
  * An in-memory region for exercising the entity tree: open ground, a clock
@@ -224,6 +235,16 @@ export class FakeRegion implements EntityHost {
     this.factories.set(type, create);
   }
 
+  /**
+   * Swings at a spot on somebody's behalf. Dummies never do so on their own.
+   * Whoever is standing there takes the blow on the next tick.
+   */
+  strike(attacker: EntityId, { x, y }: Point): void {
+    this.broadcast(
+      new Event(EventType.DIRECT_ATTACK, `${x} ${y} null`, { eid: attacker }),
+    );
+  }
+
   // ----- time -------------------------------------------------------------
 
   /**
@@ -253,6 +274,15 @@ export class FakeRegion implements EntityHost {
     return this.broadcasts.filter(
       (event): event is Event<T> => event.type === type,
     );
+  }
+
+  /** Every change of course an entity has announced, oldest first. */
+  locationUpdates(eid: EntityId): LocationUpdate[] {
+    return this.eventsOfType(EventType.ENTITY_UPDATE)
+      .filter((event) => event.origin?.eid === eid)
+      .map((event) =>
+        locationUpdate.parse(JSON.parse(event.body.split("\n")[0]!)),
+      );
   }
 
   /** Items lying on the ground right now. */

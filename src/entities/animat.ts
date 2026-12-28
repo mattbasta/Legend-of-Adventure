@@ -79,12 +79,14 @@ export abstract class Animat extends Entity {
     }
 
     this.integrate(now);
-    // One frame per tick however many times movement changed during it.
+    this.behavior.decide(now, view);
+
+    // One frame per tick however many times movement changed during it. After
+    // the decision, so that a turn goes out from the spot it was made at and
+    // clients do not spend a tick extrapolating the old course.
     if (this.movement.takeChanged()) {
       this.broadcastLocation();
     }
-
-    this.behavior.decide(now, view);
   }
 
   /** Split out so the player can skip it: its position is client-driven. */

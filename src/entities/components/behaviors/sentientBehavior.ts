@@ -30,6 +30,8 @@ export class SentientBehavior extends BaseBehavior {
   declare protected readonly self: Sentient;
 
   private mood: Mood = IDLE;
+  /** Which turn of the drift/rest cycle is current. See `inTurn`. */
+  private turn = 0;
 
   constructor(self: Sentient) {
     super(self);
@@ -84,12 +86,12 @@ export class SentientBehavior extends BaseBehavior {
         return;
       case "chasing":
         if (this.mood.target === eid) {
-          this.mood = IDLE;
+          this.settle();
         }
         return;
       case "fleeing":
         if (this.self.attention.idle) {
-          this.mood = IDLE;
+          this.settle();
         }
         return;
       default:
@@ -134,28 +136,53 @@ export class SentientBehavior extends BaseBehavior {
     }
     this.mood = wandering(step);
     this.self.movement.start(step[0], step[1]);
-    this.self.schedule(
+    this.inTurn(
       () => this.stopWandering(),
       WANDER_MIN_MS + this.self.rng.uniform() * WANDER_SPAN_MS,
     );
   }
 
   stopWandering(): void {
-    // Queue the next drift regardless: if something more urgent has taken
-    // over, `wander` no-ops until we are idle again.
-    this.restThenWander();
+    // Chasing or fleeing by now. The cycle ends here, and `settle` starts a
+    // fresh one when that is over.
     if (this.mood.kind !== "wandering") {
       return;
     }
     this.mood = IDLE;
     this.self.movement.stop();
+    this.restThenWander();
   }
 
   private restThenWander(): void {
-    this.self.schedule(
+    this.inTurn(
       () => this.wander(),
       REST_MIN_MS + this.self.rng.uniform() * REST_SPAN_MS,
     );
+  }
+
+  /**
+   * Schedules the next turn of the drift/rest cycle, in place of whichever one
+   * was pending. The scheduler cannot cancel, so a superseded turn still fires
+   * and is ignored; otherwise every interruption would leave a second cycle
+   * running, each cutting the other's drifts short.
+   */
+  private inTurn(next: () => void, inMs: number): void {
+    const turn = ++this.turn;
+    this.self.schedule(() => {
+      if (turn === this.turn) {
+        next();
+      }
+    }, inMs);
+  }
+
+  /**
+   * Whatever had us worked up is over, so go back to drifting, at once, as
+   * `reevaluateBehavior` did. Nothing else would: the cycle that a chase or a
+   * flight interrupted has usually run out by the time it ends.
+   */
+  private settle(): void {
+    this.mood = IDLE;
+    this.wander();
   }
 
   /**
@@ -280,9 +307,8 @@ export class SentientBehavior extends BaseBehavior {
       }
     }
 
+    // Forgetting the last of them has already sent us back to drifting.
     if (threats.length === 0) {
-      this.mood = IDLE;
-      this.self.movement.stop();
       return;
     }
 
