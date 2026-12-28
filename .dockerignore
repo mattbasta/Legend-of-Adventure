@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+node_modules
+dist
+www/client.js
+www/client.js.map
+.env*
+.DS_Store
+docs
+legacy
+resources/entities
+test
+*.md

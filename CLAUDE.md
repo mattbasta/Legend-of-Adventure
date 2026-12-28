@@ -32,7 +32,8 @@ stripping. **There is no build step** — `tsc` only typechecks.
 | `src/events.ts`, `src/eventParsing.ts` | wire protocol types and parsers                                |
 | `src/client/`                          | browser client (canvas), bundled by esbuild to `www/client.js` |
 | `test/golden/`                         | terrain snapshots (see below)                                  |
-| `docs/`                                | design docs (entity system)                                    |
+| `docs/`                                | design docs (entity system), deployment                        |
+| `Dockerfile`, `docker-compose.yml`     | production image and the service Coolify runs                  |
 
 ## Conventions
 
@@ -57,6 +58,15 @@ Beyond what Prettier and the compiler enforce:
 
 Not yet enforced automatically — ESLint (with `no-var` / `prefer-const`) is a
 planned addition.
+
+## Deployment
+
+**Pushing to `master` is meant to deploy to production** (Coolify on Daddy,
+via a GitHub webhook). A deploy disconnects every player and resets in-memory
+state. Setup and details are in [docs/deployment.md](docs/deployment.md).
+
+A new file the server reads at runtime has to be copied into the image: the
+`Dockerfile` copies `src/`, `www/` and `resources/tilesets/` only.
 
 ## Terrain golden masters
 

@@ -1,0 +1,31 @@
+# Deployed to Daddy by Coolify, which rebuilds on every push to master.
+# See docs/deployment.md for the Coolify and webhook setup.
+services:
+  legend-of-adventure:
+    build:
+      context: .
+      args:
+        # Set NPM_REGISTRY in Coolify to use Daddy's npm cache. Unset means npmjs.
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org/}
+    restart: unless-stopped
+    # No published host port: Traefik reaches the container over the network
+    # Coolify creates, and Daddy's host port 8080 is already in use. The
+    # hostname lives in Coolify's Domains field, not in a label here.
+    expose:
+      - "8080"
+    environment:
+      - NODE_ENV=production
+      - PORT=8080
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - MAX_CONNECTED_PLAYERS=${MAX_CONNECTED_PLAYERS:-256}
+    healthcheck:
+      # node:24-slim has no curl or wget.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8080/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
