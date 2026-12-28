@@ -1,5 +1,9 @@
 # Modernization & port-completion plan
 
+> **Status is tracked in the [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1)
+> project.** This file is kept for background and is not updated as work
+> lands.
+
 ## Context
 
 A procedurally generated MMO. Python → Go (NPC AI ran as JavaScript inside an

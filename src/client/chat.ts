@@ -13,7 +13,7 @@ const textbox = document.getElementById("talkbar") as HTMLInputElement;
 // Chat is relayed from other players, so it is untrusted. NPC speech does
 // legitimately carry a `<span class="nametag">` prefix, so the message is
 // sanitized against an allowlist rather than escaped wholesale.
-function handleMessage(message: string) {
+export function showMessage(message: string) {
   if (chatbox.childNodes.length > 10) {
     chatbox.removeChild(chatbox.childNodes[0]!);
   }
@@ -24,18 +24,18 @@ function handleMessage(message: string) {
 }
 
 comm.messages.on("cha", function (body) {
-  var breakIdx = body.indexOf("\n");
+  const breakIdx = body.indexOf("\n");
 
   // Ignore chat messages that come from too far away.
-  var coords = body.slice(0, breakIdx).split(" ") as [string, string];
-  var local = entities.getLocal();
-  var dist = Math.sqrt(
-    Math.pow(local.x - parseFloat(coords[0]), 2) +
-      Math.pow(local.y - parseFloat(coords[1]), 2),
+  const coords = body.slice(0, breakIdx).split(" ") as [string, string];
+  const local = entities.getLocal();
+  const dist = Math.hypot(
+    local.x - parseFloat(coords[0]),
+    local.y - parseFloat(coords[1]),
   );
   if (dist > CHAT_DISTANCE) return;
 
-  handleMessage(body.slice(breakIdx + 1));
+  showMessage(body.slice(breakIdx + 1));
 });
 
 export function stopChat() {
@@ -54,14 +54,15 @@ export function startChat() {
   textbox.onkeydown = function (e) {
     e.stopPropagation();
     switch (e.code) {
-      case "Enter":
-        var m = textbox.value;
+      case "Enter": {
+        const m = textbox.value;
         if (m) {
           comm.send("cha", m);
-          handleMessage(m);
+          showMessage(m);
         }
         stopChat();
         break;
+      }
       case "Escape":
         stopChat();
     }

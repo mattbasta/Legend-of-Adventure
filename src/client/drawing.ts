@@ -55,20 +55,37 @@ comm.messages.on("pma", function (body) {
       return;
     }
     const data = particle.split(" ");
-    for (let i = 0; i < parseFloat(data[3]!); i++) {
-      const parInst = particles.macro(data[2]!);
-      parInst.setPosition(
-        parseFloat(data[0]!) * drawnTileSize,
-        parseFloat(data[1]!) * drawnTileSize,
-      );
-      if (data[4]) {
-        entities.addParticle(data[4], parInst);
-      } else {
-        activeParticles.push(parInst);
-      }
-    }
+    spawnMacro(
+      parseFloat(data[0]!),
+      parseFloat(data[1]!),
+      data[2]!,
+      parseFloat(data[3]!),
+      data[4],
+    );
   });
 });
+
+/**
+ * Spawns `count` particles of a macro. The position is in tiles, relative to
+ * the entity `eid` if there is one and to the region otherwise.
+ */
+export function spawnMacro(
+  x: number,
+  y: number,
+  macro: string,
+  count: number,
+  eid?: string,
+) {
+  for (let i = 0; i < count; i++) {
+    const particle = particles.macro(macro);
+    particle.setPosition(x * drawnTileSize, y * drawnTileSize);
+    if (eid) {
+      entities.addParticle(eid, particle);
+    } else {
+      activeParticles.push(particle);
+    }
+  }
+}
 
 /*
     State is in the following form:

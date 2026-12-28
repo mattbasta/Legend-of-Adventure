@@ -46,3 +46,12 @@ export const ATTACK_WIGGLE_ROOM = 0.5;
 
 // How far away an entity notices other entities' movement (in tiles).
 export const ENTITY_VISION = 20;
+
+// How close something has to be before it is worth running from, and how far
+// a fleeing entity has to get before it stops. Shared by the behaviour and by
+// the dispositions that react on sight, so the two cannot drift apart and
+// leave an entity flapping between fleeing and idle.
+export const FLEE_DISTANCE = 15;
+
+// How close an entity has to be to land a blow.
+export const HURT_DISTANCE = 1;
