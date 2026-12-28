@@ -76,7 +76,7 @@ Entity                     eid, position, size, region membership, schedule()
     ├─ Player              socket-driven; movement is client-authoritative
     └─ Sentient            perceives, attends, decides
         ├─ Animal          Sheep, Wolf
-        ├─ Undead          Zombie, DeathWaker          faction: "undead"
+        ├─ Undead          Zombie, DeathWaker
         └─ Person          Child, Bully, Homely, Trader, Soldier
 ```
 
@@ -122,7 +122,7 @@ that the split is cut in the right place:
 | ---------------------------------------------- | -------------------------------- |
 | `SentientAnimat(Harmable, Animat)`             | `Vitals` + `Movement` components |
 | `NPC(AnimatSprite, SentientAnimat, MarkovBot)` | `Speech` component               |
-| `Zombie(EvilDoer, HostileAnimat)`              | a `faction` field                |
+| `Zombie(EvilDoer, HostileAnimat)`              | a set of types `Hostile` spares  |
 
 **Speech is split by direction.** Zombies emit text on a timer but neither
 hear nor understand it, so the base `Speech` is output only. People converse,
@@ -185,8 +185,8 @@ should not scan its surroundings every tick.
 | Species     | Disposition         | watchful | regards               | threatened |
 | ----------- | ------------------- | -------- | --------------------- | ---------- |
 | Sheep       | `Peaceful`          | no       | —                     | flee       |
-| Wolf        | `Hostile()`         | yes      | chase anything        | chase      |
-| Zombie      | `Hostile("undead")` | yes      | chase non-undead      | chase      |
+| Wolf        | `Hostile({wolf})`   | yes      | chase all but wolves  | chase      |
+| Zombie      | `Hostile(undead)`   | yes      | chase non-undead      | chase      |
 | Child       | `Skittish("bully")` | yes      | flee bullies in range | flee       |
 | Bully       | `Bullying("child")` | yes      | chase children        | flee       |
 | Player      | `Inert`             | no       | —                     | —          |
@@ -194,6 +194,12 @@ should not scan its surroundings every tick.
 | Soldier     | `Neutral`           | no       | —                     | chase      |
 | Homely      | `Peaceful`          | no       | —                     | flee       |
 | Trader      | `Peaceful`          | no       | —                     | flee       |
+
+`Hostile` takes the set of types it spares. Nothing hunts what was never alive
+(`INANIMATE_TYPES`), so only the species' own exceptions are listed: wolves
+spare wolves, and zombies spare `UNDEAD_TYPES`. Going by type rather than by a
+field on the entity means it also holds for entities that have not been ported
+yet, which know nothing of factions.
 
 `Skittish` and `Bullying` are both a dozen lines extending `Peaceful`, and
 differ only in which `Reaction` they return. What makes the bully a bully
@@ -205,7 +211,8 @@ unless the attacker wields a soldier weapon. That is friendly-fire
 suppression, and it fits neither question above — it reacts to an event, not
 to a sighting or to being hurt. It belongs in a `GuardBehavior` override of
 `threatened(events)`, which already receives every blow struck nearby whether
-or not it landed.
+or not it landed. Only blows that carry damage count, so a bully's tickling is
+nobody's business.
 
 ## Perception is pulled, not pushed
 
@@ -215,9 +222,15 @@ told continuously:
 
 ```ts
 interface RegionView {
-  nearby(x: number, y: number, radius: number): readonly Sighting[];
+  entitiesWithin(from: Body, radius: number): readonly Sighting[];
+  find(eid: EntityId, from: Body): Sighting | null;
 }
 ```
+
+Both take the body that is looking rather than a point, because an entity's
+position is its bottom left corner, and distances are measured from middle to
+middle. Sums like that live in `src/geometry.ts`; nothing should do them by
+hand.
 
 This deletes the largest event category outright instead of deduplicating it,
 and it removes the O(n²) fan-out where every entity broadcasts movement to
@@ -361,9 +374,23 @@ to _decline damage_ from its own faction, and otto inherited that as an
 inline `getType(from) === 'zombie'` check.
 
 Going forward: **damage always lands.** A zombie caught by another zombie's
-swing takes it, and may well swing back. Factions constrain only _targeting_ —
-a zombie never chooses another zombie as a target. Fights between allies
-become possible again, which is the behaviour worth having.
+swing takes it, and may well swing back. Dispositions constrain only
+_targeting_ — a zombie never chooses another zombie as a target, nor a wolf
+another wolf. Fights between allies become possible again, which is the
+behaviour worth having.
+
+What a blow is worth follows from the weapon and can be nothing: the bully's
+tickling fingers land like any other blow, and take no health.
+
+Fights between allies stay accidents because of how a blow works:
+
+- It lands on a **spot**, not on a target: the middle of whatever a creature is
+  attacking, or the middle of the player who swings. Every creature whose body
+  comes within half a tile of that spot (`ATTACK_WIGGLE_ROOM`) is hit.
+- A creature strikes from up to a tile away (`HURT_DISTANCE`), which is also as
+  far as a player's swing reaches. What can bite you, you can hit.
+- It then needs a second and a half (`ATTACK_COOLDOWN_MS`) before the next one,
+  as in Python. Go struck on every tick.
 
 There is also a warning in the Python source worth heeding, on
 `SentientAnimat._attacked`: _"This should not be overridden if the inheriting
