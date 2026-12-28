@@ -1,19 +1,7 @@
-import { EntityType } from "../../../types.ts";
+import { INANIMATE_TYPES } from "../../../types.ts";
 import type { EntityId, Faction, Sighting } from "../../types.ts";
 import { chasing, type Reaction } from "../mood.ts";
 import { Disposition } from "./disposition.ts";
-
-/**
- * Things that are not alive, and so are never worth hunting.
- *
- * Filtered here rather than in the RegionView because "is this a target" is
- * policy, while the view just says what is there.
- */
-const INANIMATE: ReadonlySet<EntityType> = new Set([
-  EntityType.item,
-  EntityType.chest,
-  EntityType.pot,
-]);
 
 /**
  * Attacks any living thing it sees, and chases whatever hurts it.
@@ -33,7 +21,9 @@ export class Hostile extends Disposition {
   }
 
   override regards(ref: Sighting): Reaction | null {
-    if (INANIMATE.has(ref.type)) {
+    // Filtered here rather than in the RegionView because "is this a target"
+    // is policy, while the view just says what is there.
+    if (INANIMATE_TYPES.has(ref.type)) {
       return null;
     }
     if (this.faction !== null && ref.faction === this.faction) {

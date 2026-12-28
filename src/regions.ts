@@ -1,11 +1,11 @@
 import { WEAPON_RAW_PREFIXES } from "./entities/constants.ts";
 import { NpcEntity } from "./entities/npc/npcEntity.ts";
-import {
-  type EntityId,
+import type {
+  EntityId,
   Faction,
-  type Point,
-  type RegionView,
-  type Sighting,
+  Point,
+  RegionView,
+  Sighting,
 } from "./entities/types.ts";
 import { ChestEntity, PotEntity, VirtualEntity } from "./entity.ts";
 import { Event, EventType } from "./events.ts";
@@ -55,7 +55,8 @@ const regionCache: Record<string, Region> = {};
 
 /**
  * What the view needs to know about an entity. Both entity trees satisfy it
- * structurally; only the new one (src/entities/entity.ts) has a `faction`.
+ * structurally; only the new one (src/entities/entity.ts) has a `faction`, so
+ * old entities are seen as belonging to none.
  */
 export interface Visible {
   readonly eid: EntityId;
@@ -64,16 +65,6 @@ export interface Visible {
   readonly y: number;
   readonly faction?: Faction | null;
 }
-
-/**
- * Factions for entities that predate them, matching what the redesigned
- * species declare in their traits. Without this a new Zombie would hunt the
- * old placeholder ones. Goes away with the old entity tree.
- */
-const LEGACY_FACTIONS: Partial<Record<EntityType, Faction>> = {
-  [EntityType.zombie]: Faction.undead,
-  [EntityType.deathWaker]: Faction.undead,
-};
 
 /**
  * Where everything stood at one instant. Positions are copied out, so the
@@ -89,9 +80,7 @@ export class RegionSnapshot implements RegionView {
         type,
         x,
         y,
-        // `undefined` means the entity predates factions; null is an answer.
-        faction:
-          faction === undefined ? (LEGACY_FACTIONS[type] ?? null) : faction,
+        faction: faction ?? null,
       });
     }
   }

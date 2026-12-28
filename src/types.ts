@@ -22,6 +22,13 @@ export const EntityType = {
 } as const;
 export type EntityType = (typeof EntityType)[keyof typeof EntityType];
 
+/** Types that are not alive. A new kind of prop or item belongs in here. */
+export const INANIMATE_TYPES: ReadonlySet<EntityType> = new Set([
+  EntityType.item,
+  EntityType.chest,
+  EntityType.pot,
+]);
+
 export type Entity = {
   // Entity ID
   eid: string;

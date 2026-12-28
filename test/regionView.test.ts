@@ -140,21 +140,6 @@ describe("Region.view", () => {
     });
   });
 
-  describe("faction", () => {
-    it("is inferred from type for entities that predate factions", () => {
-      const check = (type: EntityType, expected: Faction | null) => {
-        const { eid } = place(10, 10, type);
-        region.tick();
-        const ref = region.view().find(eid, { x: 0, y: 0 });
-        assert.strictEqual(ref!.faction, expected, type);
-      };
-      check(EntityType.zombie, Faction.undead);
-      check(EntityType.deathWaker, Faction.undead);
-      check(EntityType.wolf, null);
-      check(EntityType.player, null);
-    });
-  });
-
   describe("consistency", () => {
     it("holds still for a whole tick while entities move, come and go", () => {
       const from = { x: 0, y: 0 };
@@ -236,17 +221,5 @@ describe("RegionSnapshot", () => {
         distance: 5,
       },
     );
-  });
-
-  it("takes a declared faction over the one inferred from type", () => {
-    const turncoat = {
-      eid: "z",
-      type: EntityType.zombie,
-      x: 0,
-      y: 0,
-      faction: null,
-    };
-    const ref = new RegionSnapshot([turncoat]).find("z", { x: 0, y: 0 });
-    assert.strictEqual(ref!.faction, null);
   });
 });
