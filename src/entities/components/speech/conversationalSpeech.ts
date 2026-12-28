@@ -9,11 +9,12 @@ import { Speech } from "./speech.ts";
  * The otto port replaced that with ten canned phrases and the TypeScript port
  * inherits the reduction, so this is a seam with nothing behind it yet.
  *
- * TODO (phase 6): canned phrases, which is otto parity. Genuine conversation
- * is a documented parity gap — see docs/entity-system.md. The modern answer
- * is a model behind an OpenAI-compatible endpoint, which would land here
- * without anything else moving, but a tick-based server cannot block on a
- * round trip and player text would be reaching a model.
+ * The canned phrases are idle chatter rather than replies, so they are not
+ * here: `Person` draws and schedules them. Genuine conversation is a documented
+ * parity gap — see docs/entity-system.md. The modern answer is a model behind
+ * an OpenAI-compatible endpoint, which would land here without anything else
+ * moving, but a tick-based server cannot block on a round trip and player text
+ * would be reaching a model.
  */
 export class ConversationalSpeech extends Speech {
   hear(_events: readonly HeardEvent[]): void {
