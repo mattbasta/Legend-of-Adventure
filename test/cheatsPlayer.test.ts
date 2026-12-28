@@ -99,6 +99,21 @@ describe("slash commands in a running server", () => {
     assert.ok(mortal.some((frame) => frame.startsWith("lev")));
   });
 
+  it("/god off revives a player whose health ran out", async () => {
+    const { cheat } = await join();
+    await cheat("/god on");
+    await cheat("/hea 0");
+    const frames = await cheat("/god off");
+    assert.ok(frames.includes("hea10"));
+    assert.ok(!frames.includes("dea"));
+
+    // Only then: health that is left over stays as it was.
+    await cheat("/hea 40");
+    await cheat("/god on");
+    const unhurt = await cheat("/god off");
+    assert.ok(!unhurt.some((frame) => frame.startsWith("hea")));
+  });
+
   it("/giv updates the inventory", async () => {
     const { cheat } = await join();
     const frames = await cheat("/giv p3");

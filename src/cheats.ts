@@ -36,6 +36,7 @@ export interface CheatTarget {
   reply(message: string): void;
   /** Clamps to the maximum; zero or less kills, unless invulnerable. */
   setHealth(health: number): void;
+  /** Turning this off must leave the player with some health. */
   setInvulnerable(invulnerable: boolean): void;
   /** Returns the slot the item landed in, or null if there was no room. */
   giveItem(itemCode: string): number | null;
@@ -145,6 +146,20 @@ const SPAWN_OFFSETS: ReadonlyArray<[dx: number, dy: number]> = [
 
 // A Map rather than an object, so "/constructor" is just an unknown command.
 const COMMANDS: ReadonlyMap<string, Command> = new Map([
+  [
+    "help",
+    command({
+      usage: "/help",
+      args: z.string(),
+      run(player) {
+        const usages = [...COMMANDS]
+          .filter(([name]) => name !== "help")
+          .map(([, { usage }]) => usage);
+        // One message: clients strip line breaks and only keep the last few.
+        player.reply(`Commands: ${usages.join(", ")}`);
+      },
+    }),
+  ],
   [
     "get",
     command({

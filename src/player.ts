@@ -19,6 +19,8 @@ import { EntityType } from "./types.ts";
 import { entityUpdateBody } from "./wire.ts";
 
 export const MAX_HEALTH = 100;
+/** One heart on the client; any less barely shows. */
+const REVIVED_HEALTH = 10;
 export const PLAYER_INVENTORY_SIZE = 5;
 export const PLAYER_SPEED = 0.0075;
 
@@ -396,6 +398,11 @@ export class Player extends KillableEntity implements CheatTarget {
 
   setInvulnerable(invulnerable: boolean) {
     this.godMode = invulnerable;
+    // Damage still counts while invulnerable, it just cannot kill. Without
+    // this, a player at zero would be mortal again but never have died.
+    if (!invulnerable && this.health <= 0) {
+      this.setHealth(REVIVED_HEALTH);
+    }
   }
 
   giveItem(itemCode: string) {
