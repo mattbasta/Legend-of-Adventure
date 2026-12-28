@@ -25,3 +25,35 @@ Run before landing each phase. Start the server with `npm run dev` (set `PORT` i
 - [ ] Town: soldiers guard, villagers wander and chatter (Phase 6)
 - [ ] Attack a child in town → soldiers converge and retaliate (Phase 6)
 - [ ] Soldier death drops a leveled sword (Phase 6)
+
+## New entity tree
+
+Open one browser tab on its own: a second player is a known cause of console
+errors. `T` opens chat, where the commands go.
+
+- [ ] `/tel 40 40`, `/spn sheep`: it wanders, bounces only while moving, and
+      bleats within 20 seconds
+- [ ] Walk away and back in through a slide or `/tel`: a sheep that was already
+      walking is drawn walking, not standing still
+- [ ] Hit the sheep: blood, a grunt, and it runs
+- [ ] Hit it again: it vanishes in a dark burst, and about half the time leaves
+      meat, which goes into the inventory when you walk onto it
+- [ ] `/spn chest`, `/spn pot`: both are empty, and break with a smash at the
+      first blow
+- [ ] `/tel 31 42 overworld,field:0:0,shop:1:1`: the pot you stand on breaks
+      and what was in it goes into the inventory
+- [ ] `/tel 37 26 overworld,field:0:0,house:3:1`: the chest above you gives up
+      one item per blow, then breaks
+- [ ] Turn to face a direction and drop an item (Q): it lands a tile away, and
+      comes back when you walk onto it
+
+## Slash commands and deaths
+
+- [ ] `/help` lists the commands; a bad argument gets a usage line
+- [ ] `/tel X Y` in the same region redraws the level and everyone in it, and
+      the game does not freeze
+- [ ] `/hea 0` in the spawn region: burst, "You have died.", full health again,
+      and you can still move
+- [ ] `/god on`, `/hea 0`, `/god off`: you survive, with one heart
+- [ ] `/giv p3` adds a potion; `/giv nonsense` is refused
+- [ ] `/efx flip` turns you upside down until `/efc`
