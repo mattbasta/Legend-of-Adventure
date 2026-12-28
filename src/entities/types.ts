@@ -72,8 +72,21 @@ export interface Sighting {
   readonly distance: number;
 }
 
-/** A read-only view of the region, consistent for the duration of a tick. */
+/**
+ * A read-only view of the region, consistent for the duration of a tick.
+ *
+ * It reports everything standing in the region — items, chests and pots
+ * included, and the asker too. Deciding what is worth reacting to is the
+ * disposition's job; a view that hid things would have to know who was
+ * looking and why.
+ */
 export interface RegionView {
+  /**
+   * Everything no further than `radius` from the point, nearest first.
+   *
+   * The order is part of the contract: a behavior commits to the first
+   * sighting its disposition reacts to, so the order decides who gets chased.
+   */
   entitiesWithin(x: number, y: number, radius: number): readonly Sighting[];
   /**
    * Both of these answer from a vantage point, because `Sighting.distance` is

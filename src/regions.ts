@@ -1,5 +1,12 @@
 import { WEAPON_RAW_PREFIXES } from "./entities/constants.ts";
 import { NpcEntity } from "./entities/npc/npcEntity.ts";
+import type {
+  EntityId,
+  Faction,
+  Point,
+  RegionView,
+  Sighting,
+} from "./entities/types.ts";
 import { ChestEntity, PotEntity, VirtualEntity } from "./entity.ts";
 import { Event, EventType } from "./events.ts";
 import type { RNG } from "./rng.ts";
@@ -46,6 +53,58 @@ export const TICK_INTERVAL = 100;
 
 const regionCache: Record<string, Region> = {};
 
+/**
+ * What the view needs to know about an entity. Both entity trees satisfy it
+ * structurally; only the new one (src/entities/entity.ts) has a `faction`, so
+ * old entities are seen as belonging to none.
+ */
+export interface Visible {
+  readonly eid: EntityId;
+  readonly type: EntityType;
+  readonly x: number;
+  readonly y: number;
+  readonly faction?: Faction | null;
+}
+
+/**
+ * Where everything stood at one instant. Positions are copied out, so the
+ * answers hold still while the entities themselves carry on moving.
+ */
+export class RegionSnapshot implements RegionView {
+  private readonly seen = new Map<EntityId, Omit<Sighting, "distance">>();
+
+  constructor(entities: Iterable<Visible>) {
+    for (const { eid, type, x, y, faction } of entities) {
+      this.seen.set(eid, {
+        eid,
+        type,
+        x,
+        y,
+        faction: faction ?? null,
+      });
+    }
+  }
+
+  entitiesWithin(x: number, y: number, radius: number): readonly Sighting[] {
+    const sightings: Sighting[] = [];
+    for (const ref of this.seen.values()) {
+      const distance = Math.hypot(ref.x - x, ref.y - y);
+      if (distance <= radius) {
+        sightings.push({ ...ref, distance });
+      }
+    }
+    return sightings.sort((a, b) => a.distance - b.distance);
+  }
+
+  find(eid: EntityId, from: Point): Sighting | null {
+    const ref = this.seen.get(eid);
+    if (!ref) {
+      return null;
+    }
+    return { ...ref, distance: Math.hypot(ref.x - from.x, ref.y - from.y) };
+  }
+}
+
 export class Region {
   id: string;
   type: RegionType;
@@ -60,6 +119,8 @@ export class Region {
   entityMap: Map<string, Entity> = new Map();
 
   ticker: ReturnType<typeof setInterval>;
+
+  private snapshot: RegionSnapshot | null = null;
 
   constructor(
     parent: string | WorldType,
@@ -104,6 +165,9 @@ export class Region {
   }
 
   tick = () => {
+    // Everyone ticking from here on shares one new view; see `view`.
+    this.snapshot = null;
+
     let hasPlayers = false;
     for (let entity of this.entities.values()) {
       if (entity.type === EntityType.player) {
@@ -116,6 +180,23 @@ export class Region {
       this.prepForDeletion();
     }
   };
+
+  /**
+   * What the region looks like this tick.
+   *
+   * The snapshot is dropped as each tick begins and taken again by the first
+   * caller to ask, so every entity in a tick decides from the same picture
+   * regardless of its turn order. Arrivals, departures and movement during a
+   * tick all show up in the next one.
+   *
+   * Taken on demand rather than eagerly in `tick` because nothing hosted here
+   * looks yet, and a region full of old entities should not pay for a view
+   * nobody reads. A tick loop that passes the view down must ask for it
+   * before ticking anyone.
+   */
+  view(): RegionView {
+    return (this.snapshot ??= new RegionSnapshot(this.entities));
+  }
 
   broadcast(event: Event) {
     for (let entity of this.entities) {
