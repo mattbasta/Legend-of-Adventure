@@ -25,6 +25,10 @@ export const Faction = {
 export type Faction = (typeof Faction)[keyof typeof Faction];
 
 export interface Blow {
+  /**
+   * What the blow is worth, which follows from the weapon. Not what it took:
+   * a miss, or a hit on somebody invulnerable, is worth just as much.
+   */
   readonly damage: number;
   readonly weapon: string | null;
 }
