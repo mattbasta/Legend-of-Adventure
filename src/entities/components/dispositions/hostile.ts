@@ -1,35 +1,33 @@
-import { INANIMATE_TYPES } from "../../../types.ts";
-import type { EntityId, Faction, Sighting } from "../../types.ts";
+import { type EntityType, INANIMATE_TYPES } from "../../../types.ts";
+import type { EntityId, Sighting } from "../../types.ts";
 import { chasing, type Reaction } from "../mood.ts";
 import { Disposition } from "./disposition.ts";
 
 /**
  * Attacks any living thing it sees, and chases whatever hurts it.
  *
- * Beyond that, `faction` is the only filter, and it filters *targeting* only:
- * an allied blow still lands, so two zombies swinging at the same player can
- * start a fight with each other.
+ * `spares` lists the types it has no appetite for, its own kind above all. It
+ * filters *targeting* only: a blow from one of them still lands, so two
+ * wolves closing in on the same sheep can catch each other with their bites
+ * and start a fight.
  */
 export class Hostile extends Disposition {
   override readonly watchful: boolean = true;
 
-  private readonly faction: Faction | null;
+  private readonly spares: ReadonlySet<EntityType>;
 
-  constructor(faction: Faction | null = null) {
+  constructor(spares: ReadonlySet<EntityType>) {
     super();
-    this.faction = faction;
+    this.spares = spares;
   }
 
-  override regards(ref: Sighting): Reaction | null {
+  override regards({ eid, type }: Sighting): Reaction | null {
     // Filtered here rather than in the RegionView because "is this a target"
     // is policy, while the view just says what is there.
-    if (INANIMATE_TYPES.has(ref.type)) {
+    if (INANIMATE_TYPES.has(type) || this.spares.has(type)) {
       return null;
     }
-    if (this.faction !== null && ref.faction === this.faction) {
-      return null;
-    }
-    return chasing(ref.eid);
+    return chasing(eid);
   }
 
   override threatened(attacker: EntityId): Reaction | null {

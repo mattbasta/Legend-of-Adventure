@@ -16,9 +16,9 @@ const WOLF: SpeciesTraits = {
   image: "wolf",
   nametag: "Big Bad Wolf",
   hurtParticle: "bloodspatter",
-  // No faction: a wolf will happily chase another wolf, which is how two of
-  // them hunting the same sheep end up fighting each other.
-  disposition: new Hostile(),
+  // Wolves do not go after each other, but they do hit back: two of them
+  // hunting the same sheep may still end up in a fight.
+  disposition: new Hostile(new Set([EntityType.wolf])),
 };
 
 export class Wolf extends Animal {

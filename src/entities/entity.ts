@@ -103,7 +103,7 @@ export abstract class Entity {
     }));
   }
 
-  /** Factions constrain targeting only; they never affect damage. */
+  /** Never affects damage, which always lands. */
   get faction(): Faction | null {
     return null;
   }

@@ -3,9 +3,8 @@ import * as assert from "assert";
 
 import { Sheep } from "../src/entities/species/sheep.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
-import { Faction } from "../src/entities/types.ts";
 import { EventType } from "../src/events.ts";
-import { EntityType, INANIMATE_TYPES } from "../src/types.ts";
+import { EntityType, INANIMATE_TYPES, UNDEAD_TYPES } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
 const GROANS = [
@@ -13,11 +12,6 @@ const GROANS = [
   "auughghhhHHHHH",
   "MMMUuuuhhhhhh",
   "BLLuuuhhrrrrrrr",
-];
-
-const UNDEAD: readonly EntityType[] = [
-  EntityType.zombie,
-  EntityType.deathWaker,
 ];
 
 const makeZombie = (region: FakeRegion, x = 50, y = 50): Zombie =>
@@ -88,17 +82,11 @@ describe("Zombie", () => {
   });
 
   for (const type of Object.values(EntityType)) {
-    const spared = UNDEAD.includes(type) || INANIMATE_TYPES.has(type);
+    const spared = UNDEAD_TYPES.has(type) || INANIMATE_TYPES.has(type);
     it(`${spared ? "leaves alone" : "hunts"}: ${type}`, () => {
       const region = new FakeRegion();
       const zombie = makeZombie(region);
-      region.addDummy({
-        eid: "seen",
-        type,
-        x: 60,
-        y: 50,
-        faction: UNDEAD.includes(type) ? Faction.undead : null,
-      });
+      region.addDummy({ eid: "seen", type, x: 60, y: 50 });
 
       region.advance(10_000);
 

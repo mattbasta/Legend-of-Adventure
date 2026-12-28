@@ -5,8 +5,8 @@ import { Bullying } from "../src/entities/components/dispositions/bullying.ts";
 import { Hostile } from "../src/entities/components/dispositions/hostile.ts";
 import { Skittish } from "../src/entities/components/dispositions/skittish.ts";
 import { chasing } from "../src/entities/components/mood.ts";
-import { Faction, type Sighting } from "../src/entities/types.ts";
-import { EntityType } from "../src/types.ts";
+import type { Sighting } from "../src/entities/types.ts";
+import { EntityType, UNDEAD_TYPES } from "../src/types.ts";
 
 const INANIMATE: readonly EntityType[] = [
   EntityType.chest,
@@ -14,41 +14,46 @@ const INANIMATE: readonly EntityType[] = [
   EntityType.pot,
 ];
 
-const sighting = (
-  type: EntityType,
-  faction: Faction | null = null,
-): Sighting => ({ eid: "seen", type, faction, x: 1, y: 0, distance: 1 });
+const sighting = (type: EntityType): Sighting => ({
+  eid: "seen",
+  type,
+  faction: null,
+  x: 1,
+  y: 0,
+  distance: 1,
+});
 
 describe("Hostile", () => {
-  for (const [name, disposition] of [
-    ["without a faction", new Hostile()],
-    ["with a faction", new Hostile(Faction.undead)],
-  ] as const) {
-    for (const type of INANIMATE) {
-      it(`${name}, ignores: ${type}`, () => {
-        assert.strictEqual(disposition.regards(sighting(type)), null);
-      });
-    }
-
-    it(`${name}, hunts every living type`, () => {
-      const living = Object.values(EntityType).filter(
-        (type) => !INANIMATE.includes(type),
-      );
-      for (const type of living) {
-        assert.deepStrictEqual(
-          disposition.regards(sighting(type)),
-          chasing("seen"),
-          type,
-        );
-      }
+  for (const type of INANIMATE) {
+    it(`ignores: ${type}`, () => {
+      assert.strictEqual(new Hostile(new Set()).regards(sighting(type)), null);
     });
   }
 
-  it("spares its own faction but still retaliates against it", () => {
-    const zombie = new Hostile(Faction.undead);
-    const ally = sighting(EntityType.zombie, Faction.undead);
-    assert.strictEqual(zombie.regards(ally), null);
-    assert.deepStrictEqual(zombie.threatened(ally.eid), chasing(ally.eid));
+  it("hunts every living type but the ones it spares", () => {
+    const hunter = new Hostile(UNDEAD_TYPES);
+    const hunted = Object.values(EntityType).filter(
+      (type) => hunter.regards(sighting(type)) !== null,
+    );
+    assert.deepStrictEqual(
+      hunted,
+      Object.values(EntityType).filter(
+        (type) =>
+          !INANIMATE.includes(type) &&
+          type !== EntityType.zombie &&
+          type !== EntityType.deathWaker,
+      ),
+    );
+    assert.deepStrictEqual(
+      hunter.regards(sighting(EntityType.player)),
+      chasing("seen"),
+    );
+  });
+
+  it("still retaliates against a type it spares", () => {
+    const wolf = new Hostile(new Set([EntityType.wolf]));
+    assert.strictEqual(wolf.regards(sighting(EntityType.wolf)), null);
+    assert.deepStrictEqual(wolf.threatened("seen"), chasing("seen"));
   });
 });
 

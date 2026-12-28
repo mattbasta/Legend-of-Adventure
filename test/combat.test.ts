@@ -23,6 +23,13 @@ class HardySheep extends Sheep {
   }
 }
 
+/** One bite kills an ordinary wolf, which makes for a short fight. */
+class HardyWolf extends Wolf {
+  protected override getTraits(): SpeciesTraits {
+    return { ...super.getTraits(), health: 100 };
+  }
+}
+
 /** A sheep in the open, struck in the same tick from each of these spots. */
 function struckFrom(...spots: ReadonlyArray<readonly [x: number, y: number]>) {
   const region = new FakeRegion();
@@ -139,13 +146,39 @@ describe("wolves", () => {
     assert.ok(region.locationUpdates(wolf.eid).length > moves + 3);
   });
 
-  it("fight each other, having no faction to stop them", () => {
+  it("leave each other alone, however close", () => {
     const region = new FakeRegion();
-    const wolves = [45, 55].map((x) => region.place(new Wolf(region), x, 50));
+    const wolves = [49, 50, 51].map((x) =>
+      region.place(new Wolf(region), x, 50),
+    );
 
-    region.advance(10_000);
+    region.advance(60_000);
 
+    assert.deepStrictEqual(region.eventsOfType(EventType.DIRECT_ATTACK), []);
+    assert.ok(wolves.every(({ eid }) => region.has(eid)));
+  });
+
+  it("catch each other when biting the same prey, and fight over it", () => {
+    const region = new FakeRegion();
+    const wolves = [44, 56].map((x) =>
+      region.place(new HardyWolf(region), x, 50),
+    );
+    const prey = region.addDummy({
+      eid: "p1",
+      type: EntityType.player,
+      x: 50,
+      y: 50,
+    });
+
+    // Neither was after the other, so the first wound was an accident.
+    while (wolves.every(({ vitals }) => vitals.health === 100)) {
+      region.tick();
+      assert.ok(region.now < 30_000, "expected a bite to go astray");
+    }
+
+    // With nothing else left to bite, what follows is on purpose.
+    region.removeDummy(prey.eid);
+    region.advance(60_000);
     assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
-    assert.strictEqual(wolves.filter(({ eid }) => region.has(eid)).length, 1);
   });
 });

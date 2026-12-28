@@ -15,9 +15,8 @@ import type { Entity } from "./entity.ts";
 export type EntityId = string;
 
 /**
- * Groups whose members never *target* each other. Factions do not affect
- * damage: a zombie caught by another zombie's swing still takes it, which is
- * what makes same-species brawls possible.
+ * Whose side something is on, for the record. Nothing is decided by it: what a
+ * hunter leaves alone goes by type (see `Hostile`), and damage always lands.
  */
 export const Faction = {
   undead: "undead",

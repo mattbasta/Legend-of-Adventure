@@ -6,9 +6,8 @@ import { Sentient } from "./sentient.ts";
  * people: they get output-only Speech, because a zombie groans on a timer
  * without hearing a word of what anyone says back.
  *
- * Every undead carries `faction: "undead"` in its traits, which stops them
- * choosing each other as targets — but not from hurting each other, since
- * damage ignores factions entirely.
+ * They do not choose each other as targets (see `UNDEAD_TYPES`), but can still
+ * hurt each other, since damage always lands.
  */
 export abstract class Undead extends Sentient {
   readonly speech = new Speech(this);

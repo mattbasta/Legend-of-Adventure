@@ -103,7 +103,7 @@ export abstract class Animat extends Entity {
   }
 
   /**
-   * Damage always lands. Factions decide who an entity *targets*, never what
+   * Damage always lands. Dispositions decide who an entity *targets*, never what
    * is allowed to hurt it — that is what lets allies brawl by accident.
    *
    * Every attack in earshot arrives here; `hitsMe` decides which ones

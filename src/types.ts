@@ -29,6 +29,12 @@ export const INANIMATE_TYPES: ReadonlySet<EntityType> = new Set([
   EntityType.pot,
 ]);
 
+/** Types that are already dead. They do not hunt one another. */
+export const UNDEAD_TYPES: ReadonlySet<EntityType> = new Set([
+  EntityType.zombie,
+  EntityType.deathWaker,
+]);
+
 export type Entity = {
   // Entity ID
   eid: string;

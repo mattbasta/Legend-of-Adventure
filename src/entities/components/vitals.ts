@@ -4,7 +4,7 @@ import type { Blow } from "../types.ts";
 /**
  * Health for things that are alive.
  *
- * Damage is unconditional and there is no override point: factions constrain
+ * Damage is unconditional and there is no override point: dispositions decide
  * who an entity *targets*, never what hurts it. That is what lets two wolves
  * chasing the same sheep clip each other and start a fight.
  *
