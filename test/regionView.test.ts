@@ -1,15 +1,11 @@
 import { after, before, beforeEach, describe, it } from "node:test";
 import * as assert from "assert";
 
-import { Zombie } from "../src/entities/species/zombie.ts";
-import {
-  type EntityHost,
-  Faction,
-  type RegionView,
-} from "../src/entities/types.ts";
+import type { Entity } from "../src/entities/entity.ts";
+import { Faction, type RegionView } from "../src/entities/types.ts";
 import { ItemEntity } from "../src/entities/itemEntity.ts";
 import { ChestEntity, PotEntity, VirtualEntity } from "../src/entity.ts";
-import { Region, RegionSnapshot } from "../src/regions.ts";
+import { Region, RegionSnapshot, type Visible } from "../src/regions.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 import { EntityType } from "../src/types.ts";
 
@@ -195,25 +191,28 @@ describe("Region.view", () => {
 });
 
 describe("RegionSnapshot", () => {
-  it("accepts entities from the redesigned tree", () => {
-    const host: EntityHost = {
-      id: "overworld,field:0:0",
-      width: 100,
-      height: 100,
-      broadcast() {},
-      add() {},
-      remove() {},
-      spawn: () => "unused",
-      view: () => new RegionSnapshot([]),
-    };
-    const zombie = new Zombie(host);
-    zombie.x = 3;
-    zombie.y = 4;
+  // Checked by the compiler: the redesigned Entity can be passed straight in.
+  const fromNewTree = (entity: Entity): Visible => entity;
+
+  it("reports the faction an entity declares", () => {
+    // Getters on the prototype, as `type` and `faction` are on an Entity.
+    class Shambler {
+      readonly eid = "z";
+      readonly x = 3;
+      readonly y = 4;
+      get type() {
+        return EntityType.zombie;
+      }
+      get faction() {
+        return Faction.undead;
+      }
+    }
+    const zombie: ReturnType<typeof fromNewTree> = new Shambler();
 
     assert.deepStrictEqual(
-      new RegionSnapshot([zombie]).find(zombie.eid, { x: 0, y: 0 }),
+      new RegionSnapshot([zombie]).find("z", { x: 0, y: 0 }),
       {
-        eid: zombie.eid,
+        eid: "z",
         type: EntityType.zombie,
         faction: Faction.undead,
         x: 3,
