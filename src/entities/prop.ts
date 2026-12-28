@@ -16,7 +16,8 @@ import type { AttackEvent, Point } from "./types.ts";
 export abstract class Prop extends Entity {
   protected override onAttack(events: readonly AttackEvent[]): void {
     for (const event of events) {
-      if (!this.hitsMe(event)) {
+      // A blow that carries no damage cannot break anything.
+      if (event.blow.damage === 0 || !this.hitsMe(event)) {
         continue;
       }
       this.onStruck(event);

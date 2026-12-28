@@ -7,7 +7,7 @@ import { logger } from "../logger.ts";
 import type { RNG } from "../rng.ts";
 import type { EntityType } from "../types.ts";
 import { absurd } from "../util.ts";
-import { ATTACK_WIGGLE_ROOM } from "./constants.ts";
+import { ATTACK_WIGGLE_ROOM, TICKLING_FINGERS } from "./constants.ts";
 import { EventInbox } from "./inbox.ts";
 import type {
   AttackEvent,
@@ -41,15 +41,22 @@ export const allocateEid = (): EntityId => `e${nextEid++}`;
  */
 const NOBODY: EntityId = "";
 
-// TODO: derive from the weapon that struck. Both prior implementations
-// hardcoded this and left the same TODO.
 const DAMAGE_PER_BLOW = 10;
 
-/** `weapon` is an item code off the wire, where "null" means bare hands. */
-const blowFrom = (weapon: string): Blow => ({
-  damage: DAMAGE_PER_BLOW,
-  weapon: weapon === "null" ? null : weapon,
-});
+/**
+ * How much a blow struck with `weapon` hurts, where null means bare hands.
+ *
+ * TODO: tell the other weapons apart by kind, prefix and level. Both prior
+ * implementations hardcoded one figure and left the same TODO.
+ */
+export const damageOf = (weapon: string | null): number =>
+  weapon === TICKLING_FINGERS ? 0 : DAMAGE_PER_BLOW;
+
+/** `item` is an item code off the wire, where "null" means bare hands. */
+const blowFrom = (item: string): Blow => {
+  const weapon = item === "null" ? null : item;
+  return { damage: damageOf(weapon), weapon };
+};
 
 /** Names a scheduled task, for `unschedule`. Never reused by an entity. */
 export type TaskId = number;

@@ -61,3 +61,14 @@ export const FLEE_DISTANCE = 15;
 
 // How close an entity has to be to land a blow.
 export const HURT_DISTANCE = 1;
+
+/**
+ * Weapons that only ever exist in somebody's hands.
+ *
+ * They are named in the blows they strike and nowhere else. "sp" is not one
+ * of the `WEAPONS` kinds, so `checkItemCode` refuses every one of these: they
+ * cannot be dropped, put in a chest, or handed out with `/giv`.
+ */
+export const SOLDIER_WEAPON = "wsp.soldier";
+/** What the bully has instead of a real weapon. Does no damage at all. */
+export const TICKLING_FINGERS = "wsp.tickle";

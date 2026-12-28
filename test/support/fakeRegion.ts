@@ -239,11 +239,14 @@ export class FakeRegion implements EntityHost {
 
   /**
    * Swings at a spot on somebody's behalf. Dummies never do so on their own.
-   * Whoever is standing there takes the blow on the next tick.
+   * Whoever is standing there takes the blow on the next tick. `weapon` is an
+   * item code; without one, it is bare hands.
    */
-  strike(attacker: EntityId, { x, y }: Point): void {
+  strike(attacker: EntityId, { x, y }: Point, weapon = "null"): void {
     this.broadcast(
-      new Event(EventType.DIRECT_ATTACK, `${x} ${y} null`, { eid: attacker }),
+      new Event(EventType.DIRECT_ATTACK, `${x} ${y} ${weapon}`, {
+        eid: attacker,
+      }),
     );
   }
 

@@ -87,8 +87,16 @@ export class SentientBehavior extends BaseBehavior {
     }
   }
 
+  /**
+   * How far off a quarry may be before we let it go. Also how far off one may
+   * be to begin with, since a chase is reconsidered on the tick it starts.
+   */
+  protected get pursuitRange(): number {
+    return FLEE_DISTANCE;
+  }
+
   /** Drops everything to go after one entity. */
-  private chase(eid: EntityId): void {
+  protected chase(eid: EntityId): void {
     this.clearWanderTimer();
     this.self.attention.focus(eid);
     this.mood = chasing(eid);
@@ -230,9 +238,12 @@ export class SentientBehavior extends BaseBehavior {
   private nextDrift(): Step | null {
     const context = this.self.pathingContext;
     const target = this.wanderTarget();
-    return target === null
-      ? this.self.pathing.wander(context)
-      : this.self.pathing.toward(context, target);
+    // A preference is only that. With no way to the target, or nowhere to
+    // stand at it, drift anywhere rather than stand and wait for one.
+    return (
+      (target && this.self.pathing.toward(context, target)) ??
+      this.self.pathing.wander(context)
+    );
   }
 
   /** Drop attention on anything no longer in view. */
@@ -273,6 +284,11 @@ export class SentientBehavior extends BaseBehavior {
       }
       switch (reaction.kind) {
         case "chasing":
+          // Fear outweighs appetite. A bully on the run would otherwise turn
+          // back, into whoever hit it, for the first child it saw.
+          if (this.mood.kind === "fleeing") {
+            break;
+          }
           this.chase(reaction.target);
           return;
         case "fleeing":
@@ -307,7 +323,7 @@ export class SentientBehavior extends BaseBehavior {
 
   private pursue(target: EntityId, view: RegionView): void {
     const seen = view.find(target, this.self);
-    if (!seen || seen.distance > FLEE_DISTANCE) {
+    if (!seen || seen.distance > this.pursuitRange) {
       this.forget(target);
       return;
     }
