@@ -53,12 +53,9 @@ export class Wolf extends Animal {
           return;
         }
 
-        this.behavior.stopWandering();
+        this.behavior.pause(HOWL_PAUSE_MS);
         this.sound("wolf_howl");
-        this.schedule(() => {
-          this.scheduleHowl();
-          this.behavior.wander();
-        }, HOWL_PAUSE_MS);
+        this.schedule(() => this.scheduleHowl(), HOWL_PAUSE_MS);
       },
       this.rng.uniform() * (MAX_HOWL_MS - MIN_HOWL_MS) + MIN_HOWL_MS,
     );

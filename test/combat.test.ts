@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import * as assert from "assert";
 
 import { Sheep } from "../src/entities/species/sheep.ts";
+import { Wolf } from "../src/entities/species/wolf.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
 import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
@@ -114,5 +115,37 @@ describe("fleeing", () => {
     region.advance(5000);
     const since = region.locationUpdates(sheep.eid).slice(fled);
     assert.ok(since.some(({ movement }) => movement === null));
+  });
+});
+
+describe("wolves", () => {
+  it("run down a sheep, then go back to drifting", () => {
+    const region = new FakeRegion();
+    const wolf = region.place(new Wolf(region), 50, 50);
+    const sheep = region.place(new Sheep(region), 60, 50);
+
+    region.advance(15_000);
+    assert.ok(!region.has(sheep.eid), "expected the sheep to be caught");
+    assert.ok(region.has(wolf.eid));
+
+    // Whatever meat there is lies at its feet, and is not worth attacking.
+    const strikes = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+    const moves = region.locationUpdates(wolf.eid).length;
+    region.advance(15_000);
+    assert.strictEqual(
+      region.eventsOfType(EventType.DIRECT_ATTACK).length,
+      strikes,
+    );
+    assert.ok(region.locationUpdates(wolf.eid).length > moves + 3);
+  });
+
+  it("fight each other, having no faction to stop them", () => {
+    const region = new FakeRegion();
+    const wolves = [45, 55].map((x) => region.place(new Wolf(region), x, 50));
+
+    region.advance(10_000);
+
+    assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
+    assert.strictEqual(wolves.filter(({ eid }) => region.has(eid)).length, 1);
   });
 });

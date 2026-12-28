@@ -1,9 +1,5 @@
 import { absurd, nearestTo } from "../../../util.ts";
-import {
-  ENTITY_VISION,
-  FLEE_DISTANCE,
-  HURT_DISTANCE,
-} from "../../constants.ts";
+import { FLEE_DISTANCE, HURT_DISTANCE } from "../../constants.ts";
 import type { Sentient } from "../../sentient.ts";
 import type {
   AttackEvent,
@@ -172,22 +168,28 @@ export class SentientBehavior extends BaseBehavior {
     );
   }
 
-  stopWandering(): void {
+  /** Stands still for this long before drifting on, unless something comes up. */
+  pause(ms: number): void {
+    if (this.mood.kind === "wandering") {
+      this.mood = IDLE;
+      this.self.movement.stop();
+    }
+    if (this.mood.kind === "idle") {
+      this.inTurn(() => this.wander(), ms);
+    }
+  }
+
+  private stopWandering(): void {
     // Chasing or fleeing by now. The cycle ends here, and `settle` starts a
     // fresh one when that is over.
     if (this.mood.kind !== "wandering") {
       return;
     }
-    this.mood = IDLE;
-    this.self.movement.stop();
     this.restThenWander();
   }
 
   private restThenWander(): void {
-    this.inTurn(
-      () => this.wander(),
-      REST_MIN_MS + this.self.rng.uniform() * REST_SPAN_MS,
-    );
+    this.pause(REST_MIN_MS + this.self.rng.uniform() * REST_SPAN_MS);
   }
 
   /**
@@ -263,7 +265,11 @@ export class SentientBehavior extends BaseBehavior {
       return;
     }
 
-    for (const ref of this.self.look(view, ENTITY_VISION)) {
+    // No further than `pursue` and `retreat` would bother with. Sight reaches
+    // past that, but whatever we noticed out there would be dropped again on
+    // the same tick, and picked up again on the next, leaving us no time to
+    // do anything else.
+    for (const ref of this.self.look(view, FLEE_DISTANCE)) {
       const reaction = this.self.disposition.regards(ref);
       if (!reaction) {
         continue;
