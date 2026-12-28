@@ -50,13 +50,16 @@ const ALIGNED_DIST = 0.25;
  */
 const STRAYED_DIST = 2.5;
 
+/** What a route is for, so that one kind is never mistaken for the other. */
 const Purpose = { toward: "toward", away: "away" } as const;
 type Purpose = (typeof Purpose)[keyof typeof Purpose];
 
+/** A planned route, and how far along it we are. */
 interface Route {
   readonly purpose: Purpose;
   /** The goal's tile, or where the threat was, when this was planned. */
   readonly anchor: Point;
+  /** Neighbouring tiles, in walking order, starting with the one we were on. */
   readonly waypoints: readonly Point[];
   /** Index of the waypoint we are walking to. */
   next: number;
@@ -78,6 +81,7 @@ const samePoint = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y;
 const distanceBetween = (a: Point, b: Point): number =>
   Math.hypot(a.x - b.x, a.y - b.y);
 
+/** Which way to move along one axis, or 0 if we are near enough already. */
 const axisTo = (from: number, to: number): Axis => {
   if (Math.abs(to - from) <= ALIGNED_DIST) {
     return 0;
@@ -106,15 +110,20 @@ export class AStarPathing extends VectorFieldPathing {
   private deadEnd: { readonly from: Point; readonly to: Point } | null = null;
 
   override toward(self: PathingContext, target: Point): Step | null {
+    // 1. Close by, with nothing in the way: no need to plan anything.
     if (distanceBetween(self.at, target) < NAIVE_FALLBACK_DIST) {
       const step = directionTo(self.at, target);
       if (this.isClear(self, step)) {
+        // This step does not come from the route, so the route must go: see
+        // `stepIsOpen`, which would otherwise judge the step against it.
         this.route = null;
         return super.toward(self, target);
       }
       // The original pressed on regardless, into whatever was in the way.
     }
 
+    // 2. Already on the way there: carry on. A target moving about within its
+    // tile does not count as having moved.
     const goal = tileOf(target);
     if (
       this.route?.purpose === Purpose.toward &&
@@ -125,8 +134,11 @@ export class AStarPathing extends VectorFieldPathing {
         return step;
       }
     }
+    // No route, or one that has ended, was strayed from, or leads elsewhere.
     this.route = null;
 
+    // 3. Already known to be hopeless: don't search again. This lapses as soon
+    // as either end moves to another tile.
     const from = tileOf(self.at);
     if (
       this.deadEnd &&
@@ -136,6 +148,7 @@ export class AStarPathing extends VectorFieldPathing {
       return null;
     }
 
+    // 4. Plan a new route, and take the first step along it.
     const waypoints = findPath(self, from, goal, {
       remaining: MAX_TILES_EXAMINED,
     });
@@ -157,10 +170,14 @@ export class AStarPathing extends VectorFieldPathing {
    */
   override away(self: PathingContext, threats: readonly Point[]): Step | null {
     const threat = nearestTo(self.at, threats);
+    // Nothing to run from, so any direction is as good as another.
     if (!threat) {
       return this.wander(self);
     }
 
+    // Already running, and the threat is roughly where it was when we chose
+    // this way: keep going. Unlike a goal, a threat only has to be *near* its
+    // old position, because the escape was never aimed at an exact spot.
     if (
       this.route?.purpose === Purpose.away &&
       distanceBetween(this.route.anchor, threat) < FLEE_REPLAN_DIST
@@ -172,6 +189,8 @@ export class AStarPathing extends VectorFieldPathing {
     }
     this.route = null;
 
+    // Otherwise pick somewhere new to run to. The threat's position is copied
+    // because the route has to remember where it was, not where it is now.
     const waypoints = this.planEscape(self, threat);
     const step =
       waypoints &&
@@ -182,6 +201,7 @@ export class AStarPathing extends VectorFieldPathing {
   }
 
   override wander(self: PathingContext): Step | null {
+    // Drifting has no destination, so any route we had no longer applies.
     this.route = null;
     return super.wander(self);
   }
@@ -193,6 +213,7 @@ export class AStarPathing extends VectorFieldPathing {
    * where we stand would fail in any corridor we are a hair out of line with.
    */
   override stepIsOpen(self: PathingContext, step: Step): boolean {
+    // Not on a route, so the step came from the vector field. Ask it.
     if (!this.route) {
       return super.stepIsOpen(self, step);
     }
@@ -208,6 +229,8 @@ export class AStarPathing extends VectorFieldPathing {
   /** Whether `step` is open, and does not squeeze past a corner. */
   private isClear(self: PathingContext, step: Step): boolean {
     const [dx, dy] = step;
+    // A straight step only needs its own tile. A diagonal one also needs the
+    // two tiles it passes between, the same rule `findPath` applies.
     return (
       canStep(self, step) &&
       (dx === 0 ||
@@ -216,6 +239,7 @@ export class AStarPathing extends VectorFieldPathing {
     );
   }
 
+  /** Remembers a newly planned route, and returns the first step along it. */
   private embark(
     self: PathingContext,
     purpose: Purpose,
@@ -236,17 +260,27 @@ export class AStarPathing extends VectorFieldPathing {
     if (!route) {
       return null;
     }
+    // Usually this returns on the first pass, with a step toward the current
+    // waypoint. It only goes around again to tick off waypoints we have
+    // reached. `route.next` lives on the route, so progress is kept between
+    // calls.
     for (; route.next < route.waypoints.length; route.next++) {
       const waypoint = route.waypoints[route.next]!;
+      // Something moved us, a knock or a teleport. Give up on the route
+      // rather than walk back to it through who knows what.
       if (distanceBetween(at, waypoint) > STRAYED_DIST) {
         break;
       }
+      // Each axis is steered separately, so if we are a little out of line
+      // with a corridor, a straight step becomes a diagonal one until we are
+      // back in the middle.
       const step: Step = [axisTo(at.x, waypoint.x), axisTo(at.y, waypoint.y)];
       const arrived = step[0] === 0 && step[1] === 0;
       if (!arrived && !this.hasPassed(at, route)) {
         return step;
       }
     }
+    // Off the route, or at the end of it. Either way it is used up.
     this.route = null;
     return null;
   }
@@ -255,6 +289,9 @@ export class AStarPathing extends VectorFieldPathing {
   private hasPassed(at: Point, { waypoints, next }: Route): boolean {
     const previous = waypoints[next - 1]!;
     const waypoint = waypoints[next]!;
+    // The dot product of "from us to the waypoint" and "the direction this leg
+    // of the route runs in". It is positive while the waypoint is in front of
+    // us, zero when we are level with it, and negative once it is behind.
     const ahead =
       (waypoint.x - at.x) * (waypoint.x - previous.x) +
       (waypoint.y - at.y) * (waypoint.y - previous.y);
@@ -271,16 +308,23 @@ export class AStarPathing extends VectorFieldPathing {
   ): readonly Point[] | null {
     const budget: SearchBudget = { remaining: MAX_TILES_EXAMINED };
     const from = tileOf(self.at);
+    // How far away the threat is now. Anywhere worth running to is further.
     const danger = distanceBetween(from, threat);
 
     let best: readonly Point[] | null = null;
     let bestScore = -Infinity;
+    // Stop at enough routes to choose from, or at too many failures, which is
+    // what guarantees that the loop ends when there is nowhere to go.
     let found = 0;
     let duds = 0;
     while (found < FLEE_PATH_SAMPLE && duds < RANDOM_MAX_TRIES) {
+      // `uniform() - 0.5` is centred on zero, so this is a random spot in a
+      // square with us in the middle.
       const dx = (self.rng.uniform() - 0.5) * RANDOM_SAMPLE_DIAMETER;
       const dy = (self.rng.uniform() - 0.5) * RANDOM_SAMPLE_DIAMETER;
       const to = tileOf({ x: from.x + dx, y: from.y + dy });
+      // Rule out spots that are too close to us or no safer than here before
+      // paying for a search. Searches that find no route count as duds too.
       const route =
         Math.abs(dx) + Math.abs(dy) >= MIN_RANDOM_SAMPLE_DIAMETER &&
         distanceBetween(to, threat) > danger
@@ -309,10 +353,13 @@ export class AStarPathing extends VectorFieldPathing {
    * favours the one that gains the most ground per step.
    */
   private scoreEscape(route: readonly Point[], threat: Point): number {
+    // Skip the first waypoint: it is where we already are, the same for all.
     let closest = Infinity;
     for (const waypoint of route.slice(1)) {
       closest = Math.min(closest, distanceBetween(waypoint, threat));
     }
+    // Reward staying clear of the threat on the way and ending up far from it,
+    // and charge a point for every tile walked to get there.
     const end = route.at(-1)!;
     return closest + distanceBetween(end, threat) - route.length;
   }
