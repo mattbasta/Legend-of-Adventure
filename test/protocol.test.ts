@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { parseDirectAttack, parseEvent } from "../src/eventParsing.ts";
+import { parseEvent } from "../src/eventParsing.ts";
 import { Event, EventType } from "../src/events.ts";
 import { parseClientCommand, parseClientMessage } from "../src/protocol.ts";
 import { getRegionData } from "../src/regions.ts";
@@ -119,23 +119,15 @@ describe("parseClientCommand", () => {
 describe("parseEvent", () => {
   it("parses direct attacks", () => {
     const event = new Event(EventType.DIRECT_ATTACK, "1.5 2.5 wsw.sharp.3");
-    assert.deepStrictEqual(parseDirectAttack(event), {
-      x: 1.5,
-      y: 2.5,
-      item: "wsw.sharp.3",
+    assert.deepStrictEqual(parseEvent(event), {
+      type: EventType.DIRECT_ATTACK,
+      body: { x: 1.5, y: 2.5, item: "wsw.sharp.3" },
     });
   });
 
-  it("defaults a missing weapon to null", () => {
+  it("reads a missing weapon as an empty one", () => {
     const event = new Event(EventType.DIRECT_ATTACK, `${1} ${2} `);
-    assert.strictEqual(parseDirectAttack(event)?.item, "");
-  });
-
-  it("returns null for other event types", () => {
-    assert.strictEqual(
-      parseDirectAttack(new Event(EventType.SOUND, "bleat:1:2")),
-      null,
-    );
+    assert.deepStrictEqual(parseEvent(event)?.body, { x: 1, y: 2, item: "" });
   });
 
   it("splits entity updates into description and coordinates", () => {

@@ -84,17 +84,6 @@ export type ParsedEvent = z.infer<typeof eventSchema>;
 // parsed by many recipients; memoize per event object.
 const parseCache = new WeakMap<Event, ParsedEvent | null>();
 
-/**
- * Convenience for the many entities that only care about being hit: returns
- * the attack's coordinates and weapon, or null for any other event.
- */
-export function parseDirectAttack(
-  event: Event,
-): { x: number; y: number; item: string } | null {
-  const parsed = parseEvent(event);
-  return parsed?.type === EventType.DIRECT_ATTACK ? parsed.body : null;
-}
-
 /** Returns the event's structured body, or null if it is malformed. */
 export function parseEvent(event: Event): ParsedEvent | null {
   const cached = parseCache.get(event);
