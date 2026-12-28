@@ -4,6 +4,8 @@ import { Item } from "./item.ts";
 import { Chest } from "./props/chest.ts";
 import { Pot } from "./props/pot.ts";
 import { Sheep } from "./species/sheep.ts";
+import { Wolf } from "./species/wolf.ts";
+import { Zombie } from "./species/zombie.ts";
 import type { EntityHost } from "./types.ts";
 
 /** An item has to be *something*, and meat is what most of them are. */
@@ -21,6 +23,8 @@ const CREATE: Partial<Record<EntityType, (host: EntityHost) => Entity>> = {
   [EntityType.chest]: (host) => new Chest(host),
   [EntityType.pot]: (host) => new Pot(host, 0),
   [EntityType.sheep]: (host) => new Sheep(host),
+  [EntityType.wolf]: (host) => new Wolf(host),
+  [EntityType.zombie]: (host) => new Zombie(host),
 };
 
 /** Builds an entity, unplaced, or returns null if its type is not ready. */

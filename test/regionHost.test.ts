@@ -9,6 +9,8 @@ import { Item } from "../src/entities/item.ts";
 import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
+import { Wolf } from "../src/entities/species/wolf.ts";
+import { Zombie } from "../src/entities/species/zombie.ts";
 import type { RegionView } from "../src/entities/types.ts";
 import { VirtualEntity } from "../src/entity.ts";
 import { Event, EventType } from "../src/events.ts";
@@ -173,7 +175,7 @@ describe("Region as an EntityHost", () => {
       const watcher = join();
       const sheep = place(new Sheep(region), 40, 50);
       const placeholder = region.getEntity(
-        region.spawn(EntityType.wolf, 45, 50),
+        region.spawn(EntityType.soldier, 45, 50),
       ) as VirtualEntity;
       const ignored = [
         mock.method(sheep, "receive"),
@@ -239,7 +241,8 @@ describe("Region as an EntityHost", () => {
       [EntityType.item, Item],
       [EntityType.chest, Chest],
       [EntityType.pot, Pot],
-      [EntityType.wolf, VirtualEntity],
+      [EntityType.wolf, Wolf],
+      [EntityType.zombie, Zombie],
       [EntityType.soldier, VirtualEntity],
     ] as const) {
       const entity = spawned(type);
@@ -306,6 +309,47 @@ describe("old players among new entities", () => {
     assert.strictEqual(carried(player, "f5"), before + 1);
     assert.ok(!region.entities.has(meat!));
     assert.ok(kinds("inv").length > 0);
+  });
+
+  it("a wolf runs a player down and bites, and dies to one swing", () => {
+    const { region, tick, place } = world;
+    const { player, kinds, say, goTo } = join();
+    // Open ground; the middle of the region is full of rocks.
+    goTo(60, 50);
+    const wolf = place(new Wolf(region), 64, 50);
+
+    // It covers 0.3 tiles a tick. Left alone, it would then kill us in ten.
+    for (let i = 0; i < 15 && player.health === player.maxHealth; i++) {
+      tick();
+    }
+    assert.ok(Math.abs(wolf.x - player.x) <= 1, `wolf is at ${wolf.x}`);
+    assert.deepStrictEqual(kinds("hea"), ["hea90"]);
+
+    // It can bite from further off than we can swing, so step up to it.
+    goTo(wolf.x, wolf.y);
+    say("use\n0");
+    tick();
+    assert.ok(wolf.gone);
+    assert.ok([...region.entities].some((e) => e instanceof Item));
+  });
+
+  it("a zombie hunts a player too, but takes eight swings", () => {
+    const { region, tick, place } = world;
+    const { player, say, goTo } = join();
+    player.setInvulnerable(true);
+    goTo(60, 50);
+    const zombie = place(new Zombie(region), 64, 50);
+    tick(20);
+    assert.ok(player.health < player.maxHealth);
+
+    goTo(zombie.x, zombie.y);
+    for (let swing = 1; swing <= 8; swing++) {
+      assert.ok(!zombie.gone, `died before swing ${swing}`);
+      say("use\n0");
+      tick();
+    }
+    assert.ok(zombie.gone);
+    assert.ok(![...region.entities].some((e) => e instanceof Item));
   });
 
   it("a player breaks a chest open, one item per swing", () => {
