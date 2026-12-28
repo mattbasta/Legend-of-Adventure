@@ -1,5 +1,6 @@
 import "./chat";
 import "./comm";
+import "./deaths";
 import "./drawing";
 import "./effects";
 import "./keys";

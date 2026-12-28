@@ -10,6 +10,8 @@ export const EventType = {
   // An entity has spawned another entity. An appropriate spawning behavior
   // should be implemented by the client. The Origin is the spawning entity.
   //   Body: New entity information
+  // Unused: nothing sends this, and the client has no handler for it. Spawned
+  // entities are announced with `REGION_ENTRANCE`, like any other arrival.
   SPAWN: "spn",
   // The Origin entity has died. An appropriate death behavior should be
   // implemented by the client. This event extends `REGION_EXIT`.
