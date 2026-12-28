@@ -98,8 +98,8 @@ export class PotEntity extends BaseEntity {
       // Pass the blow along to whatever was hiding in the pot.
       const newEID = this.region.spawn(this.entity, this.x, this.y);
       if (event.origin) {
-        const newEnt = this.region.entityMap.get(newEID);
-        newEnt!.onEvent(
+        this.region.deliver(
+          newEID,
           new Event(
             EventType.DIRECT_ATTACK,
             `${x} ${y} ${weapon}`,

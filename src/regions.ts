@@ -1,18 +1,29 @@
 import { WEAPON_RAW_PREFIXES } from "./entities/constants.ts";
-import { NpcEntity } from "./entities/npc/npcEntity.ts";
+import { Entity } from "./entities/entity.ts";
+import { Chest } from "./entities/props/chest.ts";
+import { Pot } from "./entities/props/pot.ts";
+import { createEntity } from "./entities/registry.ts";
 import type {
+  EntityHost,
   EntityId,
   Faction,
   Point,
   RegionView,
   Sighting,
 } from "./entities/types.ts";
-import { ChestEntity, PotEntity, VirtualEntity } from "./entity.ts";
+import { VirtualEntity } from "./entity.ts";
 import { Event, EventType } from "./events.ts";
 import type { RNG } from "./rng.ts";
-import { getCoordOption, getCoordRNG, getTileset, Terrain } from "./terrain.ts";
+import {
+  getCoordOption,
+  getCoordRNG,
+  getNameRNG,
+  getTileset,
+  type Hitmap,
+  Terrain,
+} from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
-import { type Entity, EntityType } from "./types.ts";
+import { type Entity as LegacyEntity, EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
 
 export type RegionData = [
@@ -52,6 +63,16 @@ export const SHOP_CHEST_SWORD_MAX_LEV = 10;
 export const TICK_INTERVAL = 100;
 
 const regionCache: Record<string, Region> = {};
+
+/**
+ * Anything that can live in a region, from either entity tree.
+ *
+ * Tell them apart with `instanceof Entity`. `inventory` is spelled out only so
+ * that code from the old tree can go on asking its neighbors for one; what a
+ * new entity carries is its own business.
+ */
+export type Resident =
+  LegacyEntity | (Entity & { readonly inventory?: undefined });
 
 /**
  * What the view needs to know about an entity. Both entity trees satisfy it
@@ -105,7 +126,7 @@ export class RegionSnapshot implements RegionView {
   }
 }
 
-export class Region {
+export class Region implements EntityHost {
   id: string;
   type: RegionType;
   parentID: string | WorldType;
@@ -115,8 +136,8 @@ export class Region {
   cleanup: null | ReturnType<typeof setTimeout> = null;
 
   terrain: Terrain;
-  entities: Set<Entity> = new Set();
-  entityMap: Map<string, Entity> = new Map();
+  entities: Set<Resident> = new Set();
+  entityMap: Map<EntityId, Resident> = new Map();
 
   ticker: ReturnType<typeof setInterval>;
 
@@ -164,19 +185,34 @@ export class Region {
     delete regionCache[this.id];
   }
 
+  /**
+   * Gives everyone a turn. An entity added during the tick waits for the next
+   * one, since the view everyone is working from does not have it yet.
+   */
   tick = () => {
-    // Everyone ticking from here on shares one new view; see `view`.
-    this.snapshot = null;
+    const now = this.clock();
+    this.snapshot = new RegionSnapshot(this.entities);
+    const view = this.view();
 
-    let hasPlayers = false;
-    for (let entity of this.entities.values()) {
-      if (entity.type === EntityType.player) {
-        hasPlayers = true;
+    for (const entity of [...this.entities]) {
+      if (!this.entities.has(entity)) {
+        // Something that went earlier removed it.
+        continue;
       }
-      entity.tick();
+      if (!(entity instanceof Entity)) {
+        entity.tick();
+        continue;
+      }
+      try {
+        entity.tick(now, view);
+      } catch (err) {
+        // This runs in a timer, where a throw would take the server down. One
+        // broken creature should cost no more than its own turn.
+        entity.log.error({ err }, "entity tick failed");
+      }
     }
 
-    if (!hasPlayers && !this.cleanup) {
+    if (!this.hasPlayers() && !this.cleanup) {
       this.prepForDeletion();
     }
   };
@@ -184,28 +220,85 @@ export class Region {
   /**
    * What the region looks like this tick.
    *
-   * The snapshot is dropped as each tick begins and taken again by the first
-   * caller to ask, so every entity in a tick decides from the same picture
-   * regardless of its turn order. Arrivals, departures and movement during a
-   * tick all show up in the next one.
-   *
-   * Taken on demand rather than eagerly in `tick` because nothing hosted here
-   * looks yet, and a region full of old entities should not pay for a view
-   * nobody reads. A tick loop that passes the view down must ask for it
-   * before ticking anyone.
+   * Taken once, as each tick begins, so every entity decides from the same
+   * picture regardless of its turn order. Arrivals, departures and movement
+   * during a tick all show up in the next one.
    */
   view(): RegionView {
     return (this.snapshot ??= new RegionSnapshot(this.entities));
   }
 
+  private hasPlayers(): boolean {
+    for (const entity of this.entities) {
+      if (entity.type === EntityType.player) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // ----- EntityHost -------------------------------------------------------
+
+  get width(): number {
+    return this.terrain.width;
+  }
+
+  get height(): number {
+    return this.terrain.height;
+  }
+
+  get hitmap(): Hitmap {
+    return this.terrain.hitmap;
+  }
+
+  /** Every entity's idea of the time, and the `now` handed to their ticks. */
+  clock(): number {
+    return Date.now();
+  }
+
+  rngFor(eid: EntityId): RNG {
+    return getNameRNG(`${this.id}:${eid}`);
+  }
+
+  /**
+   * Tells everyone but whoever said it.
+   */
   broadcast(event: Event) {
-    for (let entity of this.entities) {
-      if (entity === event.origin) {
+    for (const entity of this.entities) {
+      if (entity.eid === event.origin?.eid) {
         continue;
       }
-      entity.onEvent(event);
+      hear(entity, event);
     }
   }
+
+  deliver(eid: EntityId, event: Event) {
+    const entity = this.getEntity(eid);
+    if (entity) {
+      hear(entity, event);
+    }
+  }
+
+  /** Only players pick things up; everyone else declines. */
+  offerItem(eid: EntityId, code: string): boolean {
+    const entity = this.getEntity(eid);
+    if (entity?.type !== EntityType.player || !entity.inventory) {
+      return false;
+    }
+    const [given] = entity.inventory.give(code);
+    return given;
+  }
+
+  add(entity: Entity) {
+    this.addEntity(entity);
+  }
+
+  /** Entities leave through their own `remove()`, which calls this. */
+  remove(entity: Entity) {
+    this.removeEntity(entity);
+  }
+
+  // ----- population -------------------------------------------------------
 
   isDungeonEntrance() {
     if (
@@ -328,8 +421,9 @@ export class Region {
   }
 
   placeChestShop(x: number, y: number, rng: RNG) {
-    const chest = new ChestEntity(this, x, y);
-    this.addEntity(chest);
+    const chest = new Chest(this);
+    chest.x = x;
+    chest.y = y;
 
     const items = rng.range(MIN_ITEMS_PER_SHOP_CHEST, MAX_ITEMS_PER_SHOP_CHEST);
     for (let i = 0; i < items; i++) {
@@ -345,35 +439,40 @@ export class Region {
           code = `f${rng.range(0, 9)}`;
         }
       }
-      chest.addItem(code);
+      chest.give(code);
     }
+    this.add(chest);
   }
   placePotShop(x: number, y: number, rng: RNG) {
-    const pot = new PotEntity(this, x, y, rng.range(0, 3));
-    this.addEntity(pot);
-
+    const pot = new Pot(this, rng.range(0, 3));
+    pot.x = x;
+    // The offset is where shop pots have stood since the start of this port.
+    pot.y = y + 0.25;
+    this.fillPot(pot, rng);
+    this.add(pot);
+  }
+  private fillPot(pot: Pot, rng: RNG) {
     if (rng.range(0, 10) < ODDS_SHOP_CHEST_EMPTY) {
       return;
     } else if (rng.range(0, 10) < ODDS_SHOP_CHEST_GUARD) {
-      pot.addEntity(EntityType.soldier);
+      pot.hide({ ambush: EntityType.soldier });
       return;
     } else if (rng.range(0, 10) < ODDS_SHOP_CHEST_SWORD) {
-      pot.addItem(
-        `wsw.${
+      pot.hide({
+        item: `wsw.${
           WEAPON_RAW_PREFIXES[rng.range(0, WEAPON_RAW_PREFIXES.length - 1)]
         }.${rng.range(0, SHOP_CHEST_SWORD_MAX_LEV)}`,
-      );
+      });
     } else {
       if (rng.range(0, 10) < ODDS_SHOP_CHEST_POTION) {
-        pot.addItem(`p${rng.range(0, 10)}`);
+        pot.hide({ item: `p${rng.range(0, 10)}` });
       } else {
-        pot.addItem(`f${rng.range(0, 9)}`);
+        pot.hide({ item: `f${rng.range(0, 9)}` });
       }
     }
   }
 
-  addEntity(entity: Entity) {
-    // console.log(`Adding ${entity.eid} (${entity.type}) to ${this.id}`);
+  addEntity(entity: Resident) {
     this.entities.add(entity);
     this.entityMap.set(entity.eid, entity);
 
@@ -385,14 +484,20 @@ export class Region {
       ),
     );
 
-    for (let exEnt of this.entities) {
-      if (exEnt === entity) {
-        continue;
-      }
+    // New entities see who is here for themselves.
+    if (!(entity instanceof Entity)) {
+      for (const exEnt of this.entities) {
+        if (exEnt === entity) {
+          continue;
+        }
 
-      entity.onEvent(
-        new Event(EventType.REGION_ENTRANCE, `${exEnt}\n${exEnt.x} ${exEnt.y}`),
-      );
+        entity.onEvent(
+          new Event(
+            EventType.REGION_ENTRANCE,
+            `${exEnt}\n${exEnt.x} ${exEnt.y}`,
+          ),
+        );
+      }
     }
 
     if (entity.type === EntityType.player && this.cleanup) {
@@ -401,7 +506,7 @@ export class Region {
     }
   }
 
-  removeEntity(entity: Entity) {
+  removeEntity(entity: Resident) {
     this.entities.delete(entity);
     this.entityMap.delete(entity.eid);
     this.broadcast(new Event(EventType.REGION_EXIT, entity.eid, entity));
@@ -411,12 +516,11 @@ export class Region {
     return this.entityMap.get(eid) || null;
   }
 
-  spawn(entType: EntityType, x: number, y: number) {
-    // Species with ported behaviors get a live NPC; the rest remain inert
-    // VirtualEntity placeholders until their behaviors are ported.
-    const ent =
-      NpcEntity.create(entType, this) ?? new VirtualEntity(entType, this);
-    ent.setPosition(x, y);
+  spawn(entType: EntityType, x: number, y: number): EntityId {
+    // Species that are not ready yet are inert placeholders.
+    const ent = createEntity(entType, this) ?? new VirtualEntity(entType, this);
+    ent.x = x;
+    ent.y = y;
     this.addEntity(ent);
     return ent.eid;
   }
@@ -444,6 +548,15 @@ export class Region {
       x: this.terrain.x,
       y: this.terrain.y,
     });
+  }
+}
+
+/** Hands an event to an entity in whichever way its tree expects. */
+function hear(entity: Resident, event: Event) {
+  if (entity instanceof Entity) {
+    entity.receive(event);
+  } else {
+    entity.onEvent(event);
   }
 }
 
