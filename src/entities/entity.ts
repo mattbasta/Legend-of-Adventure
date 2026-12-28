@@ -2,6 +2,7 @@ import type { Logger } from "pino";
 
 import { parseEvent } from "../eventParsing.ts";
 import { Event, type EventBodies, EventType } from "../events.ts";
+import { isOn } from "../geometry.ts";
 import { logger } from "../logger.ts";
 import type { RNG } from "../rng.ts";
 import type { EntityType } from "../types.ts";
@@ -114,7 +115,7 @@ export abstract class Entity {
 
   /** How far outside our footprint a blow still counts as landing. */
   protected get wiggleRoom(): Point {
-    return { x: ATTACK_WIGGLE_ROOM, y: ATTACK_WIGGLE_ROOM };
+    return ATTACK_WIGGLE_ROOM;
   }
 
   /**
@@ -126,13 +127,7 @@ export abstract class Entity {
    * swing that missed is then the same code path as one reacting to a hit.
    */
   hitsMe(event: AttackEvent): boolean {
-    const { x: wx, y: wy } = this.wiggleRoom;
-    return !(
-      event.x < this.x - wx ||
-      event.x > this.x + this.width + wx ||
-      event.y < this.y - this.height - wy ||
-      event.y > this.y + wy
-    );
+    return isOn(this, event, this.wiggleRoom);
   }
 
   // ----- scheduling -------------------------------------------------------

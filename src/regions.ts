@@ -13,6 +13,7 @@ import type {
 } from "./entities/types.ts";
 import { VirtualEntity } from "./entity.ts";
 import { Event, EventType } from "./events.ts";
+import type { Body } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
 import {
   getCoordOption,
@@ -79,11 +80,9 @@ export type Resident =
  * structurally; only the new one (src/entities/entity.ts) has a `faction`, so
  * old entities are seen as belonging to none.
  */
-export interface Visible {
+export interface Visible extends Body {
   readonly eid: EntityId;
   readonly type: EntityType;
-  readonly x: number;
-  readonly y: number;
   readonly faction?: Faction | null;
 }
 
@@ -95,12 +94,14 @@ export class RegionSnapshot implements RegionView {
   private readonly seen = new Map<EntityId, Omit<Sighting, "distance">>();
 
   constructor(entities: Iterable<Visible>) {
-    for (const { eid, type, x, y, faction } of entities) {
+    for (const { eid, type, x, y, width, height, faction } of entities) {
       this.seen.set(eid, {
         eid,
         type,
         x,
         y,
+        width,
+        height,
         faction: faction ?? null,
       });
     }

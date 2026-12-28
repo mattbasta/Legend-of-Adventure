@@ -158,6 +158,32 @@ describe("wolves", () => {
     assert.ok(wolves.every(({ eid }) => region.has(eid)));
   });
 
+  it("can catch a bystander on any side of what they bite", () => {
+    for (const [dx, dy] of [
+      [0.9, 0],
+      [-0.9, 0],
+      [0, 0.9],
+      [0, -0.9],
+    ] as const) {
+      const region = new FakeRegion();
+      const wolf = region.place(new Wolf(region), 50, 50);
+      region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
+      const bystander = region.place(new HardyWolf(region), 50 + dx, 50 + dy);
+      // Too far gone to bite anyone itself.
+      bystander.tick = () => {};
+      region.tick();
+
+      const [bite] = region.eventsOfType(EventType.DIRECT_ATTACK);
+      assert.strictEqual(bite?.origin?.eid, wolf.eid);
+      const [x, y] = bite.body.split(" ").map(Number);
+      const blow = { damage: 10, weapon: null };
+      assert.ok(
+        bystander.hitsMe({ source: wolf.eid, x: x!, y: y!, blow }),
+        `missed one at ${dx},${dy}`,
+      );
+    }
+  });
+
   it("catch each other when biting the same prey, and fight over it", () => {
     const region = new FakeRegion();
     const wolves = [44, 56].map((x) =>

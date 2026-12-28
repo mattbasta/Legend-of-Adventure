@@ -75,7 +75,7 @@ describe("Wolf", () => {
       }
 
       assert.strictEqual(strikes()[0]!.origin?.eid, wolf.eid);
-      assert.strictEqual(strikes()[0]!.body, `${x} ${y} null`);
+      assert.strictEqual(strikes()[0]!.body, `${x + 0.5} ${y - 0.5} null`);
     }
   });
 

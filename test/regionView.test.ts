@@ -124,6 +124,8 @@ describe("Region.view", () => {
         faction: null,
         x: 13,
         y: 14,
+        width: 1,
+        height: 1,
         distance: 5,
       });
       assert.strictEqual(
@@ -202,6 +204,8 @@ describe("RegionSnapshot", () => {
       readonly eid = "z";
       readonly x = 3;
       readonly y = 4;
+      readonly width = 1;
+      readonly height = 1;
       get type() {
         return EntityType.zombie;
       }
@@ -219,6 +223,8 @@ describe("RegionSnapshot", () => {
         faction: Faction.undead,
         x: 3,
         y: 4,
+        width: 1,
+        height: 1,
         distance: 5,
       },
     );

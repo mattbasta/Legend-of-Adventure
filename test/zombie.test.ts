@@ -92,7 +92,7 @@ describe("Zombie", () => {
       if (spared) {
         assert.strictEqual(strikes(region).length, 0);
       } else {
-        assert.strictEqual(strikes(region)[0]?.body, "60 50 null");
+        assert.strictEqual(strikes(region)[0]?.body, "60.5 49.5 null");
         assert.strictEqual(strikes(region)[0]?.origin?.eid, zombie.eid);
       }
     });

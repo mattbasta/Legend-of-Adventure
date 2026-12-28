@@ -1,6 +1,7 @@
 import { KillableEntity } from "./entities/BaseEntity.ts";
 import { Item } from "./entities/item.ts";
 import { Event, EventType } from "./events.ts";
+import { middleOf } from "./geometry.ts";
 import type { Entity } from "./types.ts";
 import { logger } from "./logger.ts";
 
@@ -174,14 +175,11 @@ export class Inventory {
         break;
 
       case "w": {
-        // An entity's position is its bottom left corner. Swinging from there
-        // reached a tile further down and left than it did up and right.
-        const middleX = x + holder.width / 2;
-        const middleY = y - holder.height / 2;
+        const from = middleOf(holder);
         holder.region.broadcast(
           new Event(
             EventType.DIRECT_ATTACK,
-            `${middleX} ${middleY} ${contents}`,
+            `${from.x} ${from.y} ${contents}`,
             holder,
           ),
         );

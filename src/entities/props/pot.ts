@@ -1,4 +1,5 @@
 import { Event, EventType } from "../../events.ts";
+import { middleOf } from "../../geometry.ts";
 import { EntityType } from "../../types.ts";
 import { checkItemCode, Item, ITEM_SIZE } from "../item.ts";
 import { Prop } from "../prop.ts";
@@ -39,7 +40,7 @@ export class Pot extends Prop {
 
   protected override onStruck(event: AttackEvent): void {
     if (this.item !== null) {
-      const centered = this.x + (this.width - ITEM_SIZE) / 2;
+      const centered = middleOf(this).x - ITEM_SIZE / 2;
       Item.drop(this.host, this.item, centered, this.y);
     } else if (this.ambush !== null) {
       this.spring(this.ambush, event);

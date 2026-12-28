@@ -1,4 +1,5 @@
 import { EventType } from "../events.ts";
+import { middleOf } from "../geometry.ts";
 import { Animat } from "./animat.ts";
 import { ATTACK_COOLDOWN_MS } from "./constants.ts";
 import { Attention } from "./components/attention.ts";
@@ -57,9 +58,10 @@ export abstract class Sentient extends Animat {
       return;
     }
     this.lastAttack = now;
+    const { x, y } = middleOf(target);
     this.emit(
       EventType.DIRECT_ATTACK,
-      `${target.x} ${target.y} ${this.traits.weapon ?? "null"}`,
+      `${x} ${y} ${this.traits.weapon ?? "null"}`,
     );
   }
 }

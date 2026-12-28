@@ -6,6 +6,7 @@
  * BaseEntity.ts, and live side by side with these until they migrate.
  */
 import type { Event } from "../events.ts";
+import type { Body, Point } from "../geometry.ts";
 import type { RNG } from "../rng.ts";
 import type { Hitmap } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
@@ -63,12 +64,10 @@ export interface EventBatch {
 }
 
 /** What one entity can see of another. Pulled, never pushed. */
-export interface Sighting {
+export interface Sighting extends Body {
   readonly eid: EntityId;
   readonly type: EntityType;
   readonly faction: Faction | null;
-  readonly x: number;
-  readonly y: number;
   readonly distance: number;
 }
 
@@ -179,7 +178,4 @@ export type Axis = -1 | 0 | 1;
 /** A single step in one of the eight directions. */
 export type Step = readonly [dx: Axis, dy: Axis];
 
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
+export type { Point } from "../geometry.ts";

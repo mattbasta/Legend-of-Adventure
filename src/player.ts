@@ -9,7 +9,9 @@ import {
 import { KillableEntity } from "./entities/BaseEntity.ts";
 import { ATTACK_WIGGLE_ROOM } from "./entities/constants.ts";
 import { sendEntityToLocation } from "./entities/moveEntity.ts";
+import { parseEvent } from "./eventParsing.ts";
 import { Event, EventType } from "./events.ts";
+import { isOn } from "./geometry.ts";
 import { Inventory } from "./inventory.ts";
 import { logger } from "./logger.ts";
 import { parseClientCommand } from "./protocol.ts";
@@ -194,17 +196,10 @@ export class Player extends KillableEntity implements CheatTarget {
   onEvent(event: Event) {
     switch (event.type) {
       case EventType.DIRECT_ATTACK: {
-        const [x, y] = event.body
-          .split(" ")
-          .slice(0, 2)
-          .map((x) => parseFloat(x));
-
-        const AWR = ATTACK_WIGGLE_ROOM;
+        const parsed = parseEvent(event);
         if (
-          x! < this.x - AWR ||
-          x! > this.x + this.width + AWR ||
-          y! < this.y - this.height - AWR ||
-          y! > this.y + AWR
+          parsed?.type !== EventType.DIRECT_ATTACK ||
+          !isOn(this, parsed.body, ATTACK_WIGGLE_ROOM)
         ) {
           return;
         }

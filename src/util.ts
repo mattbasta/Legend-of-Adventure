@@ -1,3 +1,4 @@
+import { distanceBetween, type Point } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
 
 /**
@@ -24,20 +25,15 @@ export function pickOne<T>(options: T | readonly T[], rng: RNG): T {
   return list[(rng.uniform() * list.length) | 0]!;
 }
 
-interface Positioned {
-  readonly x: number;
-  readonly y: number;
-}
-
 /** The closest of `candidates` to `origin`, or undefined if there are none. */
-export function nearestTo<T extends Positioned>(
-  origin: Positioned,
+export function nearestTo<T extends Point>(
+  origin: Point,
   candidates: readonly T[],
 ): T | undefined {
   let best: T | undefined;
   let bestDistance = Infinity;
   for (const candidate of candidates) {
-    const distance = Math.hypot(candidate.x - origin.x, candidate.y - origin.y);
+    const distance = distanceBetween(candidate, origin);
     if (distance < bestDistance) {
       best = candidate;
       bestDistance = distance;

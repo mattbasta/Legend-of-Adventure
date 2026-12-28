@@ -1,3 +1,4 @@
+import { middleOf } from "../../../geometry.ts";
 import { absurd, nearestTo } from "../../../util.ts";
 import { FLEE_DISTANCE, HURT_DISTANCE } from "../../constants.ts";
 import type { TaskId } from "../../entity.ts";
@@ -62,7 +63,7 @@ export class SentientBehavior extends BaseBehavior {
 
   override threatened(events: readonly AttackEvent[]): void {
     const landed = events.filter((event) => this.self.hitsMe(event));
-    const worst = nearestTo(this.self, landed);
+    const worst = nearestTo(middleOf(this.self), landed);
     if (!worst) {
       return;
     }

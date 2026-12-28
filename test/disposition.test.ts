@@ -20,6 +20,8 @@ const sighting = (type: EntityType): Sighting => ({
   faction: null,
   x: 1,
   y: 0,
+  width: 1,
+  height: 1,
   distance: 1,
 });
 

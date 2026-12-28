@@ -1,3 +1,4 @@
+import { distanceBetween } from "../../../geometry.ts";
 import { nearestTo } from "../../../util.ts";
 import type { Axis, Point, Step } from "../../types.ts";
 import { findPath, type SearchBudget } from "./aStar.ts";
@@ -77,9 +78,6 @@ const tileOf = (point: Point): Point => ({
 });
 
 const samePoint = (a: Point, b: Point): boolean => a.x === b.x && a.y === b.y;
-
-const distanceBetween = (a: Point, b: Point): number =>
-  Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Which way to move along one axis, or 0 if we are near enough already. */
 const axisTo = (from: number, to: number): Axis => {

@@ -217,7 +217,7 @@ describe("Pot", () => {
     const [reply] = region
       .eventsOfType(EventType.DIRECT_ATTACK)
       .filter((event) => event.origin?.eid === guard?.eid);
-    assert.strictEqual(reply?.body, "50.5 50 null");
+    assert.strictEqual(reply?.body, "51 49.5 null");
   });
 
   it("does not strike bystanders again when springing an ambush", () => {

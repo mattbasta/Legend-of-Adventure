@@ -1,3 +1,5 @@
+import type { Point } from "../geometry.ts";
+
 export const WEAPONS: Record<string, number> = {
   sw: 0,
   bo: 1,
@@ -42,7 +44,7 @@ export const WEAPON_PREFIXES: Record<string, number> = {
 };
 
 // How far outside an entity's hitbox an attack still lands.
-export const ATTACK_WIGGLE_ROOM = 0.5;
+export const ATTACK_WIGGLE_ROOM: Point = { x: 0.5, y: 0.5 };
 
 // How long an entity needs between one blow and the next. As it was in the
 // Python version; the Go one struck on every tick.

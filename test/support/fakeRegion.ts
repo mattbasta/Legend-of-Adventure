@@ -37,6 +37,8 @@ export interface Dummy {
   readonly eid: EntityId;
   readonly type: EntityType;
   readonly faction: Faction | null;
+  readonly width: number;
+  readonly height: number;
   x: number;
   y: number;
 }
@@ -173,11 +175,11 @@ export class FakeRegion implements EntityHost {
   /** A snapshot: nothing that happens afterwards changes what it reports. */
   view(): RegionView {
     const seen = new Map<EntityId, Omit<Sighting, "distance">>();
-    for (const { eid, type, faction, x, y } of [
+    for (const { eid, type, faction, x, y, width, height } of [
       ...this.entities,
       ...this.dummies.values(),
     ]) {
-      seen.set(eid, { eid, type, faction, x, y });
+      seen.set(eid, { eid, type, faction, x, y, width, height });
     }
     const from = (ref: Omit<Sighting, "distance">, x: number, y: number) => ({
       ...ref,
@@ -207,11 +209,10 @@ export class FakeRegion implements EntityHost {
   }
 
   /** Adds something to be seen. The returned dummy can be walked around. */
-  addDummy({
-    faction = null,
-    ...rest
-  }: Omit<Dummy, "faction"> & { faction?: Faction | null }): Dummy {
-    const dummy = { ...rest, faction };
+  addDummy(
+    looks: Pick<Dummy, "eid" | "type" | "x" | "y"> & Partial<Dummy>,
+  ): Dummy {
+    const dummy = { faction: null, width: 1, height: 1, ...looks };
     this.dummies.set(dummy.eid, dummy);
     return dummy;
   }
