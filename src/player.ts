@@ -22,6 +22,7 @@ export const MAX_HEALTH = 100;
 /** One heart on the client; any less barely shows. */
 const REVIVED_HEALTH = 10;
 export const PLAYER_INVENTORY_SIZE = 5;
+/** In tiles per millisecond, the same as the client moves itself. */
 export const PLAYER_SPEED = 0.0075;
 
 export class Player extends KillableEntity implements CheatTarget {
@@ -246,7 +247,7 @@ export class Player extends KillableEntity implements CheatTarget {
     }
 
     const now = Date.now();
-    const delta = (now - this.lastUpdate) / 1000;
+    const delta = now - this.lastUpdate;
 
     if (this.velX || this.velY) {
       let { velX, velY } = this;
