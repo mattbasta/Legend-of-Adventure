@@ -221,6 +221,16 @@ export class Inventory {
     this.consolidate();
     this.owner.updateInventory();
   }
+
+  /** Takes one item from the front slot, or returns null if there are none. */
+  take(): string | null {
+    const item = this.slots[0] ?? null;
+    if (item !== null) {
+      this.remove(0);
+    }
+    return item;
+  }
+
   drop(dropper: Entity) {
     if (!this.slots[0]) {
       return;

@@ -105,6 +105,14 @@ export interface EntityHost {
   remove(entity: Entity): void;
   spawn(type: EntityType, x: number, y: number): EntityId;
   /**
+   * Hands one entity an event as though it had just heard it broadcast, and
+   * nobody else. Does nothing if the entity is not here.
+   *
+   * For whoever was not around when the event went out: something that hatches
+   * out of a pot has missed the blow that broke it.
+   */
+  deliver(eid: EntityId, event: Event): void;
+  /**
    * Offers one item to an entity. True means it was taken, and the caller must
    * then get rid of its copy; false means nothing changed hands.
    *
@@ -137,7 +145,7 @@ export interface SpeciesTraits {
 
 /** The client-facing description, merged into `add` and `epu` frames. */
 export interface EntityDescription {
-  readonly proto?: "avatar" | "animal" | "item";
+  readonly proto?: "avatar" | "animal" | "item" | "chest";
   readonly image?: string;
   /** Items only. */
   readonly code?: string;

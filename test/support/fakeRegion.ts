@@ -140,6 +140,16 @@ export class FakeRegion implements EntityHost {
     return eid;
   }
 
+  /** Not recorded in `broadcasts`, because it was not one. */
+  deliver(eid: EntityId, event: Event): void {
+    for (const entity of this.entities) {
+      if (entity.eid === eid) {
+        entity.receive(event);
+        return;
+      }
+    }
+  }
+
   /** Only those given pockets pick things up, and only while present. */
   offerItem(eid: EntityId, code: string): boolean {
     if (!this.has(eid)) {
