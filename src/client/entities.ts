@@ -1,6 +1,7 @@
 import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import entitymovement from "./entitymovement.ts";
+import { LOCAL_EID, removeEntity } from "./entityRemoval.ts";
 import * as hitmapping from "./hitmapping.ts";
 import * as images from "./images.ts";
 import * as level from "./level.ts";
@@ -45,7 +46,7 @@ type Entity = {
 };
 
 const registry: Record<string, Entity> = {};
-let follow = "local";
+let follow: string = LOCAL_EID;
 
 // Add entity
 comm.messages.on("add", function (body) {
@@ -63,10 +64,22 @@ comm.messages.on("add", function (body) {
 });
 
 // Remove entity
-comm.messages.on("del", function (body) {
-  if (!(body in registry)) return;
-  delete registry[body];
+comm.messages.on("del", (body) => {
+  remove(body);
 });
+
+/**
+ * Removes an entity, returning it if there was one to remove. If the camera
+ * was following it, the camera goes back to the local player.
+ */
+export function remove(eid: string): Entity | null {
+  const result = removeEntity(registry, eid, follow);
+  if (result.follow !== follow) {
+    follow = result.follow;
+    level.setCenterPosition();
+  }
+  return result.removed;
+}
 
 // Change entity properties
 comm.messages.on("epu", function (body, origin) {
