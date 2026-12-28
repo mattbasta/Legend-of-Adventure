@@ -62,9 +62,9 @@ planned addition.
 
 ## Deployment
 
-**Pushing to `master` is meant to deploy to production** (Coolify on Daddy,
-via a GitHub webhook). A deploy disconnects every player and resets in-memory
-state. Setup and details are in [docs/deployment.md](docs/deployment.md).
+**Pushing to `master` deploys to production** (Coolify on Daddy, at
+https://loa.daddy.mattbasta.com). A deploy disconnects every player and resets
+in-memory state. Details are in [docs/deployment.md](docs/deployment.md).
 
 A new file the server reads at runtime has to be copied into the image: the
 `Dockerfile` copies `src/`, `www/` and `resources/tilesets/` only.

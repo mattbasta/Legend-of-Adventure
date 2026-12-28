@@ -5,17 +5,17 @@ The game runs on Daddy (the homelab server), managed by Coolify. Pushing to
 
 ```
 git push origin master
-  -> GitHub push webhook
-  -> https://coolify.mattbasta.com/webhooks/source/github/events/manual
-  -> Coolify on Daddy clones master and builds docker-compose.yml
-  -> Traefik routes https://<name>.daddy.mattbasta.com to the new container
+  -> the daddy-coolify GitHub App notifies Coolify on Daddy
+  -> Coolify clones master and builds docker-compose.yml
+  -> Traefik routes https://loa.daddy.mattbasta.com to the new container
 ```
 
-This is the same trigger Sigma uses. The Cloudflare tunnel already forwards
-that webhook path, and `*.daddy.mattbasta.com` is already a DNS wildcard, so
-neither needs a change. Sigma uses Coolify's Dockerfile build pack and keeps its
-settings in the Coolify UI. This repo uses the Docker Compose build pack, so its
-settings are in `docker-compose.yml`.
+The GitHub App is the same one Scout, Video Reel and the Cove apps deploy
+through. It handles the webhook itself, so this repo has none in its GitHub
+settings. Don't add one: a second webhook could deploy every push twice.
+
+`*.daddy.mattbasta.com` is a DNS wildcard, and Traefik gets the Let's Encrypt
+certificate on its own a minute or two after the first deploy.
 
 ## Files
 
@@ -25,24 +25,23 @@ settings are in `docker-compose.yml`.
 | `docker-compose.yml` | the service Coolify runs: environment, port, healthcheck        |
 | `.dockerignore`      | keeps `legacy/`, tests and docs out of the build context        |
 
-## First-time setup
+## Coolify settings
 
-Coolify reads the compose file from GitHub, so it has to be on `master` first.
+For recreating the app. Coolify reads the compose file from `master`.
 
-1. **Create the app.** In Daddy's Coolify, add a **Public Repository** resource:
-   - Repository: `https://github.com/mattbasta/Legend-of-Adventure`
+1. Add a **Private Repository (with GitHub App)** resource using
+   `daddy-coolify`:
+   - Repository: `mattbasta/Legend-of-Adventure`
    - Branch: `master`
    - Build pack: **Docker Compose**
    - Base directory: `/`
    - Compose location: `/docker-compose.yml`
 
-   The repo is public, so it does not need the deploy key that Sigma has.
+2. Set the `legend-of-adventure` service's domain to
+   `https://loa.daddy.mattbasta.com`, with no port. Coolify takes the container
+   port from `expose`.
 
-2. **Set the domain** for the `legend-of-adventure` service, for example
-   `https://loa.daddy.mattbasta.com`. Coolify generates the Traefik routes and
-   the certificate. It takes the container port from `expose`.
-
-3. **Optional environment variables**, all with working defaults:
+3. Optionally set environment variables. All have working defaults:
 
    | Variable                | Default | Purpose                                                      |
    | ----------------------- | ------- | ------------------------------------------------------------ |
@@ -50,20 +49,7 @@ Coolify reads the compose file from GitHub, so it has to be on `master` first.
    | `LOG_LEVEL`             | `info`  | pino log level                                               |
    | `MAX_CONNECTED_PLAYERS` | `256`   | connections past this are refused                            |
 
-4. **Deploy once by hand** and check that the game loads.
-
-5. **Connect the webhook.** In the app's Webhooks page in Coolify, set a GitHub
-   webhook secret. Then add a webhook in this repo's GitHub settings:
-   - Payload URL:
-     `https://coolify.mattbasta.com/webhooks/source/github/events/manual`
-   - Content type: `application/json`
-   - Secret: the same value
-   - Events: just the push event
-
-   Auto Deploy must be on in the app's Advanced settings (it is by default).
-
-6. **Push to `master`** and check that a deployment starts in Coolify. If none
-   does, look at Recent Deliveries on the GitHub webhook.
+4. Deploy, and leave Auto Deploy on in the Advanced settings.
 
 ## Public access
 
