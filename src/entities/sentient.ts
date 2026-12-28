@@ -36,7 +36,13 @@ export abstract class Sentient extends Animat {
   }
 
   get pathingContext(): PathingContext {
-    return { at: this, width: this.width, height: this.height };
+    return {
+      at: this,
+      width: this.width,
+      height: this.height,
+      hitmap: this.host.hitmap,
+      rng: this.rng,
+    };
   }
 
   /** Throws a blow at whatever we have cornered. */

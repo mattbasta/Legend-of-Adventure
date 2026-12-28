@@ -1,9 +1,22 @@
+import type { RNG } from "../../../rng.ts";
+import type { Hitmap } from "../../../terrain.ts";
 import type { Point, Step } from "../../types.ts";
 
+/**
+ * Everything a pathing decision depends on, passed fresh on every call.
+ *
+ * The hitmap comes in here rather than through a component's constructor
+ * because it belongs to the region, not to the entity: `Entity.host` is
+ * mutable, and a component that captured a hitmap at spawn would go on
+ * steering by the old region's walls after a move.
+ */
 export interface PathingContext {
   readonly at: Point;
   readonly width: number;
   readonly height: number;
+  readonly hitmap: Hitmap;
+  /** The entity's own seeded RNG, so a decision can be replayed. */
+  readonly rng: RNG;
 }
 
 /**

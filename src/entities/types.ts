@@ -6,6 +6,7 @@
  * completes.
  */
 import type { Event } from "../events.ts";
+import type { Hitmap } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
 import type { Entity } from "./entity.ts";
@@ -89,6 +90,8 @@ export interface EntityHost {
   readonly id: string;
   readonly width: number;
   readonly height: number;
+  /** What is solid. Pathing reads it through `Sentient.pathingContext`. */
+  readonly hitmap: Hitmap;
   broadcast(event: Event): void;
   add(entity: Entity): void;
   remove(entity: Entity): void;
