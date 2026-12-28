@@ -173,15 +173,20 @@ export class Inventory {
         );
         break;
 
-      case "w":
+      case "w": {
+        // An entity's position is its bottom left corner. Swinging from there
+        // reached a tile further down and left than it did up and right.
+        const middleX = x + holder.width / 2;
+        const middleY = y - holder.height / 2;
         holder.region.broadcast(
           new Event(
             EventType.DIRECT_ATTACK,
-            `${x} ${y} ${this.slots[i]}`,
+            `${middleX} ${middleY} ${contents}`,
             holder,
           ),
         );
         break;
+      }
 
       case "p":
         this.remove(i);

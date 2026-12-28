@@ -318,19 +318,42 @@ describe("old players among new entities", () => {
     goTo(60, 50);
     const wolf = place(new Wolf(region), 64, 50);
 
-    // It covers 0.3 tiles a tick. Left alone, it would then kill us in ten.
+    // It covers 0.3 tiles a tick, so it should be here well before this runs out.
     for (let i = 0; i < 15 && player.health === player.maxHealth; i++) {
       tick();
     }
     assert.ok(Math.abs(wolf.x - player.x) <= 1, `wolf is at ${wolf.x}`);
     assert.deepStrictEqual(kinds("hea"), ["hea90"]);
 
-    // It can bite from further off than we can swing, so step up to it.
-    goTo(wolf.x, wolf.y);
     say("use\n0");
     tick();
     assert.ok(wolf.gone);
     assert.ok([...region.entities].some((e) => e instanceof Item));
+  });
+
+  it("a player can hit whatever is close enough to bite them", () => {
+    const { region, tick, place } = world;
+    const { player, say } = join();
+    const { x, y } = player;
+    for (const [dx, dy] of [
+      [1, 0],
+      [0.7, 0.7],
+      [0, 1],
+      [-0.7, 0.7],
+      [-1, 0],
+      [-0.7, -0.7],
+      [0, -1],
+      [0.7, -0.7],
+    ] as const) {
+      const near = place(new Wolf(region), x + dx, y + dy);
+      const far = place(new Wolf(region), x + dx * 2, y + dy * 2);
+      // Struck before either has had a turn to move.
+      say("use\n0");
+      tick();
+      assert.ok(near.gone, `missed one at ${dx},${dy}`);
+      assert.ok(!far.gone, `hit one at ${dx * 2},${dy * 2}`);
+      region.remove(far);
+    }
   });
 
   it("a zombie hunts a player too, but takes eight swings", () => {
@@ -342,7 +365,6 @@ describe("old players among new entities", () => {
     tick(20);
     assert.ok(player.health < player.maxHealth);
 
-    goTo(zombie.x, zombie.y);
     for (let swing = 1; swing <= 8; swing++) {
       assert.ok(!zombie.gone, `died before swing ${swing}`);
       say("use\n0");
