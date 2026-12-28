@@ -10,9 +10,10 @@ import type {
 import { VectorFieldPathing } from "../src/entities/components/pathing/vectorFieldPathing.ts";
 import { Bully } from "../src/entities/species/bully.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
-import type { EntityHost, Point, Step } from "../src/entities/types.ts";
+import type { Point, Step } from "../src/entities/types.ts";
 import { MT } from "../src/rng.ts";
 import { Hitmap } from "../src/terrain.ts";
+import { FakeRegion } from "./support/fakeRegion.ts";
 
 /**
  * Builds a hitmap from a drawing: `#` is solid, anything else is open.
@@ -574,17 +575,12 @@ describe("AStarPathing", () => {
 
 describe("Sentient.pathingContext", () => {
   it("supplies the hitmap of whichever region the entity is in", () => {
-    const hostWith = (hitmap: Hitmap): EntityHost => ({
-      id: "overworld,field:0:0",
-      width: hitmap.width,
-      height: hitmap.height,
-      hitmap,
-      broadcast: () => {},
-      add: () => {},
-      remove: () => {},
-      spawn: () => "e0",
-      view: () => ({ entitiesWithin: () => [], find: () => null }),
-    });
+    const hostWith = (hitmap: Hitmap) => {
+      const { width, height } = hitmap;
+      const region = new FakeRegion({ width, height });
+      region.hitmap = hitmap;
+      return region;
+    };
     const sheep = new Sheep(hostWith(CELL.hitmap));
     ({ x: sheep.x, y: sheep.y } = CELL.spot("A"));
     assert.strictEqual(sheep.pathing.wander(sheep.pathingContext), null);

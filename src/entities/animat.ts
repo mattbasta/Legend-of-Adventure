@@ -7,6 +7,7 @@ import { WalkingMovement } from "./components/movement.ts";
 import { Vitals } from "./components/vitals.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
 import { Entity } from "./entity.ts";
+import { Item } from "./item.ts";
 import type {
   AttackEvent,
   DepartedEvent,
@@ -17,9 +18,8 @@ import type {
   SpeciesTraits,
 } from "./types.ts";
 
-// TODO: derive from the weapon that struck. Both prior implementations
-// hardcoded this and left the same TODO.
-const DAMAGE_PER_BLOW = 10;
+/** How far a dead thing's belongings can land from it, in tiles per axis. */
+const DROP_SCATTER = 1.5;
 
 /**
  * Something that moves under its own power and can be hurt.
@@ -140,7 +140,13 @@ export abstract class Animat extends Entity {
     this.log.debug("died");
     this.emit(EventType.DEATH, "");
     for (const code of this.drops()) {
-      this.dropItem(code);
+      // A bad item code costs us that item. It must not keep us from leaving,
+      // or the region would be ticking a corpse.
+      try {
+        this.dropItem(code);
+      } catch (err) {
+        this.log.error({ err, code }, "could not drop item");
+      }
     }
     this.remove();
   }
@@ -150,10 +156,10 @@ export abstract class Animat extends Entity {
     return [];
   }
 
-  protected dropItem(_code: string): void {
-    // TODO: construct an Item and hand it to the host, scattered within
-    // ~1.5 tiles as the Go original did.
-    throw new Error("TODO: item drops");
+  /** Lands somewhere nearby, so several drops do not stack on one spot. */
+  protected dropItem(code: string): void {
+    const scatter = () => (this.rng.uniform() * 2 - 1) * DROP_SCATTER;
+    Item.drop(this.host, code, this.x + scatter(), this.y + scatter());
   }
 
   broadcastLocation(): void {
@@ -182,8 +188,3 @@ export abstract class Animat extends Entity {
     };
   }
 }
-
-export const blowFrom = (weapon: string | null) => ({
-  damage: DAMAGE_PER_BLOW,
-  weapon,
-});

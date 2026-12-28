@@ -6,6 +6,7 @@
  * completes.
  */
 import type { Event } from "../events.ts";
+import type { RNG } from "../rng.ts";
 import type { Hitmap } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
@@ -72,8 +73,21 @@ export interface Sighting {
   readonly distance: number;
 }
 
-/** A read-only view of the region, consistent for the duration of a tick. */
+/**
+ * A read-only view of the region, consistent for the duration of a tick.
+ *
+ * It reports everything standing in the region — items, chests and pots
+ * included, and the asker too. Deciding what is worth reacting to is the
+ * disposition's job; a view that hid things would have to know who was
+ * looking and why.
+ */
 export interface RegionView {
+  /**
+   * Everything no further than `radius` from the point, nearest first.
+   *
+   * The order is part of the contract: a behavior commits to the first
+   * sighting its disposition reacts to, so the order decides who gets chased.
+   */
   entitiesWithin(x: number, y: number, radius: number): readonly Sighting[];
   /**
    * Both of these answer from a vantage point, because `Sighting.distance` is
@@ -92,10 +106,39 @@ export interface EntityHost {
   readonly height: number;
   /** What is solid. Pathing reads it through `Sentient.pathingContext`. */
   readonly hitmap: Hitmap;
+  /**
+   * The current time, in the same milliseconds as the `now` handed to `tick`.
+   *
+   * The host's to answer rather than the entity's, because species schedule
+   * their first bleat or howl while they are still being constructed: a clock
+   * assigned to the entity afterwards would already be too late.
+   */
+  clock(): number;
+  /** The entity's private source of randomness, asked for once at birth. */
+  rngFor(eid: EntityId): RNG;
   broadcast(event: Event): void;
   add(entity: Entity): void;
   remove(entity: Entity): void;
   spawn(type: EntityType, x: number, y: number): EntityId;
+  /**
+   * Hands one entity an event as though it had just heard it broadcast, and
+   * nobody else. Does nothing if the entity is not here.
+   *
+   * For whoever was not around when the event went out: something that hatches
+   * out of a pot has missed the blow that broke it.
+   */
+  deliver(eid: EntityId, event: Event): void;
+  /**
+   * Offers one item to an entity. True means it was taken, and the caller must
+   * then get rid of its copy; false means nothing changed hands.
+   *
+   * False covers every reason not to: the entity has already left (the caller
+   * is working from a snapshot), it is not the sort of thing that picks items
+   * up, or its pockets are full. Holding items is not the same as picking them
+   * up — a chest does the first and must refuse, or it would swallow whatever
+   * was dropped beside it.
+   */
+  offerItem(eid: EntityId, code: string): boolean;
   view(): RegionView;
 }
 
@@ -118,8 +161,10 @@ export interface SpeciesTraits {
 
 /** The client-facing description, merged into `add` and `epu` frames. */
 export interface EntityDescription {
-  readonly proto?: "avatar" | "animal";
+  readonly proto?: "avatar" | "animal" | "item" | "chest";
   readonly image?: string;
+  /** Items only. */
+  readonly code?: string;
   readonly speed?: number;
   readonly nametag?: string;
   readonly movement?: string | null;

@@ -1,7 +1,11 @@
 import type { Logger } from "pino";
 import type * as websocket from "ws";
 
-import { handleCheat } from "./cheats.ts";
+import {
+  type CheatTarget,
+  handleCheat,
+  type TeleportResult,
+} from "./cheats.ts";
 import { KillableEntity } from "./entities/BaseEntity.ts";
 import { ATTACK_WIGGLE_ROOM } from "./entities/constants.ts";
 import { sendEntityToLocation } from "./entities/moveEntity.ts";
@@ -15,10 +19,12 @@ import { EntityType } from "./types.ts";
 import { entityUpdateBody } from "./wire.ts";
 
 export const MAX_HEALTH = 100;
+/** One heart on the client; any less barely shows. */
+const REVIVED_HEALTH = 10;
 export const PLAYER_INVENTORY_SIZE = 5;
 export const PLAYER_SPEED = 0.0075;
 
-export class Player extends KillableEntity {
+export class Player extends KillableEntity implements CheatTarget {
   ws: websocket.WebSocket;
   log: Logger;
 
@@ -41,6 +47,11 @@ export class Player extends KillableEntity {
       EntityType.player,
       getRegion(WorldType.Overworld, RegionType.Field, 0, 0)!,
     );
+
+    // The client starts itself in the middle of the first level and reports
+    // nothing until it moves, so start from the same place.
+    this.x = this.region.terrain.width / 2;
+    this.y = this.region.terrain.height / 2;
 
     this.lastUpdate = Date.now();
     this.ws = connection;
@@ -181,13 +192,6 @@ export class Player extends KillableEntity {
 
   onEvent(event: Event) {
     switch (event.type) {
-      case EventType.DEATH: {
-        // Rewrite deaths as region exits: the client removes the entity by
-        // eid (stringifying the entity here would embed its whole JSON blob).
-        const eid = event.origin?.eid ?? "";
-        this.send(`delevt:${eid}\n${eid}`);
-        return;
-      }
       case EventType.DIRECT_ATTACK: {
         const [x, y] = event.body
           .split(" ")
@@ -288,8 +292,13 @@ export class Player extends KillableEntity {
 
       if (target === "..") {
         target = this.region.parentID;
-        [destX, destY] = this.coordStack.pop()!;
-        destY += 1;
+        // Empty when the player got here by teleporting; the portal's own
+        // destination has to do.
+        const entrance = this.coordStack.pop();
+        if (entrance) {
+          [destX, destY] = entrance;
+          destY += 1;
+        }
       } else if (target === ".") {
         target = this.region.id;
         this.coordStack.pop();
@@ -322,8 +331,19 @@ export class Player extends KillableEntity {
     sendEntityToLocation(this, parentID, type, x, y, newX, newY);
 
     if (this.region === oldRegion) {
-      this.send(`epuevt:local\n${JSON.stringify({ x: this.x, y: this.y })}`);
-      return;
+      // `flv` made the client forget every entity and wait for a level.
+      // Changing regions announces the new neighbors; staying put does not.
+      for (const entity of this.region.entities) {
+        if (entity === this) {
+          continue;
+        }
+        this.onEvent(
+          new Event(
+            EventType.REGION_ENTRANCE,
+            `${entity}\n${entity.x} ${entity.y}`,
+          ),
+        );
+      }
     }
 
     this.send(`epuevt:local\n${JSON.stringify({ x: this.x, y: this.y })}`);
@@ -364,4 +384,85 @@ export class Player extends KillableEntity {
       nametag: this.name,
     };
   };
+
+  // ----- CheatTarget -----
+
+  reply(message: string) {
+    // Clients drop chat from too far away, so it has to come from here.
+    this.onEvent(new Event(EventType.CHAT, `${this.x} ${this.y}\n${message}`));
+  }
+
+  setHealth(health: number) {
+    this.incrementHealth(health - this.health);
+  }
+
+  setInvulnerable(invulnerable: boolean) {
+    this.godMode = invulnerable;
+    // Damage still counts while invulnerable, it just cannot kill. Without
+    // this, a player at zero would be mortal again but never have died.
+    if (!invulnerable && this.health <= 0) {
+      this.setHealth(REVIVED_HEALTH);
+    }
+  }
+
+  giveItem(itemCode: string) {
+    const [, slot] = this.inventory.give(itemCode);
+    return typeof slot === "number" ? slot : null;
+  }
+
+  teleport(
+    x: number,
+    y: number,
+    regionID: string = this.region.id,
+  ): TeleportResult {
+    const regionData = getRegionData(regionID);
+    const target = getRegion(...regionData);
+    if (!target) {
+      return "unknown-region";
+    }
+    if (x > target.terrain.width || y > target.terrain.height) {
+      if (target !== this.region) {
+        // Looking the region up cancelled any pending cleanup. Nobody is
+        // going in after all, so let its next tick schedule another.
+        target.cleanup = null;
+      }
+      return "out-of-bounds";
+    }
+
+    this.velX = 0;
+    this.velY = 0;
+    this.dirX = 0;
+    this.dirY = 0;
+    this.sendToLocation(...regionData, x, y);
+    return "ok";
+  }
+
+  rename(name: string) {
+    this.name = name;
+    this.sendPropertyUpdate({ nametag: name });
+  }
+
+  overrideProperty(key: string, value: string) {
+    this.sendPropertyUpdate({ [key]: value });
+  }
+
+  showEffect(effect: string) {
+    this.onEvent(new Event(EventType.EFFECT, effect));
+  }
+
+  clearEffect() {
+    this.onEvent(new Event(EventType.EFFECT_CLEAR, ""));
+  }
+
+  /** Patches this player's entity on every client, including its own. */
+  private sendPropertyUpdate(update: Record<string, string>) {
+    this.region.broadcast(
+      new Event(
+        EventType.ENTITY_UPDATE,
+        entityUpdateBody(update, this.x, this.y),
+        this,
+      ),
+    );
+    this.send(`epuevt:local\n${JSON.stringify(update)}`);
+  }
 }

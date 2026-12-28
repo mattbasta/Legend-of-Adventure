@@ -7,6 +7,8 @@ const commEventsRaw = new EventTarget<{
 const commMessages = new EventTarget<{
   add: [string];
   cha: [string];
+  dea: [string];
+  ded: [string, string];
   del: [string];
   efc: [string];
   efx: [string];

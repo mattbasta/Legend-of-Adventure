@@ -1,14 +1,16 @@
 import type { Logger } from "pino";
 
+import { parseEvent } from "../eventParsing.ts";
 import { Event, type EventBodies, EventType } from "../events.ts";
 import { logger } from "../logger.ts";
 import type { RNG } from "../rng.ts";
-import { getNameRNG } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
+import { absurd } from "../util.ts";
 import { ATTACK_WIGGLE_ROOM } from "./constants.ts";
 import { EventInbox } from "./inbox.ts";
 import type {
   AttackEvent,
+  Blow,
   DepartedEvent,
   EntityDescription,
   EntityHost,
@@ -22,6 +24,22 @@ import type {
 } from "./types.ts";
 
 let nextEid = 0;
+
+/**
+ * The source of an event that names no origin. Never a real eid, so tracking
+ * it finds nobody — but the event still counts, because damage always lands.
+ */
+const NOBODY: EntityId = "";
+
+// TODO: derive from the weapon that struck. Both prior implementations
+// hardcoded this and left the same TODO.
+const DAMAGE_PER_BLOW = 10;
+
+/** `weapon` is an item code off the wire, where "null" means bare hands. */
+const blowFrom = (weapon: string): Blow => ({
+  damage: DAMAGE_PER_BLOW,
+  weapon: weapon === "null" ? null : weapon,
+});
 
 interface ScheduledTask {
   at: number;
@@ -47,9 +65,6 @@ export abstract class Entity {
 
   host: EntityHost;
 
-  /** Injectable so behaviour tests can run on a fake clock. */
-  clock: () => number = Date.now;
-
   protected readonly inbox = new EventInbox();
   private readonly scheduled: ScheduledTask[] = [];
   private removed = false;
@@ -64,7 +79,7 @@ export abstract class Entity {
   constructor(host: EntityHost) {
     this.eid = `e${nextEid++}`;
     this.host = host;
-    this.rng = getNameRNG(`${host.id}:${this.eid}`);
+    this.rng = host.rngFor(this.eid);
   }
 
   /** Built lazily: `type` is abstract and unreadable during construction. */
@@ -109,6 +124,11 @@ export abstract class Entity {
 
   // ----- scheduling -------------------------------------------------------
 
+  /** Read through the host, so it follows us if we change regions. */
+  clock(): number {
+    return this.host.clock();
+  }
+
   /**
    * Runs `task` on the first tick at least `inMs` from now. Tick-driven
    * rather than setTimeout-driven, so it cannot fire between ticks and dies
@@ -124,12 +144,74 @@ export abstract class Entity {
    * Called by the region for each broadcast. Sorts the wire event into the
    * inbox; nothing is handled until the next tick.
    *
-   * TODO: translate from the wire Event via parseEvent(). Position updates
-   * are deliberately not handled here at all — those are pulled from the
-   * RegionView.
+   * What goes into the inbox is always a fresh plain object. The wire event's
+   * `origin` may be the live entity that emitted it, so only its eid is taken.
    */
-  receive(_event: Event): void {
-    throw new Error("TODO: wire Event -> inbox translation");
+  receive(event: Event): void {
+    if (this.removed) {
+      return;
+    }
+    const source = event.origin?.eid ?? NOBODY;
+    // We already know what we did. The old tree never had to say so, because
+    // Region.broadcast skips an event's origin; checking here as well means
+    // the rule holds however the event reached us.
+    if (source === this.eid) {
+      return;
+    }
+
+    const parsed = parseEvent(event);
+    if (!parsed) {
+      this.log.debug({ type: event.type }, "ignoring malformed event");
+      return;
+    }
+
+    switch (parsed.type) {
+      case EventType.DIRECT_ATTACK: {
+        const { x, y, item } = parsed.body;
+        this.inbox.pushAttack({ source, x, y, blow: blowFrom(item) });
+        return;
+      }
+
+      case EventType.CHAT: {
+        const { x, y, message } = parsed.body;
+        this.inbox.pushHeard({ source, x, y, message });
+        return;
+      }
+
+      case EventType.DEATH:
+        // As before the redesign, a death that names nobody is no news.
+        if (source !== NOBODY) {
+          this.inbox.pushDeparted({ source });
+        }
+        return;
+
+      // The one event whose body, not its origin, says who it is about.
+      case EventType.REGION_EXIT:
+        this.inbox.pushDeparted({ source: parsed.body });
+        return;
+
+      // Where things are is pulled from the RegionView at tick time.
+      case EventType.REGION_ENTRANCE:
+      case EventType.SPAWN:
+      case EventType.ENTITY_UPDATE:
+        return;
+
+      // Presentation, addressed to clients; nothing here perceives it.
+      case EventType.SOUND:
+      case EventType.PARTICLE:
+      case EventType.PARTICLE_MACRO:
+      case EventType.EFFECT:
+      case EventType.EFFECT_CLEAR:
+        return;
+
+      // Declared by the protocol, but never sent by anything.
+      case EventType.SPLASH_ATTACK:
+      case EventType.GIVE:
+        return;
+
+      default:
+        absurd(parsed);
+    }
   }
 
   // ----- tick -------------------------------------------------------------
