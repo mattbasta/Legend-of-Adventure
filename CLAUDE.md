@@ -28,7 +28,8 @@ stripping. **There is no build step** — `tsc` only typechecks.
 | `src/player.ts`                        | player entity: connection, protocol, movement, portals         |
 | `src/regions.ts`                       | region cache, entity population, 100ms tick, broadcast         |
 | `src/terrain.ts`, `src/terrainGen/`    | deterministic world generation                                 |
-| `src/entities/npc/`                    | behavior framework, pathing, species                           |
+| `src/entities/`                        | entity classes, species, behavior components, pathing          |
+| `src/cheats.ts`                        | slash commands typed into chat                                 |
 | `src/events.ts`, `src/eventParsing.ts` | wire protocol types and parsers                                |
 | `src/client/`                          | browser client (canvas), bundled by esbuild to `www/client.js` |
 | `test/golden/`                         | terrain snapshots (see below)                                  |
@@ -83,12 +84,13 @@ UPDATE_GOLDEN=1 npm test
 ## Porting status
 
 Done: terrain generation, regions, player, inventory, items/chests/pots, the
-wire protocol, the client, and the NPC behavior framework with sheep.
+wire protocol, the client, slash commands, combat, A* pathing, and the sheep,
+wolf and zombie.
 
-Remaining: combat behaviors and the wolf/zombie species; A* pathing, the npc
-chatter layer, and the town species (soldier, child, bully, homely, trader,
-death waker); the slash-command console (`legacy/cheats.go`). Species without
-ported behaviors still spawn, as inert placeholders — see `Region.spawn`.
+Remaining: the town species (soldier, child, bully, homely, trader) and the
+death waker; moving the player onto the new entity tree. A species goes live
+when it is listed in `src/entities/registry.ts`; until then it still spawns, as
+an inert placeholder — see `Region.spawn`.
 
 **The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1) project is the source of truth**
 for remaining work and its status. Check it before picking up new work, and
@@ -96,8 +98,9 @@ update the item's status as work lands (`gh project item-list 1 --owner
 mattbasta`; needs the `project` token scope). [PLAN.md](PLAN.md) keeps the
 phase-by-phase background, but its status is no longer maintained.
 
-**[docs/entity-system.md](docs/entity-system.md) is the entity design.** The
-hook-chain framework that shipped in phase 4 is being replaced — components
-over multiple inheritance, real method overrides over string-keyed dispatch,
-pulled perception over broadcast position updates, batched per-tick event
-handlers. Read it before touching `src/entities/`.
+**[docs/entity-system.md](docs/entity-system.md) is the entity design**:
+components over multiple inheritance, real method overrides over string-keyed
+dispatch, pulled perception over broadcast position updates, batched per-tick
+event handlers. Read it before touching `src/entities/`. The hook-chain
+framework it replaced is gone; only the player (`src/player.ts`) and the
+placeholders (`src/entity.ts`) are still on the older `BaseEntity.ts` classes.
