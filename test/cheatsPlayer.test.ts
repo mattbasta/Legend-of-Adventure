@@ -106,6 +106,24 @@ describe("slash commands in a running server", () => {
     assert.ok(frames.some((f) => f.endsWith("\nItem is in slot 2")));
   });
 
+  it("/giv leaves the inventory alone when the code is bad", async () => {
+    const { cheat } = await join();
+    const contents = () => {
+      const { slots, counts } = onlyPlayer().inventory!;
+      return { slots: [...slots], counts: [...counts] };
+    };
+    const before = contents();
+    for (const code of ["x1", "f5x", "wsw.plain", "wsw.shiny.3"]) {
+      const frames = await cheat(`/giv ${code}`);
+      assert.ok(
+        frames.some((frame) => frame.includes("\nInvalid item code.")),
+        code,
+      );
+      assert.ok(!frames.some((frame) => frame.startsWith("inv")), code);
+      assert.deepStrictEqual(contents(), before, code);
+    }
+  });
+
   it("/tel within a region resends the level and its entities", async () => {
     const { cheat } = await join();
     const frames = await cheat("/tel 30 31");

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { checkItemCode } from "./entities/item.ts";
 import { logger } from "./logger.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import { EntityType } from "./types.ts";
@@ -93,6 +94,19 @@ const coordinate = z
   .regex(/^\d+$/, { error: "Invalid coordinates" })
   .transform(Number);
 
+/** A code that names a real item, so that junk never reaches an inventory. */
+const itemCode = z.string().refine(
+  (code) => {
+    try {
+      checkItemCode(code);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  { error: "Invalid item code" },
+);
+
 /** `<world>,<type>:<x>:<y>`, with a further `,<type>:<x>:<y>` per level. */
 const regionID = z
   .string()
@@ -156,10 +170,9 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
     "giv",
     command({
       usage: "/giv ITEM_CODE",
-      // Whitespace and colons delimit items on the wire.
-      args: z.string().regex(/^[^\s:]+$/, { error: "Invalid item code" }),
-      run(player, itemCode) {
-        const slot = player.giveItem(itemCode);
+      args: itemCode,
+      run(player, code) {
+        const slot = player.giveItem(code);
         player.reply(
           slot === null ? "Item could not be given" : `Item is in slot ${slot}`,
         );

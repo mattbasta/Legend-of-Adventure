@@ -96,6 +96,12 @@ describe("slash commands", () => {
     assert.deepStrictEqual(target.replies, ["Item is in slot 3"]);
   });
 
+  it("/giv accepts every kind of item", () => {
+    for (const code of ["f5", "p2", "wsw.sharp.12"]) {
+      assert.deepStrictEqual(run(`/giv ${code}`).calls, [["giveItem", code]]);
+    }
+  });
+
   it("/giv reports a full inventory", () => {
     assert.deepStrictEqual(run("/giv f5", { freeSlot: null }).replies, [
       "Item could not be given",
@@ -186,6 +192,10 @@ describe("slash commands", () => {
     ["/hea", "Invalid health. Usage: /hea HEALTH"],
     ["/hea 12abc", "Invalid health. Usage: /hea HEALTH"],
     ["/giv", "Invalid item code. Usage: /giv ITEM_CODE"],
+    ["/giv x1", "Invalid item code. Usage: /giv ITEM_CODE"],
+    ["/giv f5x", "Invalid item code. Usage: /giv ITEM_CODE"],
+    ["/giv wsw.plain", "Invalid item code. Usage: /giv ITEM_CODE"],
+    ["/giv wsw.shiny.3", "Invalid item code. Usage: /giv ITEM_CODE"],
     ["/giv f5:9", "Invalid item code. Usage: /giv ITEM_CODE"],
     [
       "/tel",
