@@ -19,7 +19,7 @@ services:
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - MAX_CONNECTED_PLAYERS=${MAX_CONNECTED_PLAYERS:-256}
     healthcheck:
-      # node:24-slim has no curl or wget.
+      # node:26-slim has no curl or wget.
       test:
         - CMD
         - node

@@ -47,7 +47,7 @@ landable, and it disappears at the end of 6.
 
 ### What landed, and where it deviated from the original plan
 
-- **Runtime.** Node ≥ 24 runs `.ts` directly (developed on 26). `tsc` is
+- **Runtime.** Node ≥ 26 runs `.ts` directly. `tsc` is
   typecheck-only; there is no build step. TypeScript resolved to 7.x, not the
   5.9 originally planned.
 - **Tests** run from source via `node --test "test/*.test.ts"`; the planned

@@ -4,7 +4,7 @@
 # browser bundle (www/client.js). That happens in its own stage, which keeps
 # esbuild and the rest of the dev dependencies out of the runtime image.
 
-FROM node:24-slim AS base
+FROM node:26-slim AS base
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Optional npm mirror (Verdaccio on Daddy). A plain environment variable is not

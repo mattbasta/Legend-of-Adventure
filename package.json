@@ -4,7 +4,7 @@
   "description": "A procedurally generated MMO",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "node --watch index.ts",

@@ -9,7 +9,7 @@ talk over a WebSocket.
 
 ## Requirements
 
-- Node 24 or newer. The server and tests run TypeScript directly, so there is no
+- Node 26 or newer. The server and tests run TypeScript directly, so there is no
   build step.
 - A modern browser.
 

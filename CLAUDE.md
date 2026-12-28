@@ -16,7 +16,7 @@ npm run format       # prettier --write
 npm run build:client # one-off minified client bundle
 ```
 
-Requires Node >= 24: the server and tests run TypeScript directly via type
+Requires Node >= 26: the server and tests run TypeScript directly via type
 stripping. **There is no build step** — `tsc` only typechecks.
 
 ## Layout
