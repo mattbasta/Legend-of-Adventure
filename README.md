@@ -83,6 +83,7 @@ still.
 - [docs/entity-system.md](docs/entity-system.md) is the design for entities and
   NPC behavior.
 - [PLAN.md](PLAN.md) covers the remaining work and known issues.
+- [docs/deployment.md](docs/deployment.md) covers the Docker image and deployment.
 - The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1)
   project tracks progress. The project is private.
 
