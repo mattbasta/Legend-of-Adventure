@@ -27,17 +27,16 @@ const GOODS_COLUMNS = 5;
 const POTION_ROW = 5;
 
 /** `w<kind>.<prefix>.<level>`: a column per prefix, a row per kind. */
-const weaponSprite = z
+const weapon = z
   .string()
   .startsWith("w")
   .transform((code) => code.slice(1).split("."))
   .pipe(
-    z
-      .tuple([
-        z.enum(Object.keys(WEAPONS)),
-        z.enum(Object.keys(WEAPON_PREFIXES)),
-      ])
-      .rest(z.string()),
+    z.tuple([
+      z.enum(Object.keys(WEAPONS)),
+      z.enum(Object.keys(WEAPON_PREFIXES)),
+      z.string().regex(/^\d+$/),
+    ]),
   )
   .transform(([kind, prefix]) => ({
     column: GOODS_COLUMNS + WEAPON_PREFIXES[prefix]!,
@@ -45,7 +44,7 @@ const weaponSprite = z
   }));
 
 /** `f<n>` for food and `p<n>` for potions, wrapped into the first columns. */
-const goodsSprite = z
+const goods = z
   .string()
   .regex(/^[fp]\d+$/)
   .transform((code) => {
@@ -57,7 +56,25 @@ const goodsSprite = z
     };
   });
 
-const itemSprite = z.union([weaponSprite, goodsSprite]);
+/** Parses an item code into its cell on the sprite sheet. */
+const itemCode = z.union([weapon, goods]);
+type SpriteCell = z.infer<typeof itemCode>;
+
+/**
+ * Throws unless `code` names a real item.
+ *
+ * A code decides what an item does as well as how it looks, so a bad one must
+ * never become an item. Anything that stores codes for later should call this
+ * on the way in, where the mistake was made, rather than find out on the way
+ * out.
+ */
+export function checkItemCode(code: string): SpriteCell {
+  const parsed = itemCode.safeParse(code);
+  if (!parsed.success) {
+    throw new Error(`invalid item code: ${JSON.stringify(code)}`);
+  }
+  return parsed.data;
+}
 
 /**
  * Something lying on the ground, waiting to be picked up.
@@ -69,7 +86,7 @@ const itemSprite = z.union([weaponSprite, goodsSprite]);
  */
 export class Item extends Entity {
   readonly code: string;
-  private readonly sprite: { readonly column: number; readonly row: number };
+  private readonly sprite: Readonly<SpriteCell>;
 
   /**
    * Leaves an item on the ground. The one way items enter the world: position
@@ -83,19 +100,13 @@ export class Item extends Entity {
     return item;
   }
 
+  /** Throws if `code` is not a real item; see `checkItemCode`. */
   constructor(host: EntityHost, code: string) {
     super(host);
     this.code = code;
+    this.sprite = checkItemCode(code);
     this.width = ITEM_SIZE;
     this.height = ITEM_SIZE;
-
-    const parsed = itemSprite.safeParse(code);
-    if (!parsed.success) {
-      // Drawn wrong is better than thrown: most items are made while something
-      // is halfway through dying, and must not leave it stuck there.
-      this.log.warn({ code }, "no sprite for item code");
-    }
-    this.sprite = parsed.data ?? { column: 0, row: 0 };
 
     this.schedule(() => this.remove(), ITEM_DESPAWN_MS);
   }

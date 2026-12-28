@@ -1,6 +1,6 @@
 import { Event, EventType } from "../../events.ts";
 import { EntityType } from "../../types.ts";
-import { Item, ITEM_SIZE } from "../item.ts";
+import { checkItemCode, Item, ITEM_SIZE } from "../item.ts";
 import { Prop } from "../prop.ts";
 import type {
   AttackEvent,
@@ -28,7 +28,11 @@ export class Pot extends Prop {
     return { x: 0.3, y: 0.4 };
   }
 
+  /** Throws if there is no such item. */
   hide(contents: { item?: string; ambush?: EntityType }): void {
+    if (contents.item !== undefined) {
+      checkItemCode(contents.item);
+    }
     this.item = contents.item ?? null;
     this.ambush = contents.ambush ?? null;
   }

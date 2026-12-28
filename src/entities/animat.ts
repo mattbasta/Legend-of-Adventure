@@ -140,7 +140,13 @@ export abstract class Animat extends Entity {
     this.log.debug("died");
     this.emit(EventType.DEATH, "");
     for (const code of this.drops()) {
-      this.dropItem(code);
+      // A bad item code costs us that item. It must not keep us from leaving,
+      // or the region would be ticking a corpse.
+      try {
+        this.dropItem(code);
+      } catch (err) {
+        this.log.error({ err, code }, "could not drop item");
+      }
     }
     this.remove();
   }

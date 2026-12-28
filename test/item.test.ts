@@ -52,12 +52,27 @@ describe("Item", () => {
     assert.deepStrictEqual(cell("wst.ancie.10"), [18, 5]);
   });
 
-  it("survives a code it has no sprite for", () => {
+  it("cannot be made from an invalid code", () => {
     const region = new FakeRegion();
-    for (const code of ["", "x1", "f", "wsw", "wsw.shiny.3", "wzz.plain.3"]) {
-      const { clip } = new Item(region, code).describe();
-      assert.deepStrictEqual([clip?.x, clip?.y], [0, 0], code);
+    for (const code of [
+      "",
+      "x1",
+      "f",
+      "f5x",
+      "wsw",
+      "wsw.plain",
+      "wsw.plain.x",
+      "wsw.shiny.3",
+      "wzz.plain.3",
+      "wsw.plain.3.4",
+    ]) {
+      assert.throws(
+        () => Item.drop(region, code, 50, 50),
+        /invalid item code/,
+        code,
+      );
     }
+    assert.deepStrictEqual(region.broadcasts, [], "nothing was announced");
   });
 
   it("is picked up by whoever comes within half a tile", () => {
@@ -180,6 +195,23 @@ describe("death drops", () => {
       // Scattered, that is, and not merely dropped in a heap.
       assert.ok(least < -1.2 && most > 1.2, `${axis}: ${least}..${most}`);
     }
+  });
+
+  it("skip an invalid code without keeping the body around", () => {
+    class Smuggler extends Pinata {
+      protected override drops(): readonly string[] {
+        return ["f5", "contraband", "f6"];
+      }
+    }
+    const region = new FakeRegion();
+    const smuggler = region.place(new Smuggler(region), 50, 50);
+    kill(region);
+
+    assert.deepStrictEqual(
+      region.items.map((item) => item.code),
+      ["f5", "f6"],
+    );
+    assert.ok(!region.has(smuggler.eid));
   });
 
   it("are announced where they landed, after the death", () => {

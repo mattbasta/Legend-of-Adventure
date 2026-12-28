@@ -74,11 +74,22 @@ describe("Chest", () => {
     assert.ok(region.has(chest.eid));
   });
 
-  it("drops items a tile in front of itself", () => {
-    const { region } = placeChest("f5", "f6");
-    strike(region, 50, 50);
-    const [item] = region.items;
-    assert.deepStrictEqual([item?.x, item?.y], [50, 51]);
+  it("drops items a tile in front of itself, not quite in a stack", () => {
+    const { region } = placeChest("f1", "f2", "f3", "f4", "f5");
+    for (let i = 0; i < 5; i++) {
+      strike(region, 50, 50);
+    }
+    const { items } = region;
+    assert.strictEqual(new Set(items.map((item) => item.x)).size, 5);
+    for (const { x, y } of items) {
+      assert.ok(Math.abs(x - 50) <= 0.05, `x: ${x}`);
+      assert.strictEqual(y, 51);
+    }
+  });
+
+  it("refuses to hold something that is not an item", () => {
+    const { chest } = placeChest();
+    assert.throws(() => chest.give("wsw.shiny.3"), /invalid item code/);
   });
 
   it("breaks at the first blow when empty", () => {
@@ -156,6 +167,11 @@ describe("Pot", () => {
     const [item] = region.items;
     assert.strictEqual(item?.code, "f5");
     assert.deepStrictEqual([item.x, item.y], [50.275, 50]);
+  });
+
+  it("refuses to hide something that is not an item", () => {
+    const { pot } = placePot();
+    assert.throws(() => pot.hide({ item: "contraband" }), /invalid item code/);
   });
 
   it("breaks just the same when empty", () => {
