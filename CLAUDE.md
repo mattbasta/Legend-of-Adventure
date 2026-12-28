@@ -80,10 +80,11 @@ chatter layer, and the town species (soldier, child, bully, homely, trader,
 death waker); the slash-command console (`legacy/cheats.go`). Species without
 ported behaviors still spawn, as inert placeholders — see `Region.spawn`.
 
-**[PLAN.md](PLAN.md) is the working plan**: phase-by-phase detail for the
-remaining port work, what each behavior and species needs, deferred issues,
-and the backlog. Read it before picking up new work, and keep its status
-table current as phases land.
+**The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1) project is the source of truth**
+for remaining work and its status. Check it before picking up new work, and
+update the item's status as work lands (`gh project item-list 1 --owner
+mattbasta`; needs the `project` token scope). [PLAN.md](PLAN.md) keeps the
+phase-by-phase background, but its status is no longer maintained.
 
 **[docs/entity-system.md](docs/entity-system.md) is the entity design.** The
 hook-chain framework that shipped in phase 4 is being replaced — components
