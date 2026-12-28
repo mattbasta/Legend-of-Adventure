@@ -1,7 +1,7 @@
 # Manual smoke checklist
 
-Run before landing each phase. Start the server (`npm run build && node dist/index.js`
-until Phase 1; `npm run dev` after), open http://localhost:8080/.
+Run before landing each phase. Start the server with `npm run dev` (set `PORT` if
+8080 is taken), then open http://localhost:8080/.
 
 ## Baseline (Phase 0)
 
