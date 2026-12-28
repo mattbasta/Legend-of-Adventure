@@ -29,9 +29,9 @@ comm.messages.on("cha", function (body) {
   // Ignore chat messages that come from too far away.
   const coords = body.slice(0, breakIdx).split(" ") as [string, string];
   const local = entities.getLocal();
-  const dist = Math.sqrt(
-    Math.pow(local.x - parseFloat(coords[0]), 2) +
-      Math.pow(local.y - parseFloat(coords[1]), 2),
+  const dist = Math.hypot(
+    local.x - parseFloat(coords[0]),
+    local.y - parseFloat(coords[1]),
   );
   if (dist > CHAT_DISTANCE) return;
 
