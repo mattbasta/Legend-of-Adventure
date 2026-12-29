@@ -12,6 +12,7 @@ npm run dev          # server + client bundling in one process, watch mode
 npm start            # production (NODE_ENV=production, no esbuild)
 npm test             # node:test, runs .ts directly
 npm run typecheck    # tsc --noEmit for server and client configs
+npm run lint         # oxlint, rules in .oxlintrc.json
 npm run format       # prettier --write
 npm run build:client # one-off minified client bundle
 ```
@@ -41,11 +42,8 @@ stripping. **There is no build step** — `tsc` only typechecks.
 
 ## Conventions
 
-Beyond what Prettier and the compiler enforce:
+Beyond what Prettier, oxlint and the compiler enforce:
 
-- **No `var`.** Use `const` by default and `let` only when reassigning. Much
-  of `src/client/` still uses `var` from its AMD-era origins; convert
-  opportunistically when touching a function, and don't add new ones.
 - **Name tuple members** when a tuple has more than two elements —
   `[x: number, y: number, w: number, h: number]`, not
   `[number, number, number, number]`. Past three or so elements, prefer an
@@ -60,8 +58,18 @@ Beyond what Prettier and the compiler enforce:
   `as const` objects (`erasableSyntaxOnly` forbids real enums, which type
   stripping cannot erase).
 
-Not yet enforced automatically — ESLint (with `no-var` / `prefer-const`) is a
-planned addition.
+oxlint enforces the following, and CI fails on any finding:
+
+- `const` by default, `let` only when reassigning, and never `var`.
+- No unused variables or imports. Start the name of a parameter that has to be
+  there but goes unused with `_`.
+- No falling through from one `switch` case into the next.
+- Its `correctness` category, which is what it checks by default.
+
+Prefer a fix to a disable comment. Where a finding is wrong, disable it for the
+one line and say why:
+`// oxlint-disable-next-line <rule> -- <reason>`. A disable comment that is no
+longer needed is an error too.
 
 ## Deployment
 

@@ -83,9 +83,10 @@ Deliberately left alone so far, roughly in priority order:
 
 ## Backlog beyond the original brief
 
-- **ESLint** (typescript-eslint flat config) to enforce the conventions in
-  CLAUDE.md — `no-var`, `prefer-const` — plus the rules that would have caught
-  several phase-3 bugs (unused vars, switch fallthrough, precedence).
+- ~~Linting~~. Done, with oxlint rather than ESLint: `no-var`, `prefer-const`,
+  and the rules that would have caught several phase-3 bugs (unused vars, switch
+  fallthrough). It has no rule for mixed operators; Prettier's parentheses show
+  the precedence of the confusing ones.
 - **Shared protocol module** used by both server and client; the 3-char codes
   are currently duplicated between `src/events.ts` and `src/client/comm.ts`.
 - Persistence. Nothing has ever persisted; the Python original used Redis.

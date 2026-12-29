@@ -52,6 +52,7 @@ These environment variables are optional:
 | `npm start`            | run in production mode                              |
 | `npm test`             | run the tests                                       |
 | `npm run typecheck`    | typecheck the server and the client                 |
+| `npm run lint`         | lint everything with oxlint                         |
 | `npm run format`       | format everything with Prettier                     |
 | `npm run format:check` | check formatting without changing anything          |
 
