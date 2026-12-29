@@ -14,6 +14,7 @@ import { EntityType } from "./types.ts";
 
 /** The slice of a region that `/spn` needs. */
 export interface CheatRegion {
+  id: string;
   readonly terrain: {
     readonly hitmap: {
       fits(x: number, y: number, w: number, h: number): boolean;
@@ -191,6 +192,17 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
         player.reply(
           slot === null ? "Item could not be given" : `Item is in slot ${slot}`,
         );
+      },
+    }),
+  ],
+  [
+    "loc",
+    command({
+      usage: "/loc",
+      args: z.string(),
+      run(player, code) {
+        const slot = player.giveItem(code);
+        player.reply(player.region.id);
       },
     }),
   ],
