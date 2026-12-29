@@ -79,6 +79,7 @@ describe("parseClientCommand", () => {
     expectRejected("loc\n1:2:5:0:0:1");
     expectRejected("loc\n1:2:0:-5:0:1");
     expectRejected("loc\n1:2:0:0:0:9");
+    expectRejected("loc\n1:2:0.5:0:1:0");
   });
 
   it("rejects malformed and short movement bodies", () => {

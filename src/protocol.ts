@@ -23,7 +23,8 @@ export function parseClientMessage(raw: string): {
 
 /** parseFloat semantics (not Number's), so "" and "abc" are rejected. */
 const asFloat = (raw: string | undefined) => parseFloat(raw ?? "");
-const inputRange = (value: number) => value >= -1 && value <= 1;
+/** Players walk in eight directions, at one speed. */
+const axis = z.literal([-1, 0, 1]);
 
 /**
  * `x:y:velX:velY:dirX:dirY`. Velocity and direction components are
@@ -43,17 +44,16 @@ const locBody = z
       dirY: asFloat(dirY),
     };
   })
-  .refine(
-    (loc) => Object.values(loc).every((value) => Number.isFinite(value)),
-    "expected `x:y:velX:velY:dirX:dirY`",
-  )
-  .refine(
-    ({ velX, velY }) => inputRange(velX) && inputRange(velY),
-    "velocity components must be within [-1, 1]",
-  )
-  .refine(
-    ({ dirX, dirY }) => inputRange(dirX) && inputRange(dirY),
-    "direction components must be within [-1, 1]",
+  .pipe(
+    z.object({
+      // Zod's numbers are finite, so anything unparseable stops here.
+      x: z.number(),
+      y: z.number(),
+      velX: axis,
+      velY: axis,
+      dirX: axis,
+      dirY: axis,
+    }),
   );
 
 /** `x:y` — the region the client is sliding into. */

@@ -1,5 +1,5 @@
 import { clamp } from "../../util.ts";
-import type { Axis, Point } from "../types.ts";
+import type { Axis, Point, Step } from "../types.ts";
 
 export interface MovementBounds {
   readonly width: number;
@@ -71,10 +71,33 @@ export class WalkingMovement {
   }
 
   /**
-   * Advances `from` by however long has passed, clamped to the level.
-   * Returns the new position; the caller owns where position actually lives.
+   * Adopts a course somebody else decided on and already told everyone about,
+   * so unlike `start` and `stop` there is nothing left to broadcast.
+   */
+  adopt([velX, velY]: Step, [dirX, dirY]: Step): void {
+    this.velX = velX;
+    this.velY = velY;
+    this.dirX = dirX;
+    this.dirY = dirY;
+  }
+
+  /**
+   * Advances `from` by however long has passed, clamped to where creatures may
+   * walk. Returns the new position; the caller owns where it actually lives.
    */
   integrate(now: number, from: Point, bounds: MovementBounds): Point {
+    const to = this.travel(now, from);
+    if (to === from) {
+      return from;
+    }
+    return {
+      x: clamp(to.x, 1, bounds.width - 2),
+      y: clamp(to.y, 2, bounds.height - 1),
+    };
+  }
+
+  /** The same, for anyone who may go right up to the edge of the level. */
+  travel(now: number, from: Point): Point {
     const since = this.lastIntegration;
     this.lastIntegration = now;
     if (since === null || !this.moving) {
@@ -90,8 +113,8 @@ export class WalkingMovement {
     }
 
     return {
-      x: clamp(from.x + vx * this.speed * delta, 1, bounds.width - 2),
-      y: clamp(from.y + vy * this.speed * delta, 2, bounds.height - 1),
+      x: from.x + vx * this.speed * delta,
+      y: from.y + vy * this.speed * delta,
     };
   }
 }
