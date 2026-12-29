@@ -3,6 +3,52 @@ import * as assert from "assert";
 
 import { Hitmap } from "../src/terrain.ts";
 
+describe("Hitmap.push", () => {
+  const body = { x: 5, y: 6, width: 0.5, height: 0.5 };
+  const near = (at: { x: number; y: number }, x: number, y: number) =>
+    assert.ok(
+      Math.abs(at.x - x) < 1e-9 && Math.abs(at.y - y) < 1e-9,
+      `${at.x}, ${at.y}`,
+    );
+
+  it("goes all the way over open ground", () => {
+    near(new Hitmap(10, 10).push(body, 1.5, -1.5), 6.5, 4.5);
+  });
+
+  it("stops at a wall on any side", () => {
+    const h = new Hitmap(10, 10);
+    h.fillArea(3, 3, 5, 5);
+    h.unset(5, 5);
+    near(h.push(body, 1.5, 0), 5.5, 6);
+    near(h.push(body, -1.5, 0), 5, 6);
+    near(h.push(body, 0, 1.5), 5, 6);
+    near(h.push(body, 0, -1.5), 5, 5.5);
+  });
+
+  it("does not jump a thin wall, or cut a corner", () => {
+    const h = new Hitmap(10, 10);
+    h.set(6, 5);
+    near(h.push(body, 3, 0), 5.5, 6);
+    // Clear to the right and clear below, but not diagonally.
+    const corner = new Hitmap(10, 10);
+    corner.set(6, 6);
+    near(corner.push(body, 1, 1), 6, 6);
+  });
+
+  it("stays inside the level, even when it starts outside", () => {
+    const h = new Hitmap(10, 10);
+    near(h.push({ ...body, x: 9 }, 3, 9), 9.5, 10);
+    near(h.push({ ...body, x: 0.2 }, -3, -9), 0, 0.5);
+    near(h.push({ ...body, x: 10, y: 0 }, 0, 0), 9.5, 0.5);
+  });
+
+  it("can leave a wall it starts out in", () => {
+    const h = new Hitmap(10, 10);
+    h.set(5, 5);
+    near(h.push(body, 1.2, 0), 6.2, 6);
+  });
+});
+
 describe("Hitmap", () => {
   it("sets and gets properly", () => {
     const h = new Hitmap(10, 10);

@@ -1,3 +1,4 @@
+import type { Body, Point } from "./geometry.ts";
 import type { Region } from "./regions.ts";
 import * as rng from "./rng.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
@@ -12,6 +13,7 @@ import { generateTown } from "./terrainGen/towns.ts";
 import { getFeatureTiles } from "./terrainGen/featureTiles.ts";
 import { applyDungeon } from "./terrainGen/dungeons.ts";
 import { logger } from "./logger.ts";
+import { clamp } from "./util.ts";
 
 export const DUNGEON_MIN_SIZE = 3;
 export const DUNGEON_MAX_SIZE = 7;
@@ -116,6 +118,80 @@ export class Hitmap {
       this.get((x + w - HM_BUFF_DIST) | 0, (y - HM_BUFF_DIST) | 0) ||
       this.get((x + w - HM_BUFF_DIST) | 0, (y - h + HM_BUFF_DIST) | 0)
     );
+  }
+
+  /**
+   * Where a body ends up when pushed `dx` sideways and then `dy` up or down,
+   * going no further than whatever is in the way: a wall, or the edge of the
+   * level.
+   *
+   * One axis after the other, because the room there is above and below
+   * depends on where the sideways push ended. Measuring both from the start
+   * would let a diagonal push end up inside a corner.
+   */
+  push({ x, y, width, height }: Body, dx: number, dy: number): Point {
+    const solid = (tileX: number, tileY: number) =>
+      tileX < 0 ||
+      tileY < 0 ||
+      tileX >= this.width ||
+      tileY >= this.height ||
+      this.get(tileX, tileY);
+
+    const startX = clamp(x, 0, this.width - width);
+    const startY = clamp(y, height, this.height);
+
+    const slide = (
+      from: number,
+      by: number,
+      size: number,
+      blocked: (tile: number) => boolean,
+    ): number => {
+      const to = from + by;
+      // Only tiles the body is not on yet can stop it, so that something which
+      // starts out touching a wall is not stuck there.
+      if (by > 0) {
+        const last = Math.floor(to + size - HM_BUFF_DIST);
+        let tile = Math.floor(from + size - HM_BUFF_DIST) + 1;
+        for (; tile <= last; tile++) {
+          if (blocked(tile)) {
+            return tile - size;
+          }
+        }
+      } else {
+        const last = Math.floor(to + HM_BUFF_DIST);
+        let tile = Math.floor(from + HM_BUFF_DIST) - 1;
+        for (; tile >= last; tile--) {
+          if (blocked(tile)) {
+            return tile + 1;
+          }
+        }
+      }
+      return to;
+    };
+    /** Whether any tile from `from` up to `from + size` is solid. */
+    const anySolid = (
+      from: number,
+      size: number,
+      isSolid: (tile: number) => boolean,
+    ): boolean => {
+      const last = Math.floor(from + size - HM_BUFF_DIST);
+      for (let tile = Math.floor(from + HM_BUFF_DIST); tile <= last; tile++) {
+        if (isSolid(tile)) {
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const top = startY - height;
+    const endX = slide(startX, dx, width, (tileX) =>
+      anySolid(top, height, (tileY) => solid(tileX, tileY)),
+    );
+    // Sizes are measured from the top here, as y is the bottom of a body.
+    const endTop = slide(top, dy, height, (tileY) =>
+      anySolid(endX, width, (tileX) => solid(tileX, tileY)),
+    );
+    return { x: endX, y: endTop + height };
   }
 
   apply(hitmap: Hitmap, x: number, y: number) {

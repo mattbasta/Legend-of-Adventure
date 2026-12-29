@@ -105,8 +105,8 @@ It differs from other `Animat`s in a few more ways, all in
 - **It changes regions.** That takes `region.remove(player)` and not
   `player.remove()`, which is for good. Whatever is in the inbox stays behind.
 - **It does not leave when it dies.** Its belongings scatter like any creature's
-  drops, and it wakes up in the spawn region in full health. There is no
-  `DEATH` event, on which clients would remove it.
+  drops, stopping at walls (`Hitmap.push`), and it wakes up in the spawn region
+  in full health. There is no `DEATH` event, on which clients would remove it.
 - **God mode is `vitals.immortal`**: health runs down to nothing, as in Go, but
   that is not fatal. It counts as a death if god mode ends at zero, so the
   player gets one heart back.

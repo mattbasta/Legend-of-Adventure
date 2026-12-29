@@ -7,7 +7,7 @@ import { WalkingMovement } from "./components/movement.ts";
 import { Vitals } from "./components/vitals.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
 import { Entity } from "./entity.ts";
-import { Item } from "./item.ts";
+import { Item, ITEM_SIZE } from "./item.ts";
 import type {
   AttackEvent,
   DepartedEvent,
@@ -162,10 +162,18 @@ export abstract class Animat extends Entity {
     }
   }
 
-  /** Lands somewhere nearby, so several drops do not stack on one spot. */
+  /**
+   * Lands somewhere nearby, so several drops do not stack on one spot, but on
+   * this side of any wall, or nobody could get at it.
+   */
   protected dropItem(code: string): void {
     const scatter = () => (this.rng.uniform() * 2 - 1) * DROP_SCATTER;
-    Item.drop(this.host, code, this.x + scatter(), this.y + scatter());
+    const { x, y } = this.host.hitmap.push(
+      { x: this.x, y: this.y, width: ITEM_SIZE, height: ITEM_SIZE },
+      scatter(),
+      scatter(),
+    );
+    Item.drop(this.host, code, x, y);
   }
 
   broadcastLocation(): void {
