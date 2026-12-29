@@ -1,4 +1,3 @@
-import { EventType } from "../../../events.ts";
 import type { Animat } from "../../animat.ts";
 
 /**
@@ -23,11 +22,11 @@ export class Speech {
    * becoming an injection once `/nam` lands.
    */
   say(message: string): void {
-    const nametag = this.self.nametag;
-    const body =
+    const { nametag, x, y } = this.self;
+    const text =
       nametag === null
         ? message
         : `<span class="nametag">${nametag}:</span> ${message}`;
-    this.self.emit(EventType.CHAT, `${this.self.x} ${this.self.y}\n${body}`);
+    this.self.emit({ type: "chat", x, y, text });
   }
 }

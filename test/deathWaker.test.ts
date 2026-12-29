@@ -5,7 +5,6 @@ import { DeathWaker } from "../src/entities/species/deathWaker.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import { Faction } from "../src/entities/types.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import {
   FakeRegion,
@@ -49,12 +48,12 @@ const makeScene = (options?: FakeRegionOptions) => {
 };
 
 /** The bare "start shaking" and "stop shaking" announcements, in order. */
-const shakes = (region: FakeRegion, { eid }: DeathWaker): string[] =>
+const shakes = (region: FakeRegion, { eid }: DeathWaker) =>
   region
-    .eventsOfType(EventType.ENTITY_UPDATE)
-    .filter((event) => event.origin?.eid === eid)
-    .map(({ body }) => body)
-    .filter((body) => body.startsWith('{"movement":'));
+    .eventsOfType("entityUpdated")
+    .filter((event) => event.origin === eid)
+    .map(({ changes }) => changes)
+    .filter((changes) => Object.keys(changes).join() === "movement");
 
 const isShaking = (waker: DeathWaker): boolean =>
   waker.describe().movement === "shake";
@@ -77,14 +76,13 @@ const broodSize = (region: FakeRegion): number =>
   region.spawned.filter(({ eid }) => region.has(eid)).length;
 
 const strikesBy = (region: FakeRegion, eid: string) =>
-  region
-    .eventsOfType(EventType.DIRECT_ATTACK)
-    .filter(({ origin }) => origin?.eid === eid);
+  region.eventsOfType("attack").filter(({ origin }) => origin === eid);
 
 const wounds = (region: FakeRegion, { eid }: DeathWaker): number =>
   region
-    .eventsOfType(EventType.PARTICLE_MACRO)
-    .filter((event) => event.body === `0.5 0 deathwakersquish 5 ${eid}`).length;
+    .eventsOfType("particles")
+    .filter(({ macro, on }) => macro === "deathwakersquish" && on === eid)
+    .length;
 
 const distance = (
   a: { x: number; y: number },
@@ -101,7 +99,7 @@ describe("DeathWaker", () => {
       movement: null,
     });
     assert.strictEqual(waker.faction, Faction.undead);
-    assert.strictEqual(String(waker), String(waker));
+    assert.strictEqual(waker.inspect(), waker.inspect());
   });
 
   it("squishes when hurt, takes fourteen blows, and leaves nothing", () => {
@@ -181,11 +179,9 @@ describe("Summoning", () => {
 
       const startedAt = region.now;
       const { x, y } = waker;
-      assert.deepStrictEqual(shakes(region, waker), [
-        `{"movement":"shake"}\n${x} ${y}`,
-      ]);
+      assert.deepStrictEqual(shakes(region, waker), [{ movement: "shake" }]);
       // Whoever turns up now has missed the announcement.
-      assert.match(String(waker), /"movement":"shake"/);
+      assert.strictEqual(waker.snapshot().movement, "shake");
 
       while (region.now < startedAt + SHAKE_MS - TICK_MS) {
         region.tick();
@@ -198,7 +194,7 @@ describe("Summoning", () => {
       region.tick();
       assert.ok(!isShaking(waker));
       assert.deepStrictEqual(shakes(region, waker).slice(1), [
-        `{"movement":null}\n${x} ${y}`,
+        { movement: null },
       ]);
       assert.ok(region.spawned.length > 0);
 
@@ -353,7 +349,7 @@ describe("DeathWaker among zombies", () => {
 
     region.advance(2 * 60_000);
 
-    assert.strictEqual(region.eventsOfType(EventType.DIRECT_ATTACK).length, 0);
+    assert.strictEqual(region.eventsOfType("attack").length, 0);
     assert.ok([waker, ...zombies].every(({ eid }) => region.has(eid)));
   });
 

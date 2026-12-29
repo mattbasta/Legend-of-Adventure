@@ -1,10 +1,10 @@
 import type { Logger } from "pino";
 
-import { parseEvent } from "../eventParsing.ts";
-import { Event, type EventBodies, EventType } from "../events.ts";
+import type { RegionEvent, Unsigned } from "../events.ts";
 import { isOn } from "../geometry.ts";
 import { logger } from "../logger.ts";
 import type { RNG } from "../rng.ts";
+import type { EntityRecord } from "../shared/messages.ts";
 import type { EntityType } from "../types.ts";
 import { absurd } from "../util.ts";
 import { ATTACK_WIGGLE_ROOM, TICKLING_FINGERS } from "./constants.ts";
@@ -49,11 +49,10 @@ const DAMAGE_PER_BLOW = 10;
 export const damageOf = (weapon: string | null): number =>
   weapon === TICKLING_FINGERS ? 0 : DAMAGE_PER_BLOW;
 
-/** `item` is an item code off the wire, where "null" means bare hands. */
-const blowFrom = (item: string): Blow => {
-  const weapon = item === "null" ? null : item;
-  return { damage: damageOf(weapon), weapon };
-};
+const blowFrom = (weapon: string | null): Blow => ({
+  damage: damageOf(weapon),
+  weapon,
+});
 
 /** Names a scheduled task, for `unschedule`. Never reused by an entity. */
 export type TaskId = number;
@@ -169,75 +168,54 @@ export abstract class Entity {
   // ----- ingress ----------------------------------------------------------
 
   /**
-   * Called by the region for each broadcast. Sorts the wire event into the
-   * inbox; nothing is handled until the next tick.
+   * Called by the region for each broadcast. Sorts the event into the inbox;
+   * nothing is handled until the next tick.
    *
-   * What goes into the inbox is always a fresh plain object. The wire event's
-   * `origin` may be the live entity that emitted it, so only its eid is taken.
+   * Everybody is handed the same event, so it must not be changed.
    */
-  receive(event: Event): void {
+  receive(event: RegionEvent): void {
     if (this.removed) {
       return;
     }
-    const source = event.origin?.eid ?? NOBODY;
+    const source = event.origin ?? NOBODY;
     // We already know what we did. Region.broadcast skips an event's origin,
     // and checking here as well means the rule holds however it reached us.
     if (source === this.eid) {
       return;
     }
 
-    const parsed = parseEvent(event);
-    if (!parsed) {
-      this.log.debug({ type: event.type }, "ignoring malformed event");
-      return;
-    }
-
-    switch (parsed.type) {
-      case EventType.DIRECT_ATTACK: {
-        const { x, y, item } = parsed.body;
-        this.inbox.pushAttack({ source, x, y, blow: blowFrom(item) });
+    switch (event.type) {
+      case "attack": {
+        const { x, y, weapon } = event;
+        this.inbox.pushAttack({ source, x, y, blow: blowFrom(weapon) });
         return;
       }
 
-      case EventType.CHAT: {
-        const { x, y, message } = parsed.body;
-        this.inbox.pushHeard({ source, x, y, message });
+      case "chat": {
+        const { x, y, text } = event;
+        this.inbox.pushHeard({ source, x, y, message: text });
         return;
       }
 
-      case EventType.DEATH:
-        // As before the redesign, a death that names nobody is no news.
-        if (source !== NOBODY) {
-          this.inbox.pushDeparted({ source });
-        }
-        return;
-
-      // The one event whose body, not its origin, says who it is about.
-      case EventType.REGION_EXIT:
-        this.inbox.pushDeparted({ source: parsed.body });
+      // The dead are removed as well, but the inbox counts them only once.
+      case "entityDied":
+      case "entityRemoved":
+        this.inbox.pushDeparted({ source });
         return;
 
       // Where things are is pulled from the RegionView at tick time.
-      case EventType.REGION_ENTRANCE:
-      case EventType.SPAWN:
-      case EventType.ENTITY_UPDATE:
+      case "entityAdded":
+      case "entityUpdated":
+      case "entityOverridden":
         return;
 
       // Presentation, addressed to clients; nothing here perceives it.
-      case EventType.SOUND:
-      case EventType.PARTICLE:
-      case EventType.PARTICLE_MACRO:
-      case EventType.EFFECT:
-      case EventType.EFFECT_CLEAR:
-        return;
-
-      // Declared by the protocol, but never sent by anything.
-      case EventType.SPLASH_ATTACK:
-      case EventType.GIVE:
+      case "sound":
+      case "particles":
         return;
 
       default:
-        absurd(parsed);
+        absurd(event);
     }
   }
 
@@ -310,13 +288,14 @@ export abstract class Entity {
 
   // ----- outbound ---------------------------------------------------------
 
-  emit<T extends EventType>(type: T, body: EventBodies[T]): void {
-    this.host.broadcast(new Event(type, body, this));
+  /** Tells everybody else in the region. */
+  emit(event: Unsigned<RegionEvent>): void {
+    this.host.broadcast({ ...event, origin: this.eid });
   }
 
   /** Plays a sound at our feet, which is where nearly all of them happen. */
   sound(id: string): void {
-    this.emit(EventType.SOUND, `${id}:${this.x}:${this.y}`);
+    this.emit({ type: "sound", sound: id, x: this.x, y: this.y });
   }
 
   remove(): void {
@@ -334,7 +313,8 @@ export abstract class Entity {
   /** Species-specific fields merged into the client's entity record. */
   abstract describe(): EntityDescription;
 
-  protected snapshot(): object {
+  /** All there is to know about us for whoever has to draw us. */
+  snapshot(): EntityRecord {
     return {
       eid: this.eid,
       type: this.type,
@@ -346,16 +326,7 @@ export abstract class Entity {
     };
   }
 
-  /**
-   * The wire form, which must stay compact: `add` and `epu` bodies are
-   * `<json>\n<x> <y>` and the client splits on the first newline, so
-   * pretty-printed JSON would truncate the record. Use `inspect()` for logs.
-   */
-  toString(): string {
-    return JSON.stringify(this.snapshot());
-  }
-
-  /** Readable dump for logging and debugging. Never goes on the wire. */
+  /** Readable dump for logging and debugging. */
   inspect(): string {
     return JSON.stringify(this.snapshot(), null, 2);
   }

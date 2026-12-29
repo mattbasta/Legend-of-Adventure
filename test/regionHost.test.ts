@@ -1,8 +1,5 @@
-import { EventEmitter } from "node:events";
 import { after, afterEach, beforeEach, describe, it, mock } from "node:test";
 import * as assert from "assert";
-
-import type { WebSocket } from "ws";
 
 import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
 import { Entity } from "../src/entities/entity.ts";
@@ -20,12 +17,14 @@ import { Trader } from "../src/entities/species/trader.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import type { RegionView } from "../src/entities/types.ts";
-import { Event, EventType } from "../src/events.ts";
+import type { RegionEvent } from "../src/events.ts";
 import { middleOf } from "../src/geometry.ts";
 import { logger } from "../src/logger.ts";
 import { disposeAllRegions, getRegion, Region } from "../src/regions.ts";
+import type { OfType, ServerMessage } from "../src/shared/messages.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 import { EntityType } from "../src/types.ts";
+import { FakeClient } from "./support/fakeClient.ts";
 
 const TICK_MS = 100;
 
@@ -56,19 +55,12 @@ function emptySpawnRegion() {
   return { region, tick, place, now: () => now };
 }
 
-/** The real player, on the other end of a socket we can read. */
+/** The real player, and the client it belongs to, which has settled in. */
 function join() {
-  const socket = new EventEmitter();
-  const frames: string[] = [];
-  Object.assign(socket, { send: (frame: string) => frames.push(frame) });
-  const player = new Player(socket as unknown as WebSocket);
-  const say = (frame: string) =>
-    socket.emit("message", Buffer.from(frame), false);
-  const kinds = (kind: string) => frames.filter((f) => f.startsWith(kind));
-  /** Walks there, facing down, the way the client reports it. */
-  const goTo = (x: number, y: number) => say(`loc\n${x}:${y}:0:0:0:1`);
-  frames.length = 0;
-  return { player, frames, kinds, say, goTo };
+  const client = new FakeClient();
+  const player = new Player(client);
+  client.forget();
+  return Object.assign(client, { player });
 }
 
 const carried = ({ inventory: { slots, counts } }: Player, code: string) =>
@@ -192,8 +184,8 @@ describe("Region as an EntityHost", () => {
         [0, 0],
       );
       assert.deepStrictEqual(
-        watcher.kinds("epu").map((frame) => frame.split("\n")[0]),
-        [`epuevt:${walker.player.eid}`, `epuevt:${sheep.eid}`],
+        watcher.ofType("entityUpdated").map(({ origin }) => origin),
+        [walker.player.eid, sheep.eid],
       );
     });
   });
@@ -207,7 +199,13 @@ describe("Region as an EntityHost", () => {
     const toSheep = mock.method(sheep, "receive");
     const toBystander = mock.method(bystander, "receive");
 
-    const event = new Event(EventType.SOUND, "bleat:1:1");
+    const event: RegionEvent = {
+      type: "sound",
+      origin: null,
+      sound: "bleat",
+      x: 1,
+      y: 1,
+    };
     region.deliver(player.eid, event);
     region.deliver(sheep.eid, event);
     region.deliver("nobody", event);
@@ -298,40 +296,47 @@ describe("buildings", () => {
 describe("players among other entities", () => {
   it("a player's sword kills a sheep, whose meat they can then take", () => {
     const { region, tick, place } = world;
-    const { player, kinds, say, goTo } = join();
+    const { player, ofType, say, goTo } = join();
     const sheep = place(new Sheep(region), 50, 50);
     // High rolls: it drops meat, and the meat lands to the bottom right.
     sheep.rng.uniform = () => 0.9;
 
-    say("use\n0");
+    say({ type: "use", slot: 0 });
     tick();
     assert.strictEqual(sheep.vitals.health, 10);
-    assert.ok(kinds("pma").some((frame) => frame.includes("bloodspatter")));
+    assert.ok(
+      ofType("particles").some(({ macro }) => macro === "bloodspatter"),
+    );
     assert.strictEqual(sheep.behavior.current.kind, "fleeing");
 
     // It has a head start on us now.
     goTo(sheep.x, sheep.y);
-    say("use\n0");
+    say({ type: "use", slot: 0 });
     tick();
     assert.ok(sheep.gone);
-    assert.deepStrictEqual(kinds("ded"), [`dedevt:${sheep.eid}\n`]);
-    assert.deepStrictEqual(kinds("del"), [`delevt:${sheep.eid}\n${sheep.eid}`]);
+    const { eid } = sheep;
+    assert.deepStrictEqual(ofType("entityDied"), [
+      { type: "entityDied", origin: eid },
+    ]);
+    assert.deepStrictEqual(ofType("entityRemoved"), [
+      { type: "entityRemoved", origin: eid },
+    ]);
 
     const [meat] = [...region.entities].filter((e) => e instanceof Item);
     assert.strictEqual(meat!.code, "f5");
-    assert.ok(kinds("add").some((frame) => frame.includes('"code":"f5"')));
+    assert.ok(ofType("entityAdded").some(({ entity }) => entity.code === "f5"));
 
     const before = carried(player, "f5");
     goTo(meat!.x, meat!.y);
     tick();
     assert.strictEqual(carried(player, "f5"), before + 1);
     assert.ok(!region.entities.has(meat!));
-    assert.ok(kinds("inv").length > 0);
+    assert.ok(ofType("inventory").length > 0);
   });
 
   it("a wolf runs a player down and bites, and dies to four swings", () => {
     const { region, tick, place } = world;
-    const { player, kinds, say, goTo } = join();
+    const { player, ofType, say, goTo } = join();
     // Open ground; the middle of the region is full of rocks.
     goTo(60, 50);
     const wolf = place(new Wolf(region), 64, 50);
@@ -341,11 +346,11 @@ describe("players among other entities", () => {
       tick();
     }
     assert.ok(Math.abs(wolf.x - player.x) <= 1, `wolf is at ${wolf.x}`);
-    assert.deepStrictEqual(kinds("hea"), ["hea90"]);
+    assert.deepStrictEqual(ofType("health"), [{ type: "health", health: 90 }]);
 
     for (let swing = 1; swing <= 4; swing++) {
       assert.ok(!wolf.gone, `dead before swing ${swing}`);
-      say("use\n0");
+      say({ type: "use", slot: 0 });
     }
     tick();
     assert.ok(wolf.gone);
@@ -369,7 +374,7 @@ describe("players among other entities", () => {
       const near = place(new Wolf(region), x + dx, y + dy);
       const far = place(new Wolf(region), x + dx * 2, y + dy * 2);
       // Struck before either has had a turn to move.
-      say("use\n0");
+      say({ type: "use", slot: 0 });
       tick();
       assert.ok(!near.vitals.full, `missed one at ${dx},${dy}`);
       assert.ok(far.vitals.full, `hit one at ${dx * 2},${dy * 2}`);
@@ -380,24 +385,22 @@ describe("players among other entities", () => {
 
   it("a tickle does a player no harm, unlike a blow from a real weapon", () => {
     const { region, tick } = world;
-    const { player, frames, kinds } = join();
+    const { player, messages, ofType } = join();
     const { x, y } = middleOf(player);
-    const strike = (weapon: string) => {
-      const body = `${x} ${y} ${weapon}` as const;
-      region.broadcast(new Event(EventType.DIRECT_ATTACK, body, { eid: "e" }));
-    };
+    const strike = (weapon: string | null) =>
+      region.broadcast({ type: "attack", origin: "e", x, y, weapon });
 
     strike(TICKLING_FINGERS);
     tick();
     assert.strictEqual(player.health, MAX_HEALTH);
-    assert.deepStrictEqual(frames, [], "no blood, no grunt, no word of it");
+    assert.deepStrictEqual(messages, [], "no blood, no grunt, no word of it");
 
     strike(SOLDIER_WEAPON);
     tick();
-    strike("null");
+    strike(null);
     tick();
     assert.strictEqual(player.health, MAX_HEALTH - 20);
-    assert.strictEqual(kinds("pma").length, 2);
+    assert.strictEqual(ofType("particles").length, 2);
   });
 
   it("a zombie hunts a player too, but takes eight swings", () => {
@@ -411,7 +414,7 @@ describe("players among other entities", () => {
 
     for (let swing = 1; swing <= 8; swing++) {
       assert.ok(!zombie.gone, `died before swing ${swing}`);
-      say("use\n0");
+      say({ type: "use", slot: 0 });
       tick();
     }
     assert.ok(zombie.gone);
@@ -420,19 +423,19 @@ describe("players among other entities", () => {
 
   it("a player breaks a chest open, one item per swing", () => {
     const { region, tick, place } = world;
-    const { player, kinds, say, goTo } = join();
+    const { player, ofType, say, goTo } = join();
     const chest = place(new Chest(region), 60, 60);
     chest.give("p1");
     chest.give("p2");
     goTo(60, 60.5);
 
-    say("use\n0");
+    say({ type: "use", slot: 0 });
     tick();
     assert.ok(!chest.gone);
-    say("use\n0");
+    say({ type: "use", slot: 0 });
     tick();
     assert.ok(chest.gone);
-    assert.ok(kinds("snd").some((frame) => frame.includes("chest_smash")));
+    assert.ok(ofType("sound").some(({ sound }) => sound === "chest_smash"));
 
     goTo(60, 61);
     tick();
@@ -444,21 +447,21 @@ describe("players among other entities", () => {
 
   it("a player breaks a pot, and takes or wakes what was in it", () => {
     const { region, tick, place } = world;
-    const { player, kinds, say, goTo } = join();
+    const { player, ofType, say, goTo } = join();
     const loot = place(new Pot(region, 0), 60, 60);
     loot.hide({ item: "p4" });
     const trap = place(new Pot(region, 0), 70, 70);
     trap.hide({ ambush: EntityType.sheep });
 
     goTo(60, 60);
-    say("use\n0");
+    say({ type: "use", slot: 0 });
     tick(2);
     assert.ok(loot.gone);
-    assert.ok(kinds("snd").some((frame) => frame.includes("pot_smash")));
+    assert.ok(ofType("sound").some(({ sound }) => sound === "pot_smash"));
     assert.strictEqual(carried(player, "p4"), 1);
 
     goTo(70, 70);
-    say("use\n0");
+    say({ type: "use", slot: 0 });
     tick();
     assert.ok(trap.gone);
     const sheep = [...region.entities].find((e) => e instanceof Sheep)!;
@@ -468,18 +471,19 @@ describe("players among other entities", () => {
 
   it("a player sees and hears what a new entity does", () => {
     const { region, tick, place } = world;
-    const { kinds } = join();
+    const { ofType } = join();
     const sheep = place(new Sheep(region), 50, 50);
-    assert.strictEqual(kinds("add").length, 1);
+    assert.strictEqual(ofType("entityAdded").length, 1);
 
     // Long enough for a stroll and a bleat.
     tick(210);
-    const updates = kinds("epu");
+    const updates = ofType("entityUpdated");
     assert.ok(updates.length > 0);
-    assert.ok(updates.every((f) => f.startsWith(`epuevt:${sheep.eid}\n`)));
-    assert.ok(updates.some((f) => f.includes('"movement":"sheepBounce"')));
-    assert.ok(updates.some((f) => f.includes('"movement":null')));
-    assert.ok(kinds("snd").some((f) => f.includes("bleat")));
+    assert.ok(updates.every(({ origin }) => origin === sheep.eid));
+    const movements = updates.map(({ changes }) => changes.movement);
+    assert.ok(movements.includes("sheepBounce"));
+    assert.ok(movements.includes(null));
+    assert.ok(ofType("sound").some(({ sound }) => sound === "bleat"));
   });
 
   it("a player who arrives late sees which way things are going", () => {
@@ -487,12 +491,12 @@ describe("players among other entities", () => {
     const sheep = place(new Sheep(region), 50, 50);
     sheep.movement.start(-1, 1);
 
-    const socket = new EventEmitter();
-    const frames: string[] = [];
-    Object.assign(socket, { send: (frame: string) => frames.push(frame) });
-    new Player(socket as unknown as WebSocket);
-    const add = frames.find((frame) => frame.startsWith("add"))!;
-    const { velocity, direction, movement } = JSON.parse(add.split("\n")[1]!);
+    const client = new FakeClient();
+    new Player(client);
+    const [{ entity }] = client.ofType("entityAdded") as [
+      OfType<ServerMessage, "entityAdded">,
+    ];
+    const { velocity, direction, movement } = entity;
     assert.deepStrictEqual(velocity, [-1, 1]);
     assert.deepStrictEqual(direction, [-1, 1]);
     assert.strictEqual(movement, "sheepBounce");
@@ -506,7 +510,7 @@ describe("players among other entities", () => {
     const swords = () => carried(player, "wsw.sharp.12");
     assert.strictEqual(swords(), 1);
 
-    say("dro\n");
+    say({ type: "drop" });
     tick(3);
     const [sword] = [...region.entities].filter((e) => e instanceof Item);
     assert.strictEqual(sword!.code, "wsw.sharp.12");

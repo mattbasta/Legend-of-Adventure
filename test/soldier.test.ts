@@ -11,7 +11,6 @@ import { Child } from "../src/entities/species/child.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
 import { Soldier } from "../src/entities/species/soldier.ts";
 import type { Point } from "../src/entities/types.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType, UNDEAD_TYPES } from "../src/types.ts";
 import { type Dummy, FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
@@ -37,12 +36,10 @@ const distance = (a: Point, b: Point): number =>
 const mood = (soldier: Soldier) => soldier.behavior.current.kind;
 
 const strikesBy = (region: FakeRegion, { eid }: Soldier) =>
-  region
-    .eventsOfType(EventType.DIRECT_ATTACK)
-    .filter(({ origin }) => origin?.eid === eid);
+  region.eventsOfType("attack").filter(({ origin }) => origin === eid);
 
 const chat = (region: FakeRegion) =>
-  region.eventsOfType(EventType.CHAT).map(({ body }) => body.split("\n")[1]!);
+  region.eventsOfType("chat").map(({ text }) => text);
 
 /** Asserts that a soldier has not so much as moved. */
 function assertUnmoved(
@@ -66,10 +63,13 @@ function assertBroughtDownOn(
     distance(soldier, culprit) <= HURT_DISTANCE,
     `still ${distance(soldier, culprit)} tiles off`,
   );
-  assert.strictEqual(
-    strikesBy(region, soldier)[0]?.body,
-    `${culprit.x + 0.5} ${culprit.y - 0.5} ${SOLDIER_WEAPON}`,
-  );
+  assert.deepStrictEqual(strikesBy(region, soldier)[0], {
+    type: "attack",
+    origin: soldier.eid,
+    x: culprit.x + 0.5,
+    y: culprit.y - 0.5,
+    weapon: SOLDIER_WEAPON,
+  });
 }
 
 describe("Soldier", () => {
@@ -101,12 +101,12 @@ describe("Soldier", () => {
     region.advance(3000);
 
     const frames = region
-      .eventsOfType(EventType.ENTITY_UPDATE)
-      .map(({ body }) => body);
+      .eventsOfType("entityUpdated")
+      .map(({ changes }) => changes);
     assert.ok(frames.length > 0);
-    for (const frame of [...frames, soldier.toString()]) {
-      assert.strictEqual(JSON.parse(frame.split("\n")[0]!).image, image);
-      assert.doesNotMatch(frame, /wsp/);
+    for (const frame of [...frames, soldier.snapshot()]) {
+      assert.strictEqual(frame.image, image);
+      assert.doesNotMatch(JSON.stringify(frame), /wsp/);
     }
   });
 
@@ -238,18 +238,17 @@ describe("a soldier who sees an attack", () => {
     const soldier = makeSoldier(region, 6, 6);
     region.advance(60_000);
 
-    const tickles = region.eventsOfType(EventType.DIRECT_ATTACK);
+    const tickles = region.eventsOfType("attack");
     assert.ok(tickles.length > 20, `only ${tickles.length} tickles`);
     assert.ok(
-      tickles.some((event) => {
-        const [x, y] = event.body.split(" ").map(Number);
-        return soldier.hitsMe({
+      tickles.some(({ x, y }) =>
+        soldier.hitsMe({
           source: bully.eid,
-          x: x!,
-          y: y!,
+          x,
+          y,
           blow: { damage: 0, weapon: TICKLING_FINGERS },
-        });
-      }),
+        }),
+      ),
       "expected some of it to have landed on the soldier",
     );
     assertUnmoved(region, soldier);
@@ -388,12 +387,9 @@ describe("a soldier who is hit", () => {
 
     region.removeDummy(player.eid);
     region.tick();
-    const strikes = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+    const strikes = region.eventsOfType("attack").length;
     region.advance(10_000);
-    assert.strictEqual(
-      region.eventsOfType(EventType.DIRECT_ATTACK).length,
-      strikes,
-    );
+    assert.strictEqual(region.eventsOfType("attack").length, strikes);
     assert.ok(soldiers.every(({ eid }) => region.has(eid)));
   });
 });

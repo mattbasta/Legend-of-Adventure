@@ -5,7 +5,6 @@ import { HURT_DISTANCE } from "../src/entities/constants.ts";
 import { Bully } from "../src/entities/species/bully.ts";
 import { Child } from "../src/entities/species/child.ts";
 import type { Point } from "../src/entities/types.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
@@ -19,15 +18,13 @@ const addChild = (region: FakeRegion, x: number, y: number) =>
 const addPlayer = (region: FakeRegion, x: number, y: number) =>
   region.addDummy({ eid: "p1", type: EntityType.player, x, y });
 
-const strikes = (region: FakeRegion) =>
-  region.eventsOfType(EventType.DIRECT_ATTACK);
+const strikes = (region: FakeRegion) => region.eventsOfType("attack");
 
 /** Everything an entity did that only the hurt do. */
 const cries = (region: FakeRegion, eid: string) =>
   region.broadcasts.filter(
     ({ type, origin }) =>
-      origin?.eid === eid &&
-      (type === EventType.PARTICLE_MACRO || type === EventType.SOUND),
+      origin === eid && (type === "particles" || type === "sound"),
   );
 
 const distance = (a: Point, b: Point): number =>
@@ -42,7 +39,7 @@ describe("Bully", () => {
       speed: 0.0035,
       nametag: "Timmy the Bully",
     });
-    assert.doesNotMatch(bully.toString(), /wsp/);
+    assert.doesNotMatch(bully.inspect(), /wsp/);
   });
 
   it("goes after a child it sees, and tickles it once within reach", () => {
@@ -64,11 +61,13 @@ describe("Bully", () => {
           `at ${distance(bully, child)} tiles`,
         );
       }
-      assert.strictEqual(strikes(region)[0]!.origin?.eid, bully.eid);
-      assert.strictEqual(
-        strikes(region)[0]!.body,
-        `${x + 0.5} ${y - 0.5} wsp.tickle`,
-      );
+      assert.deepStrictEqual(strikes(region)[0], {
+        type: "attack",
+        origin: bully.eid,
+        x: x + 0.5,
+        y: y - 0.5,
+        weapon: "wsp.tickle",
+      });
     }
   });
 
@@ -94,7 +93,7 @@ describe("Bully", () => {
 
     const landed = strikes(region).length;
     assert.ok(landed > 20, `only ${landed} tickles in a minute`);
-    assert.ok(strikes(region).every(({ origin }) => origin?.eid === bully.eid));
+    assert.ok(strikes(region).every(({ origin }) => origin === bully.eid));
 
     assert.ok(region.has(child.eid));
     assert.strictEqual(child.vitals.health, child.vitals.max);
@@ -130,7 +129,7 @@ describe("Bully", () => {
       const child = addChild(region, 48, 50);
       region.advance(2500);
       assert.ok(distance(bully, player) > 7, `seed ${seed}: it turned back`);
-      assert.ok(strikes(region).every(({ origin }) => origin?.eid === "p1"));
+      assert.ok(strikes(region).every(({ origin }) => origin === "p1"));
 
       // With nobody left to fear, it takes up where it left off.
       region.removeDummy(player.eid);

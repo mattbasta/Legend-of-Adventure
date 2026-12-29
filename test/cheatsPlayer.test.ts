@@ -78,7 +78,7 @@ describe("slash commands in a running server", () => {
     assert.ok(!bob.frames.some((frame) => frame.startsWith("cha")));
     assert.match(
       bob.frames.find((frame) => frame.startsWith("epu"))!,
-      /^epuevt:e\d+\n{"nametag":"Alice"}\n50 50$/,
+      /^epuevt:e\d+\n{"nametag":"Alice"}$/,
     );
   });
 

@@ -3,9 +3,10 @@
  *
  * See docs/entity-system.md.
  */
-import type { Event } from "../events.ts";
+import type { RegionEvent } from "../events.ts";
 import type { Body, Point } from "../geometry.ts";
 import type { RNG } from "../rng.ts";
+import type { EntityChanges, ParticleMacro } from "../shared/messages.ts";
 import type { Hitmap } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
@@ -122,7 +123,7 @@ export interface EntityHost {
   clock(): number;
   /** The entity's private source of randomness, asked for once at birth. */
   rngFor(eid: EntityId): RNG;
-  broadcast(event: Event): void;
+  broadcast(event: RegionEvent): void;
   add(entity: Entity): void;
   remove(entity: Entity): void;
   /** Returns null, having built nothing, for a type that cannot be spawned. */
@@ -134,7 +135,7 @@ export interface EntityHost {
    * For whoever was not around when the event went out: something that hatches
    * out of a pot has missed the blow that broke it.
    */
-  deliver(eid: EntityId, event: Event): void;
+  deliver(eid: EntityId, event: RegionEvent): void;
   /**
    * Offers one item to an entity. True means it was taken, and the caller must
    * then get rid of its copy; false means nothing changed hands.
@@ -180,26 +181,14 @@ export interface SpeciesTraits {
    * for no special treatment.
    */
   readonly packLeeway?: number;
-  readonly hurtParticle: string;
+  readonly hurtParticle: ParticleMacro;
   readonly disposition: Disposition;
 }
 
-/** The client-facing description, merged into `add` and `epu` frames. */
-export interface EntityDescription {
-  readonly proto?: "avatar" | "animal" | "item" | "chest";
-  readonly image?: string;
-  /** Items only. */
-  readonly code?: string;
-  readonly speed?: number;
-  readonly nametag?: string;
-  readonly movement?: string | null;
-  readonly clip?: {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-  };
-}
+/** What an entity looks like, on top of what `Entity` says about them all. */
+export type EntityDescription = Readonly<
+  Omit<EntityChanges, "x" | "y" | "width" | "height" | "velocity" | "direction">
+>;
 
 export type Axis = -1 | 0 | 1;
 /** A single step in one of the eight directions. */

@@ -1,8 +1,13 @@
 import { Item } from "./entities/item.ts";
 import type { EntityHost, EntityId } from "./entities/types.ts";
-import { Event, type EventBodies, EventType } from "./events.ts";
+import type { RegionEvent, Unsigned } from "./events.ts";
 import { type Body, middleOf } from "./geometry.ts";
 import { logger } from "./logger.ts";
+import type {
+  ClientMessage,
+  OfType,
+  RegionMessage,
+} from "./shared/messages.ts";
 
 const FOOD_HEALTH_INCREASE = 75;
 const INV_MAX_STACK = 32;
@@ -12,6 +17,12 @@ export interface InventoryOwner {
   updateInventory(): void;
 }
 
+/** Particles relative to where we stand. */
+export type OwnParticles = Omit<
+  OfType<RegionMessage, "particles">,
+  "type" | "origin" | "on"
+>;
+
 /** What it takes to do something with an item, rather than just hold it. */
 export interface ItemUser extends Body {
   readonly eid: EntityId;
@@ -19,13 +30,12 @@ export interface ItemUser extends Body {
   readonly movement: { readonly dirX: number; readonly dirY: number };
 
   /** Tells everybody else in the region. */
-  emit<T extends EventType>(type: T, body: EventBodies[T]): void;
+  emit(event: Unsigned<RegionEvent>): void;
   /** Returns whether there was anything to heal. */
   heal(amount: number): boolean;
   /** Puts us under an effect until it wears off or another replaces it. */
   setEffect(effect: string, ms: number): void;
-  /** `spec` is `<x> <y> <macro> <repeat>`, relative to where we stand. */
-  showParticles(spec: string): void;
+  showParticles(particles: OwnParticles): void;
 }
 
 export class Inventory {
@@ -114,15 +124,14 @@ export class Inventory {
     }
   }
 
-  /** "f" cycles the selection forward, "b" backward. */
-  cycle(command: "f" | "b") {
+  cycle(to: OfType<ClientMessage, "cycle">["to"]) {
     this.consolidate();
     const count = this.numItems();
     if (count < 2) {
       return;
     }
 
-    if (command === "b") {
+    if (to === "back") {
       const firstItem = this.slots[0]!;
       const firstCount = this.counts[0]!;
       for (let i = 0; i < count - 1; i++) {
@@ -164,12 +173,12 @@ export class Inventory {
           return;
         }
         this.remove(i);
-        holder.showParticles("0.5 -0.5 eatfood 10");
+        holder.showParticles({ macro: "eatfood", count: 10, x: 0.5, y: -0.5 });
         break;
 
       case "w": {
         const from = middleOf(holder);
-        holder.emit(EventType.DIRECT_ATTACK, `${from.x} ${from.y} ${contents}`);
+        holder.emit({ type: "attack", ...from, weapon: contents });
         break;
       }
 
@@ -194,13 +203,13 @@ export class Inventory {
             break;
         }
         // From nobody, so that the drinker hears it too.
-        holder.host.broadcast(
-          new Event(
-            EventType.SOUND,
-            `potion${(Math.random() * 2) | 0}:${x}:${y}`,
-            null,
-          ),
-        );
+        holder.host.broadcast({
+          type: "sound",
+          origin: null,
+          sound: `potion${(Math.random() * 2) | 0}`,
+          x,
+          y,
+        });
         break;
     }
   }

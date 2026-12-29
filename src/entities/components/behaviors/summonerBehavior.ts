@@ -1,6 +1,4 @@
-import { EventType } from "../../../events.ts";
 import { EntityType } from "../../../types.ts";
-import { entityUpdateBody } from "../../../wire.ts";
 import { ENTITY_VISION } from "../../constants.ts";
 import type { EntityId, Point } from "../../types.ts";
 import { SentientBehavior } from "./sentientBehavior.ts";
@@ -139,10 +137,7 @@ export class SummonerBehavior extends SentientBehavior {
 
   /** Says so at once, since a summoner already at rest has no other news. */
   private broadcastShaking(): void {
-    const { x, y } = this.self;
-    this.self.emit(
-      EventType.ENTITY_UPDATE,
-      entityUpdateBody({ movement: this.animation }, x, y),
-    );
+    const changes = { movement: this.animation };
+    this.self.emit({ type: "entityUpdated", changes });
   }
 }

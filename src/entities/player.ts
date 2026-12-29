@@ -1,18 +1,23 @@
-import type { WebSocket } from "ws";
-
 import {
   type CheatTarget,
   handleCheat,
   type TeleportResult,
 } from "../cheats.ts";
-import { Event, EventType } from "../events.ts";
-import { Inventory, type ItemUser } from "../inventory.ts";
-import { type ClientCommand, parseClientCommand } from "../protocol.ts";
+import type { ClientConnection } from "../clientConnection.ts";
+import type { RegionEvent } from "../events.ts";
+import { Inventory, type ItemUser, type OwnParticles } from "../inventory.ts";
 import { getRegion, getRegionData, type Region } from "../regions.ts";
+import { LOCAL_EID } from "../shared/localEid.ts";
+import type {
+  ClientMessage,
+  EntityChanges,
+  OfType,
+  RegionMessage,
+  ServerMessage,
+} from "../shared/messages.ts";
 import { RegionType, WorldType } from "../terrainGen/constants.ts";
 import { EntityType } from "../types.ts";
 import { absurd, clamp } from "../util.ts";
-import { entityUpdateBody } from "../wire.ts";
 import { Animat } from "./animat.ts";
 import { Inert } from "./components/dispositions/inert.ts";
 import type { TaskId } from "./entity.ts";
@@ -60,7 +65,7 @@ const spawnRegion = (): Region =>
  * A connected player.
  *
  * Stops at Animat on purpose. It moves and it bleeds, so it wants movement
- * and vitals — but its decisions arrive over a socket, so it carries an
+ * and vitals — but its decisions arrive over a connection, so it carries an
  * InertBehavior (Animat's default) and never gains an Attention or a Pathing
  * that could act on its behalf.
  *
@@ -71,7 +76,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   /** Players change regions, so they need more of theirs than most. */
   declare host: Region;
 
-  private readonly ws: WebSocket;
+  private readonly connection: ClientConnection;
   readonly inventory = new Inventory(this, PLAYER_INVENTORY_SIZE);
   private name = "Player";
 
@@ -88,24 +93,30 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     return PLAYER;
   }
 
-  constructor(connection: WebSocket) {
+  constructor(connection: ClientConnection) {
     super(spawnRegion());
-    this.ws = connection;
+    this.connection = connection;
 
     // The client starts itself in the middle of the first level and reports
     // nothing until it moves, so start from the same place.
     this.x = this.region.width / 2;
     this.y = this.region.height / 2;
 
-    connection.on("message", this.onMessage);
-    connection.on("close", () => this.remove());
+    connection.listen({
+      message: (message) => this.obey(message),
+      // Well-formed messages are the client's job; anything else is either a
+      // bug or a cheat attempt.
+      rejected: ({ issues }) =>
+        this.log.warn({ issues }, "rejected malformed client message"),
+      close: () => this.remove(),
+    });
 
-    this.send("haldo");
+    this.send({ type: "hello" });
     for (const code of STARTING_ITEMS) {
       this.inventory.give(code);
     }
     this.region.add(this);
-    this.send(`lev${this.region}`);
+    this.sendLevel();
   }
 
   get region(): Region {
@@ -118,57 +129,37 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   // ----- from the client --------------------------------------------------
 
-  private readonly onMessage = (message: Buffer, isBinary: boolean): void => {
-    if (isBinary) {
-      return;
-    }
-
-    const parsed = parseClientCommand(message.toString("utf-8"));
-    if (!parsed) {
-      return;
-    }
-    if (!parsed.ok) {
-      // Well-formed bodies are the client's job; anything else is either a
-      // bug or a cheat attempt.
-      this.log.warn(
-        { cmd: parsed.cmd, issues: parsed.error.issues },
-        "rejected malformed client command",
-      );
-      return;
-    }
-    this.obey(parsed.command);
-  };
-
-  private obey(command: ClientCommand): void {
-    switch (command.cmd) {
-      case "cyc":
-        this.inventory.cycle(command.body);
+  private obey(message: ClientMessage): void {
+    switch (message.type) {
+      case "cycle":
+        this.inventory.cycle(message.to);
         return;
 
-      case "cha":
-        if (!handleCheat(command.body, this)) {
-          this.emit(EventType.CHAT, `${this.x} ${this.y}\n${command.body}`);
+      case "chat":
+        if (!handleCheat(message.text, this)) {
+          const { x, y } = this;
+          this.emit({ type: "chat", x, y, text: message.text });
         }
         return;
 
-      case "loc":
-        this.moveTo(command.body);
+      case "move":
+        this.moveTo(message);
         return;
 
       case "use":
-        this.inventory.use(command.body, this);
+        this.inventory.use(message.slot, this);
         return;
 
-      case "dro":
+      case "drop":
         this.inventory.drop(this);
         return;
 
-      case "lev":
-        this.slideTo(command.body);
+      case "slide":
+        this.slideTo(message);
         return;
 
       default:
-        absurd(command);
+        absurd(message);
     }
   }
 
@@ -176,11 +167,9 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   private moveTo({
     x,
     y,
-    velX,
-    velY,
-    dirX,
-    dirY,
-  }: Extract<ClientCommand, { cmd: "loc" }>["body"]): void {
+    velocity,
+    direction,
+  }: OfType<ClientMessage, "move">): void {
     // TODO: do more cheat testing here
     if (x < 0 || x > this.region.width || y < 0 || y > this.region.height) {
       this.log.warn("player attempted to exceed bounds of the level");
@@ -189,7 +178,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
     this.x = x;
     this.y = y;
-    this.movement.adopt([velX, velY], [dirX, dirY]);
+    this.movement.adopt(velocity, direction);
     this.movement.discardElapsed(this.clock());
     this.broadcastLocation();
   }
@@ -207,42 +196,49 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   // ----- to the client ----------------------------------------------------
 
-  private send(data: string): void {
-    this.ws.send(data);
+  /** Tells our own client something that nobody else gets to hear. */
+  private send(message: ServerMessage): void {
+    this.connection.send(message);
   }
 
-  /** Tells our own client something that nobody else gets to hear. */
-  private tell<T extends EventType>(event: Event<T>): void {
-    this.send(event.toString());
+  private sendLevel(): void {
+    this.send({ type: "level", level: this.region.describe() });
   }
 
   /** What reaches us, our client gets to see. */
-  override receive(event: Event): void {
+  override receive(event: RegionEvent): void {
     if (this.gone) {
       return;
     }
     super.receive(event);
     // Clients have no use for blows, only for what comes of them.
-    if (event.type !== EventType.DIRECT_ATTACK) {
-      this.tell(event);
+    if (event.type !== "attack") {
+      this.send(event);
     }
   }
 
   private sendHealth(): void {
-    this.send(`hea${this.health}`);
+    this.send({ type: "health", health: this.health });
   }
 
   updateInventory(): void {
     const { slots, counts } = this.inventory;
-    this.send(
-      `inv${slots.map((code, i) => `${i}:${code}:${counts[i]}`).join("\n")}`,
-    );
+    this.send({
+      type: "inventory",
+      slots: slots.map((code, i) =>
+        code === null ? null : { code, count: counts[i]! },
+      ),
+    });
   }
 
-  /** `spec` is `<x> <y> <macro> <repeat>`, relative to where we stand. */
-  showParticles(spec: string): void {
-    this.tell(new Event(EventType.PARTICLE_MACRO, `${spec} local`));
-    this.emit(EventType.PARTICLE_MACRO, `${spec} ${this.eid}`);
+  showParticles(particles: OwnParticles): void {
+    this.showOwnParticles(particles);
+    this.emit({ type: "particles", ...particles, on: this.eid });
+  }
+
+  private showOwnParticles(particles: OwnParticles): void {
+    const on = LOCAL_EID;
+    this.send({ type: "particles", origin: null, ...particles, on });
   }
 
   // ----- each tick --------------------------------------------------------
@@ -256,7 +252,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     }
 
     if (this.vitals.immortal && this.rng.uniform() < SPARKLE_ODDS) {
-      this.showParticles("0.5 -0.5 godmode 3");
+      this.showParticles({ macro: "godmode", count: 3, x: 0.5, y: -0.5 });
     }
     this.checkPortals();
   }
@@ -332,7 +328,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   private enter(region: Region, { x, y }: Point): void {
     // Makes the client forget every entity it knows and wait for a level, so
     // it always has to be followed by both.
-    this.send("flv");
+    this.send({ type: "leavingLevel" });
 
     const staying = region === this.region;
     if (!staying) {
@@ -354,20 +350,15 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       region.add(this);
     }
 
-    this.send(`epuevt:local\n${JSON.stringify({ x, y })}`);
-    this.send(`lev${region}`);
+    this.send({ type: "entityUpdated", origin: LOCAL_EID, changes: { x, y } });
+    this.sendLevel();
   }
 
   // ----- health -----------------------------------------------------------
 
   protected override onHurt(): void {
     super.onHurt();
-    this.tell(
-      new Event(
-        EventType.PARTICLE_MACRO,
-        `0.5 0 ${this.traits.hurtParticle} 5 local`,
-      ),
-    );
+    this.showOwnParticles(this.blood());
     this.sendHealth();
   }
 
@@ -382,17 +373,25 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   /**
    * Players wake up in the spawn region rather than being removed. That is why
-   * there is no DEATH event, upon which clients would remove them.
+   * there is no `entityDied`, upon which clients would remove them.
    */
   override die(): void {
     this.log.debug("died");
-    this.emit(EventType.PARTICLE_MACRO, `${this.x} ${this.y} deathflake 25`);
+    const { x, y } = this;
+    this.emit({
+      type: "particles",
+      macro: "deathflake",
+      count: 25,
+      x,
+      y,
+      on: null,
+    });
     this.dropItems(this.inventory.takeAll());
 
     this.entrances.length = 0;
     this.enter(spawnRegion(), RESPAWN_POINT);
     this.vitals.restore();
-    this.send("dea");
+    this.send({ type: "youDied" });
     this.sendHealth();
   }
 
@@ -408,7 +407,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   }
 
   /** Only where we are, or every step would undo what `/epu` has changed. */
-  protected override locationUpdate(): object {
+  protected override locationUpdate(): EntityChanges {
     const { velX, velY, dirX, dirY } = this.movement;
     return {
       x: this.x,
@@ -418,20 +417,12 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     };
   }
 
-  /** Patches this player's entity on every client, including its own. */
-  private sendPropertyUpdate(update: Record<string, string>): void {
-    this.emit(
-      EventType.ENTITY_UPDATE,
-      entityUpdateBody(update, this.x, this.y),
-    );
-    this.send(`epuevt:local\n${JSON.stringify(update)}`);
-  }
-
   // ----- CheatTarget ------------------------------------------------------
 
   reply(message: string): void {
     // Clients drop chat from too far away, so it has to come from here.
-    this.tell(new Event(EventType.CHAT, `${this.x} ${this.y}\n${message}`));
+    const { x, y } = this;
+    this.send({ type: "chat", origin: null, x, y, text: message });
   }
 
   setHealth(health: number): void {
@@ -487,21 +478,28 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   rename(name: string): void {
     this.name = name;
-    this.sendPropertyUpdate({ nametag: name });
+    const update = {
+      type: "entityUpdated",
+      changes: { nametag: name },
+    } as const;
+    this.emit(update);
+    this.send({ ...update, origin: LOCAL_EID });
   }
 
   overrideProperty(key: string, value: string): void {
-    this.sendPropertyUpdate({ [key]: value });
+    const override = { type: "entityOverridden", key, value } as const;
+    this.emit(override);
+    this.send({ ...override, origin: LOCAL_EID });
   }
 
   showEffect(effect: string): void {
     this.cancelEffectEnd();
-    this.tell(new Event(EventType.EFFECT, effect));
+    this.send({ type: "effect", effect });
   }
 
   clearEffect(): void {
     this.cancelEffectEnd();
-    this.tell(new Event(EventType.EFFECT_CLEAR, ""));
+    this.send({ type: "effect", effect: null });
   }
 
   /** Calls off the end of the current effect, which is about to be replaced. */

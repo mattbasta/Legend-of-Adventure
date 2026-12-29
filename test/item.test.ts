@@ -8,17 +8,16 @@ import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
-import { Event, EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
 const PLAYER = { eid: "p1", type: EntityType.player } as const;
 
-/** The first line of an item's `add` frame, as the client would parse it. */
+/** What clients are told about each item that lands. */
 const announced = (region: FakeRegion) =>
   region
-    .eventsOfType(EventType.REGION_ENTRANCE)
-    .map((event) => JSON.parse(event.body.split("\n")[0]!))
+    .eventsOfType("entityAdded")
+    .map(({ entity }) => entity)
     .filter((record) => record.type === EntityType.item);
 
 describe("Item", () => {
@@ -114,7 +113,7 @@ describe("Item", () => {
       assert.ok(!region.has(item.eid), `within reach from ${dx},${dy}`);
       assert.deepStrictEqual([pockets.slots[0], pockets.counts[0]], ["f5", 1]);
       assert.deepStrictEqual(
-        region.eventsOfType(EventType.REGION_EXIT).map((event) => event.body),
+        region.eventsOfType("entityRemoved").map(({ origin }) => origin),
         [item.eid],
       );
 
@@ -170,7 +169,7 @@ describe("Item", () => {
     assert.ok(region.has(item.eid));
     region.tick();
     assert.ok(!region.has(item.eid));
-    assert.strictEqual(region.eventsOfType(EventType.REGION_EXIT).length, 1);
+    assert.strictEqual(region.eventsOfType("entityRemoved").length, 1);
   });
 });
 
@@ -198,15 +197,12 @@ class Pinata extends Animat {
 }
 
 describe("where an item came from", () => {
-  /** What somebody who walks in now is told about it. */
-  const introduced = (item: Item) => JSON.parse(String(item));
-
   it("is the middle of whoever tossed it", () => {
     const region = new FakeRegion();
     const owner = { x: 50, y: 50, width: 1, height: 1 };
     Item.toss(region, "f5", owner, 1, 0);
 
-    const [{ x, y, from }] = announced(region);
+    const { x, y, from } = announced(region)[0]!;
     assert.deepStrictEqual([x, y], [51, 50]);
     // An item there has its middle at 50.5, 49.5.
     assert.deepStrictEqual(from, {
@@ -221,7 +217,7 @@ describe("where an item came from", () => {
     const owner = { x: 50, y: 50, width: 1, height: 1 };
     Item.toss(region, "f5", owner, 1, 0);
 
-    const [{ x, y }] = announced(region);
+    const { x, y } = announced(region)[0]!;
     assert.deepStrictEqual([x, y], [51 - ITEM_SIZE, 50]);
   });
 
@@ -230,21 +226,22 @@ describe("where an item came from", () => {
     const owner = { x: 50, y: 50, width: 1, height: 1 };
     const item = Item.toss(region, "f5", owner, 1, 0);
 
-    const [{ from, ...rest }] = announced(region);
+    const { from, ...rest } = announced(region)[0]!;
     assert.ok(from);
-    assert.deepStrictEqual(introduced(item), rest);
+    // What somebody who walks in now is told about it.
+    assert.deepStrictEqual(item.snapshot(), rest);
   });
 
   it("goes unsaid when nobody says", () => {
     const region = new FakeRegion();
     Item.drop(region, "f5", 50, 50);
-    assert.ok(!("from" in announced(region)[0]));
+    assert.ok(!("from" in announced(region)[0]!));
   });
 
   it("is the body, for everything scattered by a death", () => {
     const region = new FakeRegion();
     region.place(new Wolf(region), 50, 50).die();
-    const [{ from }] = announced(region);
+    const { from } = announced(region)[0]!;
     assert.deepStrictEqual(from, {
       x: 50.5 - ITEM_SIZE / 2,
       y: 49.5 + ITEM_SIZE / 2,
@@ -253,29 +250,25 @@ describe("where an item came from", () => {
 
   it("is the middle of the chest or pot it was in", () => {
     const from = { x: 50.5 - ITEM_SIZE / 2, y: 49.5 + ITEM_SIZE / 2 };
-    const blow = new Event(EventType.DIRECT_ATTACK, "50.5 49.5 null", {
-      eid: "p1",
-    });
+    const spot = { x: 50.5, y: 49.5 };
 
     const chestRegion = new FakeRegion();
     chestRegion.place(new Chest(chestRegion), 50, 50).give("f5");
-    chestRegion.broadcast(blow);
+    chestRegion.strike("p1", spot);
     chestRegion.tick();
-    assert.deepStrictEqual(announced(chestRegion)[0].from, from);
+    assert.deepStrictEqual(announced(chestRegion)[0]!.from, from);
 
     const potRegion = new FakeRegion();
     potRegion.place(new Pot(potRegion, 0), 50, 50).hide({ item: "f5" });
-    potRegion.broadcast(blow);
+    potRegion.strike("p1", spot);
     potRegion.tick();
-    assert.deepStrictEqual(announced(potRegion)[0].from, from);
+    assert.deepStrictEqual(announced(potRegion)[0]!.from, from);
   });
 });
 
 describe("death drops", () => {
   const kill = (region: FakeRegion) => {
-    region.broadcast(
-      new Event(EventType.DIRECT_ATTACK, "50 50 null", { eid: "p1" }),
-    );
+    region.strike("p1", { x: 50, y: 50 });
     region.tick();
   };
 
@@ -353,8 +346,10 @@ describe("death drops", () => {
       [[item.x, item.y]],
     );
     const order = region.broadcasts.map((event) => event.type);
-    assert.ok(order.indexOf("ded") < order.lastIndexOf("add"));
-    assert.ok(order.lastIndexOf("add") < order.indexOf("del"));
+    assert.ok(order.indexOf("entityDied") < order.lastIndexOf("entityAdded"));
+    assert.ok(
+      order.lastIndexOf("entityAdded") < order.indexOf("entityRemoved"),
+    );
     assert.ok(!region.has(wolf.eid));
   });
 });

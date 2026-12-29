@@ -1,4 +1,3 @@
-import { Event, EventType } from "../../events.ts";
 import { isOn } from "../../geometry.ts";
 import { EntityType } from "../../types.ts";
 import { checkItemCode, insideOf, Item } from "../item.ts";
@@ -79,12 +78,8 @@ export class Pot extends Prop {
     if (eid === null) {
       return;
     }
-    this.host.deliver(
-      eid,
-      new Event(EventType.DIRECT_ATTACK, `${x} ${y} ${blow.weapon ?? "null"}`, {
-        eid: source,
-      }),
-    );
+    const { weapon } = blow;
+    this.host.deliver(eid, { type: "attack", origin: source, x, y, weapon });
   }
 
   override describe(): EntityDescription {

@@ -21,23 +21,24 @@ stripping. **There is no build step** — `tsc` only typechecks.
 
 ## Layout
 
-| Path                                   | What                                                           |
-| -------------------------------------- | -------------------------------------------------------------- |
-| `index.ts`                             | entry point; delegates to `src/server/`                        |
-| `src/server/`                          | Koa app, HTTP + WebSocket wiring, dev-mode client bundler      |
-| `src/regions.ts`                       | region cache, entity population, 100ms tick, broadcast         |
-| `src/terrain.ts`, `src/terrainGen/`    | deterministic world generation                                 |
-| `src/entities/`                        | entity classes, species, behavior components, pathing          |
-| `src/entities/registry.ts`             | what to build for each entity type                             |
-| `src/entities/player.ts`               | the player: connection, protocol, movement, portals, death     |
-| `src/cheats.ts`                        | slash commands typed into chat                                 |
-| `src/events.ts`, `src/eventParsing.ts` | wire protocol types and parsers                                |
-| `src/client/`                          | browser client (canvas), bundled by esbuild to `www/client.js` |
-| `test/golden/`                         | terrain snapshots (see below)                                  |
-| `test/SMOKE.md`                        | manual checklist to play through in a browser                  |
-| `resources/tilesets/`                  | tileset data world generation reads at startup                 |
-| `docs/`                                | design docs (entity system), deployment                        |
-| `Dockerfile`, `docker-compose.yml`     | production image and the service Coolify runs                  |
+| Path                                | What                                                           |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `index.ts`                          | entry point; delegates to `src/server/`                        |
+| `src/server/`                       | Koa app, HTTP + WebSocket wiring, dev-mode client bundler      |
+| `src/regions.ts`                    | region cache, entity population, 100ms tick, broadcast         |
+| `src/terrain.ts`, `src/terrainGen/` | deterministic world generation                                 |
+| `src/entities/`                     | entity classes, species, behavior components, pathing          |
+| `src/entities/registry.ts`          | what to build for each entity type                             |
+| `src/entities/player.ts`            | the player: connection, protocol, movement, portals, death     |
+| `src/cheats.ts`                     | slash commands typed into chat                                 |
+| `src/shared/`                       | what server and client both use; `messages.ts` is the protocol |
+| `src/events.ts`                     | what goes around in a region                                   |
+| `src/client/`                       | browser client (canvas), bundled by esbuild to `www/client.js` |
+| `test/golden/`                      | terrain snapshots (see below)                                  |
+| `test/SMOKE.md`                     | manual checklist to play through in a browser                  |
+| `resources/tilesets/`               | tileset data world generation reads at startup                 |
+| `docs/`                             | design docs (entity system, protocol), deployment              |
+| `Dockerfile`, `docker-compose.yml`  | production image and the service Coolify runs                  |
 
 ## Conventions
 
@@ -51,11 +52,12 @@ Beyond what Prettier and the compiler enforce:
   `[number, number, number, number]`. Past three or so elements, prefer an
   interface outright. There are legacy offenders (e.g. the 8-element viewport
   state tuple in `src/client/entities.ts`) worth converting when touched.
-- **Type the wire, don't hand-parse it.** Event bodies have template literal
-  types in `src/events.ts` so malformed sends fail to compile, and Zod
-  schemas in `src/eventParsing.ts` / `src/protocol.ts` turn inbound strings
-  into structured data. Add a schema rather than another `split`/`parseFloat`
-  pair.
+- **Messages are objects, not strings.** Everything the server and client say
+  to each other has a Zod schema in `src/shared/messages.ts`, and so a type.
+  Only `src/server/socketConnection.ts` turns them into text and back, and only
+  what comes from a client is validated. [docs/protocol.md](docs/protocol.md)
+  lists them; keep it up to date. The client may only `import type` from
+  `messages.ts`, or Zod ends up in its bundle.
 - Everything is ESM with explicit `.ts` import extensions, and enums are
   `as const` objects (`erasableSyntaxOnly` forbids real enums, which type
   stripping cannot erase).

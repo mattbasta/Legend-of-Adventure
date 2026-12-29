@@ -9,9 +9,10 @@ import type {
   RegionView,
   Sighting,
 } from "./entities/types.ts";
-import { Event, EventType } from "./events.ts";
+import type { RegionEvent } from "./events.ts";
 import { type Body, distanceBetween, middleOf } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
+import type { LevelData } from "./shared/messages.ts";
 import {
   getCoordOption,
   getCoordRNG,
@@ -242,10 +243,11 @@ export class Region implements EntityHost {
    * and items look around for themselves, through the view, so telling them
    * would be a message per mover per bystander that nobody reads.
    */
-  broadcast(event: Event) {
-    const forPlayersOnly = event.type === EventType.ENTITY_UPDATE;
+  broadcast(event: RegionEvent) {
+    const forPlayersOnly =
+      event.type === "entityUpdated" || event.type === "entityOverridden";
     for (const entity of this.entities) {
-      if (entity.eid === event.origin?.eid) {
+      if (entity.eid === event.origin) {
         continue;
       }
       if (forPlayersOnly && entity.type !== EntityType.player) {
@@ -255,7 +257,7 @@ export class Region implements EntityHost {
     }
   }
 
-  deliver(eid: EntityId, event: Event) {
+  deliver(eid: EntityId, event: RegionEvent) {
     this.getEntity(eid)?.receive(event);
   }
 
@@ -267,13 +269,11 @@ export class Region implements EntityHost {
     this.entities.add(entity);
     this.entityMap.set(entity.eid, entity);
 
-    this.broadcast(
-      new Event(
-        EventType.REGION_ENTRANCE,
-        `${entity}\n${entity.x} ${entity.y}`,
-        entity,
-      ),
-    );
+    this.broadcast({
+      type: "entityAdded",
+      origin: entity.eid,
+      entity: entity.snapshot(),
+    });
 
     if (entity.type !== EntityType.player) {
       return;
@@ -292,7 +292,7 @@ export class Region implements EntityHost {
   remove(entity: Entity) {
     this.entities.delete(entity);
     this.entityMap.delete(entity.eid);
-    this.broadcast(new Event(EventType.REGION_EXIT, entity.eid, entity));
+    this.broadcast({ type: "entityRemoved", origin: entity.eid });
   }
 
   /**
@@ -495,12 +495,11 @@ export class Region implements EntityHost {
       if (entity === newcomer) {
         continue;
       }
-      newcomer.receive(
-        new Event(
-          EventType.REGION_ENTRANCE,
-          `${entity}\n${entity.x} ${entity.y}`,
-        ),
-      );
+      newcomer.receive({
+        type: "entityAdded",
+        origin: null,
+        entity: entity.snapshot(),
+      });
     }
   }
 
@@ -516,8 +515,9 @@ export class Region implements EntityHost {
     return parent;
   }
 
-  toString() {
-    return JSON.stringify({
+  /** All a client needs to draw this region and walk around in it. */
+  describe(): LevelData {
+    return {
       level: this.terrain.renderDownTilemap(),
       hitmap: this.terrain.hitmap.toArray(),
       // rd: this.terrain.roundingOut && [...this.terrain.roundingOut],
@@ -530,7 +530,7 @@ export class Region implements EntityHost {
       w: this.terrain.width,
       x: this.terrain.x,
       y: this.terrain.y,
-    });
+    };
   }
 }
 

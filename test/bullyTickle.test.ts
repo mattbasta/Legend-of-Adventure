@@ -7,7 +7,6 @@ import { checkItemCode, Item } from "../src/entities/item.ts";
 import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
@@ -43,8 +42,8 @@ describe("a tickle", () => {
     }
     assert.ok(region.has(sheep.eid));
     assert.strictEqual(sheep.vitals.health, sheep.vitals.max);
-    assert.deepStrictEqual(region.eventsOfType(EventType.PARTICLE_MACRO), []);
-    assert.deepStrictEqual(region.eventsOfType(EventType.SOUND), []);
+    assert.deepStrictEqual(region.eventsOfType("particles"), []);
+    assert.deepStrictEqual(region.eventsOfType("sound"), []);
   });
 
   it("is still an outrage: the victim runs from it", () => {

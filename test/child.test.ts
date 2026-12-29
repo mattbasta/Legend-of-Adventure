@@ -5,7 +5,6 @@ import { TICKLING_FINGERS } from "../src/entities/constants.ts";
 import { Bully } from "../src/entities/species/bully.ts";
 import { Child } from "../src/entities/species/child.ts";
 import type { Point } from "../src/entities/types.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
@@ -51,14 +50,10 @@ describe("Child", () => {
     const child = makeChild(region);
     region.advance(30_000);
 
-    const frames = region.broadcasts
-      .filter(
-        ({ type, origin }) =>
-          origin?.eid === child.eid &&
-          (type === EventType.ENTITY_UPDATE ||
-            type === EventType.REGION_ENTRANCE),
-      )
-      .map(({ body }) => JSON.parse(body.split("\n")[0]!));
+    const frames = [
+      ...region.eventsOfType("entityAdded").map(({ entity }) => entity),
+      ...region.eventsOfType("entityUpdated").map(({ changes }) => changes),
+    ];
     assert.ok(frames.length > 5);
     assert.strictEqual(new Set(frames.map(({ image }) => image)).size, 1);
     assert.strictEqual(new Set(frames.map(({ nametag }) => nametag)).size, 1);
@@ -168,15 +163,14 @@ describe("a bully chasing a child", () => {
       region.advance(4000);
       assert.ok(distance(bully, from) > 5, `seed ${seed}: gave no chase`);
       assert.ok(distance(bully, child) > 3, `seed ${seed}: caught it`);
-      assert.deepStrictEqual(region.eventsOfType(EventType.DIRECT_ATTACK), []);
+      assert.deepStrictEqual(region.eventsOfType("attack"), []);
     }
   });
 
   it("catches one with nowhere to go, which squirms free unhurt", () => {
     for (let seed = 0; seed < 10; seed++) {
       const { region, child, bully } = chase({ size: 12, seed });
-      const caught = () =>
-        region.eventsOfType(EventType.DIRECT_ATTACK).length > 0;
+      const caught = () => region.eventsOfType("attack").length > 0;
       while (!caught()) {
         region.tick();
         assert.ok(region.now < 30_000, `seed ${seed}: never caught it`);

@@ -97,11 +97,6 @@ export function insideOf(body: Body): Point {
   return { x: middle.x - ITEM_SIZE / 2, y: middle.y + ITEM_SIZE / 2 };
 }
 
-export interface ItemDescription extends EntityDescription {
-  /** Where it came from. Only said of an item that is landing right now. */
-  readonly from?: Point;
-}
-
 /**
  * Something lying on the ground, waiting to be picked up.
  *
@@ -201,7 +196,7 @@ export class Item extends Entity {
     }
   }
 
-  override describe(): ItemDescription {
+  override describe(): EntityDescription {
     return {
       ...(this.from && { from: this.from }),
       proto: "item",

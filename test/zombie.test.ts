@@ -3,7 +3,6 @@ import * as assert from "assert";
 
 import { CLAWS } from "../src/entities/constants.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType, INANIMATE_TYPES, UNDEAD_TYPES } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
@@ -17,14 +16,13 @@ const GROANS = [
 const makeZombie = (region: FakeRegion, x = 50, y = 50): Zombie =>
   region.place(new Zombie(region), x, y);
 
-const strikes = (region: FakeRegion) =>
-  region.eventsOfType(EventType.DIRECT_ATTACK);
+const strikes = (region: FakeRegion) => region.eventsOfType("attack");
 
 /** How many times something bled, or whatever it is that zombies do. */
 const wounds = (region: FakeRegion, { eid }: Zombie): number =>
   region
-    .eventsOfType(EventType.PARTICLE_MACRO)
-    .filter((event) => event.body === `0.5 0 zombiesquish 5 ${eid}`).length;
+    .eventsOfType("particles")
+    .filter(({ macro, on }) => macro === "zombiesquish" && on === eid).length;
 
 describe("Zombie", () => {
   it("describes itself for the client", () => {
@@ -45,8 +43,8 @@ describe("Zombie", () => {
       const from = region.broadcasts.length;
       region.tick();
       const news = region.broadcasts.slice(from);
-      const chat = news.find(({ type }) => type === EventType.CHAT);
-      const sound = news.find(({ type }) => type === EventType.SOUND);
+      const chat = news.find((event) => event.type === "chat");
+      const sound = news.find((event) => event.type === "sound");
       if (!chat && !sound) {
         continue;
       }
@@ -56,10 +54,10 @@ describe("Zombie", () => {
       last = region.now;
 
       assert.ok(chat && sound, "expected to both see and hear it");
-      assert.strictEqual(chat.origin?.eid, zombie.eid);
-      assert.match(sound.body, /^zombie_groan:/);
-      // No nametag: just the groan, after where it came from.
-      said.add(chat.body.split("\n")[1]!);
+      assert.strictEqual(chat.origin, zombie.eid);
+      assert.strictEqual(sound.sound, "zombie_groan");
+      // No nametag: just the groan.
+      said.add(chat.text);
     }
 
     assert.deepStrictEqual([...said].sort(), [...GROANS].sort());
@@ -77,7 +75,7 @@ describe("Zombie", () => {
     }
 
     assert.ok(!region.has(zombie.eid));
-    assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
+    assert.strictEqual(region.eventsOfType("entityDied").length, 1);
     assert.deepStrictEqual(region.items, [], "zombies carry nothing");
   });
 
@@ -93,8 +91,13 @@ describe("Zombie", () => {
       if (spared) {
         assert.strictEqual(strikes(region).length, 0);
       } else {
-        assert.strictEqual(strikes(region)[0]?.body, `60.5 49.5 ${CLAWS}`);
-        assert.strictEqual(strikes(region)[0]?.origin?.eid, zombie.eid);
+        assert.deepStrictEqual(strikes(region)[0], {
+          type: "attack",
+          origin: zombie.eid,
+          x: 60.5,
+          y: 49.5,
+          weapon: CLAWS,
+        });
       }
     });
   }
@@ -119,7 +122,7 @@ describe("Zombie", () => {
     assert.strictEqual(wounds(region, victim), 1);
     region.advance(2_000);
 
-    assert.strictEqual(strikes(region)[1]?.origin?.eid, victim.eid);
+    assert.strictEqual(strikes(region)[1]?.origin, victim.eid);
     assert.ok(wounds(region, clumsy) >= 1);
   });
 

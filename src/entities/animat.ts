@@ -1,7 +1,6 @@
-import { EventType } from "../events.ts";
 import { isOn } from "../geometry.ts";
+import type { EntityChanges, EntityRecord } from "../shared/messages.ts";
 import { pickOne } from "../util.ts";
-import { entityUpdateBody } from "../wire.ts";
 import { BaseBehavior } from "./components/behaviors/baseBehavior.ts";
 import { InertBehavior } from "./components/behaviors/inertBehavior.ts";
 import { WalkingMovement } from "./components/movement.ts";
@@ -137,11 +136,12 @@ export abstract class Animat extends Entity {
   }
 
   protected onHurt(): void {
-    this.emit(
-      EventType.PARTICLE_MACRO,
-      `0.5 0 ${this.traits.hurtParticle} 5 ${this.eid}`,
-    );
+    this.emit({ type: "particles", ...this.blood(), on: this.eid });
     this.sound(`hit_grunt${(this.rng.uniform() * 4) | 0}`);
+  }
+
+  protected blood() {
+    return { macro: this.traits.hurtParticle, count: 5, x: 0.5, y: 0 };
   }
 
   die(): void {
@@ -149,7 +149,7 @@ export abstract class Animat extends Entity {
       return;
     }
     this.log.debug("died");
-    this.emit(EventType.DEATH, "");
+    this.emit({ type: "entityDied" });
     this.dropItems(this.drops());
     this.remove();
   }
@@ -178,13 +178,10 @@ export abstract class Animat extends Entity {
   }
 
   broadcastLocation(): void {
-    this.emit(
-      EventType.ENTITY_UPDATE,
-      entityUpdateBody(this.locationUpdate(), this.x, this.y),
-    );
+    this.emit({ type: "entityUpdated", changes: this.locationUpdate() });
   }
 
-  protected locationUpdate(): object {
+  protected locationUpdate(): EntityChanges {
     return {
       x: this.x,
       y: this.y,
@@ -199,7 +196,7 @@ export abstract class Animat extends Entity {
    * on the move: a client that enters mid-stride hears nothing more until we
    * next change direction.
    */
-  protected override snapshot(): object {
+  override snapshot(): EntityRecord {
     return {
       ...super.snapshot(),
       velocity: [this.movement.velX, this.movement.velY],

@@ -6,7 +6,6 @@ import { Sheep } from "../src/entities/species/sheep.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
-import { EventType } from "../src/events.ts";
 import { middleOf } from "../src/geometry.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
@@ -102,7 +101,7 @@ describe("fleeing", () => {
     region.strike("p2", sheep);
     region.tick();
 
-    assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
+    assert.strictEqual(region.eventsOfType("entityDied").length, 1);
     assert.ok(!region.has(sheep.eid));
   });
 
@@ -132,13 +131,10 @@ describe("wolves", () => {
     assert.ok(region.has(wolf.eid));
 
     // Whatever meat there is lies at its feet, and is not worth attacking.
-    const strikes = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+    const strikes = region.eventsOfType("attack").length;
     const moves = region.locationUpdates(wolf.eid).length;
     region.advance(15_000);
-    assert.strictEqual(
-      region.eventsOfType(EventType.DIRECT_ATTACK).length,
-      strikes,
-    );
+    assert.strictEqual(region.eventsOfType("attack").length, strikes);
     assert.ok(region.locationUpdates(wolf.eid).length > moves + 3);
   });
 
@@ -150,14 +146,14 @@ describe("wolves", () => {
 
     region.advance(60_000);
 
-    assert.deepStrictEqual(region.eventsOfType(EventType.DIRECT_ATTACK), []);
+    assert.deepStrictEqual(region.eventsOfType("attack"), []);
     assert.ok(wolves.every(({ eid }) => region.has(eid)));
   });
 
   it("have it out when one bites the other, but not to the death", () => {
     const region = new FakeRegion();
     const wolves = [50, 51].map((x) => region.place(new Wolf(region), x, 50));
-    const bites = () => region.eventsOfType(EventType.DIRECT_ATTACK).length;
+    const bites = () => region.eventsOfType("attack").length;
     region.strike(wolves[1]!.eid, wolves[0]!, FANGS);
 
     region.advance(20_000);
@@ -236,7 +232,7 @@ describe("a blow", () => {
           prey.movement.start(i % 4 < 2 ? 1 : -1, 0);
           region.tick();
         }
-        const bites = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+        const bites = region.eventsOfType("attack").length;
         const landed = (prey.vitals.max - prey.vitals.health) / 10;
         assert.ok(bites >= 15, `only ${bites} bites`);
         assert.ok(landed >= bites - 1, `${landed} of ${bites} landed`);
@@ -254,7 +250,7 @@ describe("a blow", () => {
         );
         region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
         region.advance(30_000);
-        assert.ok(region.eventsOfType(EventType.DIRECT_ATTACK).length > 20);
+        assert.ok(region.eventsOfType("attack").length > 20);
         assert.ok(pack.every(({ vitals }) => vitals.full));
       }
     }

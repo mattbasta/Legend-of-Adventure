@@ -1,22 +1,6 @@
-export const EntityType = {
-  player: "player",
-  item: "item",
-  chest: "chest",
-  pot: "pot",
+import { EntityType } from "./shared/entityType.ts";
 
-  homely: "homely",
-  soldier: "soldier",
-  child: "child",
-  bully: "bully",
-  trader: "trader",
-
-  deathWaker: "death_waker",
-  zombie: "zombie",
-
-  wolf: "wolf",
-  sheep: "sheep",
-} as const;
-export type EntityType = (typeof EntityType)[keyof typeof EntityType];
+export { EntityType };
 
 /** Types that are not alive. A new kind of prop or item belongs in here. */
 export const INANIMATE_TYPES: ReadonlySet<EntityType> = new Set([

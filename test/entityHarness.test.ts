@@ -11,7 +11,6 @@ import type {
   RegionView,
   Sighting,
 } from "../src/entities/types.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
@@ -117,9 +116,7 @@ describe("FakeRegion", () => {
     const region = new FakeRegion();
     region.place(new Sheep(region), 50, 50);
     const bleats = () =>
-      region
-        .eventsOfType(EventType.SOUND)
-        .filter((event) => event.body.startsWith("bleat:"));
+      region.eventsOfType("sound").filter((event) => event.sound === "bleat");
 
     region.advance(8_000 - TICK_MS);
     assert.strictEqual(bleats().length, 0, "a sheep rests 8s before bleating");

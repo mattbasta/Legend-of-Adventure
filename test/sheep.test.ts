@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import * as assert from "assert";
 
 import { Sheep } from "../src/entities/species/sheep.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
@@ -14,9 +13,7 @@ const addAttacker = (region: FakeRegion, x: number, y: number, eid = "p1") =>
   region.addDummy({ eid, type: EntityType.player, x, y });
 
 const soundsOf = (region: FakeRegion, name: string) =>
-  region
-    .eventsOfType(EventType.SOUND)
-    .filter((event) => event.body.startsWith(name));
+  region.eventsOfType("sound").filter((event) => event.sound.startsWith(name));
 
 const distance = (
   a: { x: number; y: number },
@@ -127,9 +124,9 @@ describe("Sheep", () => {
     makeSheep(region);
     const bleatedAt: number[] = [0];
     while (region.now < 120_000) {
-      const before = soundsOf(region, "bleat:").length;
+      const before = soundsOf(region, "bleat").length;
       region.tick();
-      if (soundsOf(region, "bleat:").length > before) {
+      if (soundsOf(region, "bleat").length > before) {
         bleatedAt.push(region.now);
       }
     }
@@ -150,10 +147,17 @@ describe("Sheep", () => {
     region.strike(attacker.eid, sheep);
     region.tick();
 
-    assert.deepStrictEqual(
-      region.eventsOfType(EventType.PARTICLE_MACRO).map(({ body }) => body),
-      [`0.5 0 bloodspatter 5 ${sheep.eid}`],
-    );
+    assert.deepStrictEqual(region.eventsOfType("particles"), [
+      {
+        type: "particles",
+        origin: sheep.eid,
+        macro: "bloodspatter",
+        count: 5,
+        x: 0.5,
+        y: 0,
+        on: sheep.eid,
+      },
+    ]);
     assert.strictEqual(soundsOf(region, "hit_grunt").length, 1);
 
     const before = distance(sheep, attacker);
@@ -162,13 +166,13 @@ describe("Sheep", () => {
       distance(sheep, attacker) > before + 1.5,
       "expected the sheep to run away",
     );
-    assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 0);
+    assert.strictEqual(region.eventsOfType("entityDied").length, 0);
 
     // 20 health, 10 damage per hit: one more kills it.
     region.strike(attacker.eid, sheep);
     region.tick();
 
-    assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
+    assert.strictEqual(region.eventsOfType("entityDied").length, 1);
     assert.ok(!region.has(sheep.eid), "dead sheep should leave the region");
   });
 

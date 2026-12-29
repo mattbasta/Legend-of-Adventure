@@ -8,6 +8,7 @@ import { logger } from "../logger.ts";
 import { Player } from "../entities/player.ts";
 import { disposeAllRegions } from "../regions.ts";
 import { createApp } from "./app.ts";
+import { SocketConnection } from "./socketConnection.ts";
 
 const PORT = Number(process.env["PORT"]) || 8080;
 const isProduction = process.env["NODE_ENV"] === "production";
@@ -71,7 +72,7 @@ export async function startServer(
     ws.on("error", (err) => logger.warn({ err }, "websocket error"));
 
     logger.info({ connected: wsServer.clients.size }, "websocket connected");
-    new Player(ws);
+    new Player(new SocketConnection(ws));
   });
 
   const heartbeat = setInterval(() => {
