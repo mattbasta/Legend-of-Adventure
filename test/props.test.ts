@@ -18,6 +18,14 @@ function strike(region: FakeRegion, x: number, y: number, weapon = "null") {
   region.tick();
 }
 
+/** Swings the way a player standing at a spot does: from their middle. */
+const strikeFrom = (
+  region: FakeRegion,
+  x: number,
+  y: number,
+  weapon?: string,
+) => strike(region, x + 0.5, y - 0.5, weapon);
+
 const sounds = (region: FakeRegion) =>
   region.eventsOfType(EventType.SOUND).map((event) => event.body);
 
@@ -101,10 +109,10 @@ describe("Chest", () => {
 
   it("ignores blows that miss", () => {
     const { region, chest } = placeChest("f5");
-    // The box spans 0.35 either side and 1.25 above and below.
+    // The box spans 0.5 either side and 1.25 above and below.
     for (const [x, y] of [
-      [49.6, 50],
-      [51.4, 50],
+      [49.45, 50],
+      [51.55, 50],
       [50, 47.7],
       [50, 51.3],
     ] as const) {
@@ -112,8 +120,37 @@ describe("Chest", () => {
     }
     assert.ok(region.has(chest.eid));
     assert.deepStrictEqual(codes(region), []);
-    strike(region, 51.3, 51.2);
+    strike(region, 51.45, 51.2);
     assert.deepStrictEqual(codes(region), ["f5"]);
+  });
+
+  it("can be hit from right beside it, above it and below it", () => {
+    // As shops and houses place them, 0.75 into a solid tile: here (50, 50).
+    for (const [side, x, y] of [
+      ["left", 49, 51],
+      ["right", 51, 51],
+      ["above", 50, 50],
+      ["below", 50, 52],
+    ] as const) {
+      const region = new FakeRegion();
+      const chest = region.place(new Chest(region), 50, 50.75);
+      strikeFrom(region, x, y);
+      assert.ok(!region.has(chest.eid), side);
+    }
+  });
+
+  it("cannot be hit from a tile further away", () => {
+    const region = new FakeRegion();
+    const chest = region.place(new Chest(region), 50, 50.75);
+    for (const [x, y] of [
+      [48, 51],
+      [52, 51],
+      [50, 48.95],
+      [50, 53],
+    ] as const) {
+      strikeFrom(region, x, y);
+    }
+    assert.ok(region.has(chest.eid));
   });
 
   it("holds ten kinds of item and turns away the rest", () => {
@@ -190,9 +227,65 @@ describe("Pot", () => {
 
   it("ignores blows that miss", () => {
     const { region, pot } = placePot();
-    strike(region, 49.6, 50);
-    strike(region, 50, 50.5);
+    // Its tile is 0.25 above its body, and the box spans 0.5 around that.
+    for (const [x, y] of [
+      [49.45, 50],
+      [51.55, 50],
+      [50, 48.2],
+      [50, 50.3],
+    ] as const) {
+      strike(region, x, y);
+    }
     assert.ok(region.has(pot.eid));
+  });
+
+  // As shops place them: a quarter below their tile, one above the other.
+  function placeColumn() {
+    const region = new FakeRegion();
+    const pots = [50, 51, 52, 53].map((tile) =>
+      region.place(new Pot(region, 0), 50, tile + 1.25),
+    );
+    const broken = () =>
+      pots.flatMap((pot, i) => (region.has(pot.eid) ? [] : [i]));
+    return { region, broken };
+  }
+
+  it("can be hit from the tiles around it", () => {
+    for (const [side, x, y] of [
+      ["left", 49, 51],
+      ["right", 51, 51],
+      ["above", 50, 50],
+      ["below", 50, 52],
+    ] as const) {
+      const region = new FakeRegion();
+      const pot = region.place(new Pot(region, 0), 50, 51.25);
+      strikeFrom(region, x, y);
+      assert.ok(!region.has(pot.eid), side);
+    }
+  });
+
+  it("cannot be hit from a tile further away", () => {
+    const { region, broken } = placeColumn();
+    for (const [x, y] of [
+      [48, 52],
+      [52, 52],
+      [50, 49],
+      [50, 56],
+    ] as const) {
+      strikeFrom(region, x, y);
+    }
+    assert.deepStrictEqual(broken(), []);
+  });
+
+  it("breaks at most two of a column at a blow", () => {
+    // Off the exact tile, where a blow is on the very edge of three.
+    for (let offset = 0.05; offset < 1; offset += 0.1) {
+      for (const x of [50, 51]) {
+        const { region, broken } = placeColumn();
+        strikeFrom(region, x, 52 + offset);
+        assert.strictEqual(broken().length, 2, `from ${x}, ${52 + offset}`);
+      }
+    }
   });
 
   it("lets out an ambush that fights back at whoever broke it", () => {
@@ -205,7 +298,7 @@ describe("Pot", () => {
     const [guard] = region.spawned;
     assert.deepStrictEqual(
       [guard?.type, guard?.x, guard?.y],
-      ["soldier", 50, 50],
+      ["soldier", 50, 49.75],
     );
     assert.ok(!region.has(pot.eid));
 
@@ -218,6 +311,25 @@ describe("Pot", () => {
       .eventsOfType(EventType.DIRECT_ATTACK)
       .filter((event) => event.origin?.eid === guard?.eid);
     assert.strictEqual(reply?.body, "51 49.5 null");
+  });
+
+  it("passes the blow on to an ambush from whichever side it came", () => {
+    for (const [side, x, y] of [
+      ["left", 49, 51],
+      ["right", 51, 51],
+      ["above", 50, 50],
+      ["below", 50, 52],
+    ] as const) {
+      const region = new FakeRegion();
+      region.canSpawn(EntityType.soldier, () => new Guard(region));
+      const pot = region.place(new Pot(region, 0), 50, 51.25);
+      pot.hide({ ambush: EntityType.soldier });
+
+      strikeFrom(region, x, y, "wsw.sharp.12");
+      region.tick();
+      const wounds = region.eventsOfType(EventType.PARTICLE_MACRO);
+      assert.strictEqual(wounds.length, 1, side);
+    }
   });
 
   it("does not strike bystanders again when springing an ambush", () => {

@@ -50,6 +50,7 @@ Run the sections a change touches. Start the server with `npm run dev` (set
       comes back when you walk onto it, but not in the first two seconds
 - [ ] The dropped item is seen to fly there from you, and meat from the animal
       that left it. Leave the region and come back, or reload: it just lies there
+- [ ] What was in a chest or a pot is seen to fly out of it
 - [ ] Drop one facing a wall: it lands at your feet, not in the wall, and comes
       back after two seconds if you stay. Another player can take it at once
 

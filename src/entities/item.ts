@@ -91,6 +91,12 @@ export function checkItemCode(code: string): SpriteCell {
   return parsed.data;
 }
 
+/** Where an item is when it is in the middle of something, about to come out. */
+export function insideOf(body: Body): Point {
+  const middle = middleOf(body);
+  return { x: middle.x - ITEM_SIZE / 2, y: middle.y + ITEM_SIZE / 2 };
+}
+
 export interface ItemDescription extends EntityDescription {
   /** Where it came from. Only said of an item that is landing right now. */
   readonly from?: Point;
@@ -152,11 +158,7 @@ export class Item extends Entity {
     const body = { x, y, width: ITEM_SIZE, height: ITEM_SIZE };
     const landed = host.hitmap.push(body, dx, dy);
     // It is seen to leave from their middle, rather than from a corner.
-    const middle = middleOf(owner);
-    return Item.drop(host, code, landed.x, landed.y, {
-      x: middle.x - ITEM_SIZE / 2,
-      y: middle.y + ITEM_SIZE / 2,
-    });
+    return Item.drop(host, code, landed.x, landed.y, insideOf(owner));
   }
 
   /** Throws if `code` is not a real item; see `checkItemCode`. */

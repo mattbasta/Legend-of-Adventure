@@ -1,7 +1,7 @@
 import { Event, EventType } from "../../events.ts";
-import { middleOf } from "../../geometry.ts";
+import { isOn } from "../../geometry.ts";
 import { EntityType } from "../../types.ts";
-import { checkItemCode, Item, ITEM_SIZE } from "../item.ts";
+import { checkItemCode, insideOf, Item } from "../item.ts";
 import { Prop } from "../prop.ts";
 import type {
   AttackEvent,
@@ -9,6 +9,9 @@ import type {
   EntityHost,
   Point,
 } from "../types.ts";
+
+/** How far shop pots stand below the tile they belong to; see `placePotShop`. */
+const BELOW_TILE = 0.25;
 
 /** Breaks on the first blow, spilling whatever it was hiding. */
 export class Pot extends Prop {
@@ -26,7 +29,18 @@ export class Pot extends Prop {
   }
 
   protected override get wiggleRoom(): Point {
-    return { x: 0.3, y: 0.4 };
+    return { x: 0.5, y: 0.5 };
+  }
+
+  /**
+   * Measured from the pot's tile and not its body, so that it can be hit from
+   * any of the tiles around it. Shops stack pots in columns, and half a tile is
+   * as far as this can reach before one blow breaks three of them.
+   */
+  override hitsMe(event: AttackEvent): boolean {
+    const { x, y, width, height } = this;
+    const tile = { x, y: y - BELOW_TILE, width, height };
+    return isOn(tile, event, this.wiggleRoom);
   }
 
   /** Throws if there is no such item. */
@@ -40,8 +54,8 @@ export class Pot extends Prop {
 
   protected override onStruck(event: AttackEvent): void {
     if (this.item !== null) {
-      const centered = middleOf(this).x - ITEM_SIZE / 2;
-      Item.drop(this.host, this.item, centered, this.y);
+      const inside = insideOf(this);
+      Item.drop(this.host, this.item, inside.x, this.y, inside);
     } else if (this.ambush !== null) {
       this.spring(this.ambush, event);
     }
@@ -54,15 +68,14 @@ export class Pot extends Prop {
    * Every attack is delivered to everyone and each entity answers `hitsMe` for
    * itself. The newcomer is owed the same, and missed out only because it did
    * not exist when this one was broadcast — so it is handed the original event
-   * and left to judge it like anyone else. It stands exactly where the pot
-   * stood with a hitbox at least as generous, so a blow that broke the pot
-   * reaches it too.
+   * and left to judge it like anyone else. It stands on the pot's tile with a
+   * hitbox at least as generous, so a blow that broke the pot reaches it too.
    *
    * Broadcasting again would strike every bystander twice, and telling the
    * newcomer directly that it was hurt would be a second way to deal damage.
    */
   private spring(type: EntityType, { source, x, y, blow }: AttackEvent): void {
-    const eid = this.host.spawn(type, this.x, this.y);
+    const eid = this.host.spawn(type, this.x, this.y - BELOW_TILE);
     if (eid === null) {
       return;
     }

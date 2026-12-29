@@ -1,6 +1,6 @@
 import { Inventory } from "../../inventory.ts";
 import { EntityType } from "../../types.ts";
-import { checkItemCode, Item } from "../item.ts";
+import { checkItemCode, insideOf, Item } from "../item.ts";
 import { Prop } from "../prop.ts";
 import type { EntityDescription, Point } from "../types.ts";
 
@@ -24,8 +24,12 @@ export class Chest extends Prop {
     return EntityType.chest;
   }
 
+  /**
+   * Blows come from the middle of whoever strikes them, and chests are solid,
+   * so from right beside one that is half a tile from its edge.
+   */
   protected override get wiggleRoom(): Point {
-    return { x: 0.35, y: 1.25 };
+    return { x: 0.5, y: 1.25 };
   }
 
   /** Returns whether it fit. Throws if there is no such item. */
@@ -42,7 +46,8 @@ export class Chest extends Prop {
       // faces down. That also keeps the item out of the chest's own footprint.
       // The jitter stops a chest's worth of items landing in one exact stack.
       const jitter = (this.rng.uniform() - 0.5) * DROP_SPREAD;
-      Item.drop(this.host, code, this.x + jitter, this.y + 1);
+      const x = this.x + jitter;
+      Item.drop(this.host, code, x, this.y + 1, insideOf(this));
     }
     if (this.contents.numItems() === 0) {
       this.shatter("chest_smash");
