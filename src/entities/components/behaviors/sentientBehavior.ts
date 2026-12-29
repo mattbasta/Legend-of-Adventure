@@ -136,7 +136,7 @@ export class SentientBehavior extends BaseBehavior {
    * the vector field sums every repeller. Whatever else had our attention was
    * not a threat, so the first one displaces it.
    */
-  private flee(eid: EntityId): void {
+  protected flee(eid: EntityId): void {
     if (this.mood.kind !== "fleeing") {
       this.clearWanderTimer();
       this.self.attention.clear();
@@ -145,7 +145,7 @@ export class SentientBehavior extends BaseBehavior {
     this.self.attention.add(eid);
   }
 
-  private fleeAll(from: readonly Sourced[]): void {
+  protected fleeAll(from: readonly Sourced[]): void {
     for (const { source } of from) {
       this.flee(source);
     }

@@ -1,5 +1,5 @@
 import type { Child } from "../../species/child.ts";
-import type { Point } from "../../types.ts";
+import type { AttackEvent, Point } from "../../types.ts";
 import { SentientBehavior } from "./sentientBehavior.ts";
 
 /** How far from the square a child will drift before heading back. */
@@ -29,5 +29,9 @@ export class ChildBehavior extends SentientBehavior {
       Math.abs(this.self.x - home.x) <= NERVOUS_DISTANCE &&
       Math.abs(this.self.y - home.y) <= NERVOUS_DISTANCE;
     return settled ? null : home;
+  }
+
+  override threatened(events: readonly AttackEvent[]): void {
+    this.fleeAll(events);
   }
 }

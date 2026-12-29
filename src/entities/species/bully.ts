@@ -1,8 +1,10 @@
 import { EntityType } from "../../types.ts";
+import { ChildBehavior } from "../components/behaviors/childBehavior.ts";
 import { Bullying } from "../components/dispositions/bullying.ts";
 import { TICKLING_FINGERS } from "../constants.ts";
-import { Person, type PersonTraits } from "../person.ts";
+import { type PersonTraits } from "../person.ts";
 import type { EntityHost } from "../types.ts";
+import { Child } from "./child.ts";
 
 const BULLY: PersonTraits = {
   health: 100,
@@ -19,13 +21,17 @@ const BULLY: PersonTraits = {
   disposition: new Bullying(EntityType.child),
 };
 
-export class Bully extends Person {
+export class Bully extends Child {
   override get type(): EntityType {
     return EntityType.bully;
   }
 
   protected override getTraits(): PersonTraits {
     return BULLY;
+  }
+
+  protected override createBehavior(): ChildBehavior {
+    return new ChildBehavior(this);
   }
 
   constructor(host: EntityHost) {
