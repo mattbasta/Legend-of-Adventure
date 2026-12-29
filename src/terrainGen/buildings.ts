@@ -399,8 +399,8 @@ export function generateBuildings(
   }
 }
 
-function drawWindows(terrain: Terrain, layout: Array<RoomType>) {
-  outer: for (let i = 0; i < 3; i++) {
+export function drawWindows(terrain: Terrain, layout: Array<RoomType>) {
+  for (let i = 0; i < 3; i++) {
     for (let j = 0; j < 3; j++) {
       const room = layout[i * 3 + j];
 
@@ -409,10 +409,11 @@ function drawWindows(terrain: Terrain, layout: Array<RoomType>) {
         continue;
       }
 
-      for (let k = 0; k < i; k++) {
-        if (layout[k * 3 + j]) {
-          continue outer;
-        }
+      const roomAbove = layout.some(
+        (above, k) => above && k % 3 === j && k < i * 3,
+      );
+      if (roomAbove) {
+        continue;
       }
 
       const y = i * (ROOMSIZE_HEIGHT + VERT_HALLWAYSIZE_HEIGHT) + 2;
