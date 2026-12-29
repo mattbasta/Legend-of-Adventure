@@ -1,6 +1,6 @@
 const movements: Record<string, (self: ParticleBase) => void> = {
   spiralUp: (self) => {
-    var cone = Math.max(self.y - self.origY + 15, 0);
+    const cone = Math.max(self.y - self.origY + 15, 0);
     self.x = Math.sin(self.ticksTillDeath / 3) * (20 - cone) + self.origX + 25;
   },
 };

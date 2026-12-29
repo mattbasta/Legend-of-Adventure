@@ -8,9 +8,9 @@ import * as level from "./level.ts";
 import * as particles from "./particles.ts";
 import settings from "./settings.ts";
 
-var drawnTileSize = settings.tilesize;
-var terrainChunkSize = settings.terrainChunkSize;
-var tilesPerRow = settings.tilesPerRow;
+const drawnTileSize = settings.tilesize;
+const terrainChunkSize = settings.terrainChunkSize;
+const tilesPerRow = settings.tilesPerRow;
 
 let lastDraw = performance.now();
 let state: [number, number, number, number, number, number, number, number] = [
@@ -35,8 +35,8 @@ comm.messages.on("par", function (body) {
     if (!particle) {
       return;
     }
-    var data = particle.split(" ");
-    var parInst = new particles.RawParticle(
+    const data = particle.split(" ");
+    const parInst = new particles.RawParticle(
       parseFloat(data[4]!),
       parseFloat(data[3]!),
       data[2]!, // Color is not an integer
