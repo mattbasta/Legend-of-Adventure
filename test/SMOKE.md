@@ -7,6 +7,8 @@ Run before landing each phase. Start the server with `npm run dev` (set `PORT` i
 
 - [ ] Page loads, level renders (town plaza at spawn), no console errors
 - [ ] WASD/arrow movement works; camera follows
+- [ ] Stand against a wall, facing along it, and tap towards it: the player turns
+      to face it. Try all four sides; a second player sees each turn
 - [ ] Region slide: walk off the edge of the field → adjacent field loads
 - [ ] Portal: enter a town house/shop → interior loads; exit returns to town
 - [ ] Chest: attack (Space/L) a shop chest → items drop; walk over item → picked up
