@@ -87,13 +87,11 @@ UPDATE_GOLDEN=1 npm test
 ## Porting status
 
 Done: terrain generation, regions, player, inventory, items/chests/pots, the
-wire protocol, the client, slash commands, combat, A* pathing, and the sheep,
-wolf and zombie.
+wire protocol, the client, slash commands, combat, A* pathing, and every
+species. A new one goes live when it is listed in `src/entities/registry.ts`.
 
-Remaining: the town species (soldier, child, bully, homely, trader) and the
-death waker; moving the player onto the new entity tree. A species goes live
-when it is listed in `src/entities/registry.ts`; until then it still spawns, as
-an inert placeholder — see `Region.spawn`.
+Remaining: moving the player onto the new entity tree, and then retiring the
+old one.
 
 **The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1) project is the source of truth**
 for remaining work and its status. Check it before picking up new work, and
@@ -105,5 +103,6 @@ phase-by-phase background, but its status is no longer maintained.
 components over multiple inheritance, real method overrides over string-keyed
 dispatch, pulled perception over broadcast position updates, batched per-tick
 event handlers. Read it before touching `src/entities/`. The hook-chain
-framework it replaced is gone; only the player (`src/player.ts`) and the
-placeholders (`src/entity.ts`) are still on the older `BaseEntity.ts` classes.
+framework it replaced is gone; only the player (`src/player.ts`) is still on the
+older `BaseEntity.ts` classes, along with the inert placeholder that stands in
+for a type with no species (`src/entity.ts`).

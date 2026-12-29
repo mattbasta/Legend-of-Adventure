@@ -8,6 +8,7 @@ import {
 } from "./cheats.ts";
 import { KillableEntity } from "./entities/BaseEntity.ts";
 import { ATTACK_WIGGLE_ROOM } from "./entities/constants.ts";
+import { damageOf } from "./entities/entity.ts";
 import { sendEntityToLocation } from "./entities/moveEntity.ts";
 import { parseEvent } from "./eventParsing.ts";
 import { Event, EventType } from "./events.ts";
@@ -204,8 +205,12 @@ export class Player extends KillableEntity implements CheatTarget {
           return;
         }
 
-        // TODO: Figure out how to calculate this
-        const damage = 10;
+        const { item } = parsed.body;
+        const damage = damageOf(item === "null" ? null : item);
+        // A tickle. Nobody is hurt, and there is nothing to show for it.
+        if (damage === 0) {
+          return;
+        }
 
         this.incrementHealth(-1 * damage);
 

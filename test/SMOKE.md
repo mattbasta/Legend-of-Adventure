@@ -70,6 +70,29 @@ second and a half. For open ground with nothing else about, use
 - [ ] Hold a direction through a house door and out again: you keep walking on
       the other side, and are not thrown back through
 
+## Town species and the death waker
+
+Same open ground, and `/god on` for anything to do with guards or zombies.
+`/spn` puts things a step and a half in front of you, so step up to hit them.
+
+- [ ] `/spn homely`, `/spn trader`, `/spn child`: each keeps one name and one
+      sprite, also after you leave and come back; they drift about, and say
+      something every few seconds
+- [ ] Hit one: blood, a grunt, and it runs. The homely is slow about it
+- [ ] `/spn soldier`: stands where it is and says nothing, however long you wait
+- [ ] Hit anybody within 50 tiles of a soldier, or just swing at nothing: it
+      runs you down, hits you every second and a half, and shouts a threat every
+      3 to 8 seconds
+- [ ] Hit the soldier 13 times: it dies and leaves one sword
+- [ ] `/spn child`, `/spn bully`: he chases, and in the open the child gets away.
+      When he does catch it nobody is hurt, you included, and a soldier next to
+      them does nothing
+- [ ] Hit the bully: he runs from you, even past a child
+- [ ] `/spn death_waker`: within ten seconds it stops, shakes for two and a half,
+      and raises one to three zombies. It never has more than six about
+- [ ] In the spawn town, `/tel 40 40`: villagers chatter, and wolves that wander
+      in are dealt with by the soldiers
+
 ## Slash commands and deaths
 
 - [ ] `/help` lists the commands; a bad argument gets a usage line

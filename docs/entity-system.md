@@ -380,7 +380,10 @@ another wolf. Fights between allies become possible again, which is the
 behaviour worth having.
 
 What a blow is worth follows from the weapon and can be nothing: the bully's
-tickling fingers land like any other blow, and take no health.
+tickling fingers land like any other blow, and take no health. It is still an
+attack, so `threatened` is asked as usual and a tickled child runs, but pots and
+chests do not break and soldiers do not mind. `damageOf()` in
+`src/entities/entity.ts` is where weapons get their worth.
 
 Fights between allies stay accidents because of how a blow works:
 
