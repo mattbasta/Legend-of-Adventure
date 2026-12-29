@@ -200,8 +200,7 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
     command({
       usage: "/loc",
       args: z.string(),
-      run(player, code) {
-        const slot = player.giveItem(code);
+      run(player) {
         player.reply(player.region.id);
       },
     }),
