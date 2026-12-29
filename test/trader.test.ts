@@ -27,7 +27,7 @@ describe("Trader", () => {
       image: "trader",
       speed: 0.004,
     });
-    assert.ok(NAMES.includes(nametag!), nametag);
+    assert.ok(NAMES.includes(nametag!), String(nametag));
   });
 
   it("goes by every name", () => {
@@ -60,7 +60,7 @@ describe("Trader", () => {
     const [remark] = region.eventsOfType(EventType.CHAT);
     assert.ok(
       remark?.body.includes(`<span class="nametag">${trader.nametag}:</span> `),
-      remark?.body,
+      String(remark?.body),
     );
 
     // The original gave them off while running as well.
