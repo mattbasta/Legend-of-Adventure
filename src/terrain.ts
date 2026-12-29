@@ -258,9 +258,7 @@ export class Terrain {
         this.height,
       );
 
-      const tileset = FIELD;
-      const roundingOut = rounding.round(this, tileset);
-      // this.roundingOut = roundingOut;
+      rounding.round(this, FIELD);
     }
 
     if (region.isTown()) {
