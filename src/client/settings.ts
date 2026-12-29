@@ -1,7 +1,8 @@
 export default {
   init_module: "game",
   port: 80,
-  fps: 30,
+  stepMs: 30, // Game time per step, whatever the display's refresh rate
+  maxCatchUpMs: 250, // The most time to make up for after a pause in frames
   speed: 0.0075,
   tilesize: 50,
   tilesPerRow: 5,

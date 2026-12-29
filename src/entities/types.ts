@@ -1,9 +1,9 @@
 /**
  * Shared vocabulary for the entity system.
  *
- * See docs/entity-system.md. The placeholders for unported species
- * (src/entity.ts) are still on the older class in BaseEntity.ts, and live side
- * by side with these until they are gone.
+ * See docs/entity-system.md. The placeholder for a type with no species
+ * (src/entity.ts) is still on the older class in BaseEntity.ts, and lives side
+ * by side with these until it is gone.
  */
 import type { Event } from "../events.ts";
 import type { Body, Point } from "../geometry.ts";

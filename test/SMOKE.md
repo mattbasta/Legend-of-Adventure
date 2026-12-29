@@ -82,6 +82,29 @@ both consoles open; neither should show an error.
 - [ ] `/tel 40 40`: gone from one spot and standing at the other
 - [ ] Go through a door, or close the tab: gone from the other's screen
 
+## Town species and the death waker
+
+Same open ground, and `/god on` for anything to do with guards or zombies.
+`/spn` puts things a step and a half in front of you, so step up to hit them.
+
+- [ ] `/spn homely`, `/spn trader`, `/spn child`: each keeps one name and one
+      sprite, also after you leave and come back; they drift about, and say
+      something every few seconds
+- [ ] Hit one: blood, a grunt, and it runs. The homely is slow about it
+- [ ] `/spn soldier`: stands where it is and says nothing, however long you wait
+- [ ] Hit anybody within 50 tiles of a soldier, or just swing at nothing: it
+      runs you down, hits you every second and a half, and shouts a threat every
+      3 to 8 seconds
+- [ ] Hit the soldier 13 times: it dies and leaves one sword
+- [ ] `/spn child`, `/spn bully`: he chases, and in the open the child gets away.
+      When he does catch it nobody is hurt, you included, and a soldier next to
+      them does nothing
+- [ ] Hit the bully: he runs from you, even past a child
+- [ ] `/spn death_waker`: within ten seconds it stops, shakes for two and a half,
+      and raises one to three zombies. It never has more than six about
+- [ ] In the spawn town, `/tel 40 40`: villagers chatter, and wolves that wander
+      in are dealt with by the soldiers
+
 ## Slash commands and deaths
 
 - [ ] `/help` lists the commands; a bad argument gets a usage line
@@ -96,3 +119,40 @@ both consoles open; neither should show an error.
 - [ ] `/god on`, `/hea 0`, `/god off`: you survive, with one heart
 - [ ] `/giv p3` adds a potion; `/giv nonsense` is refused
 - [ ] `/efx flip` turns you upside down until `/efc`
+
+## Reconnecting
+
+Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
+`/hea 20` and `/efx flip`, so that there is something to forget.
+
+- [ ] Restart the server (save any file it loads): the level gives way to the
+      spinner and "The server is restarting. Reconnecting…", and within a few
+      seconds you are back in the spawn region: right way up, with full health,
+      a new player's inventory, and nobody drawn twice
+- [ ] Hold a direction throughout: you are walking again as soon as you are back
+- [ ] Stop the server for half a minute: the browser's network panel shows tries
+      further and further apart, never more than 15 seconds, and no messages.
+      Start it again and you come back without a reload
+- [ ] Load the page while the server runs with `MAX_CONNECTED_PLAYERS=1` and
+      another tab has the place: "The server is full. Trying again…". Close the
+      other tab and you get in
+
+## Frame loop
+
+- [ ] Walking 15 tiles takes 2 seconds, and just as long with the display or the
+      browser at another refresh rate (`settings.show_fps` shows the rate)
+- [ ] Hold a direction and switch to another tab: in a second window you see the
+      first player stop at once. Come back a minute later: it has not moved, and
+      the animals and people around are where the second window shows them
+- [ ] Hold a direction into the next region: one new level, and no errors
+
+## Sound
+
+- [ ] Load the page and press nothing: silence, and no errors or warnings about
+      audio in the console
+- [ ] Press a movement key, or reload and click: quiet music fades in within a
+      second or so. Leave it for two and a half minutes: it starts over
+- [ ] `/hea 50`: a grunt over the music. `/spn sheep` and stay near: it bleats,
+      and fainter the further off you are, down to nothing at 25 tiles
+- [ ] Press a movement key right after a restart of the server: the music has
+      kept playing, and there is still only one of it

@@ -62,9 +62,12 @@ planned addition.
 
 ## Deployment
 
-**Pushing to `master` is meant to deploy to production** (Coolify on Daddy,
-via a GitHub webhook). A deploy disconnects every player and resets in-memory
-state. Setup and details are in [docs/deployment.md](docs/deployment.md).
+**Pushing to `master` deploys to production** (Coolify on Daddy, at
+https://loa.daddy.mattbasta.com). A deploy disconnects every player and resets
+in-memory state. Details are in [docs/deployment.md](docs/deployment.md).
+
+Nobody depends on the live game yet, so a deploy costs nothing: don't hold a
+push back for the players' sake or because other work is still unfinished.
 
 A new file the server reads at runtime has to be copied into the image: the
 `Dockerfile` copies `src/`, `www/` and `resources/tilesets/` only.
@@ -84,13 +87,11 @@ UPDATE_GOLDEN=1 npm test
 ## Porting status
 
 Done: terrain generation, regions, player, inventory, items/chests/pots, the
-wire protocol, the client, slash commands, combat, A* pathing, and the sheep,
-wolf and zombie.
+wire protocol, the client, slash commands, combat, A* pathing, and every
+species. A new one goes live when it is listed in `src/entities/registry.ts`.
 
-Remaining: the town species (soldier, child, bully, homely, trader) and the
-death waker. A species goes live when it is listed in
-`src/entities/registry.ts`; until then it still spawns, as an inert
-placeholder — see `Region.spawn`.
+Remaining: retiring the old entity classes, which only the inert placeholder
+still uses.
 
 **The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1) project is the source of truth**
 for remaining work and its status. Check it before picking up new work, and
@@ -102,5 +103,6 @@ phase-by-phase background, but its status is no longer maintained.
 components over multiple inheritance, real method overrides over string-keyed
 dispatch, pulled perception over broadcast position updates, batched per-tick
 event handlers. Read it before touching `src/entities/`. The hook-chain
-framework it replaced is gone; only the placeholders (`src/entity.ts`) are still
-on the older `BaseEntity.ts` classes.
+framework it replaced is gone; only the inert placeholder that stands in for a
+type with no species (`src/entity.ts`) is still on the older `BaseEntity.ts`
+classes.

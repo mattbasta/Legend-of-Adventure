@@ -15,7 +15,6 @@ const DEATH_WAKER: SpeciesTraits = {
   speed: 0.0035,
   proto: "avatar",
   image: "death_waker",
-  // What keeps its own zombies from turning on it.
   faction: Faction.undead,
   hurtParticle: "deathwakersquish",
   disposition: new Peaceful(),

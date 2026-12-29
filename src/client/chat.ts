@@ -47,6 +47,7 @@ export function stopChat() {
 level.on("pause", stopChat);
 
 export function startChat() {
+  if (!comm.isConnected()) return;
   textbox.style.display = "block";
   setTimeout(function () {
     textbox.focus();
@@ -56,10 +57,7 @@ export function startChat() {
     switch (e.code) {
       case "Enter": {
         const m = textbox.value;
-        if (m) {
-          comm.send("cha", m);
-          showMessage(m);
-        }
+        if (m && comm.send("cha", m)) showMessage(m);
         stopChat();
         break;
       }
@@ -72,7 +70,6 @@ export function startChat() {
     e.stopPropagation();
   };
   chatbox.style.bottom = "130px";
-  return false;
 }
 
 comm.ready.then(() => {

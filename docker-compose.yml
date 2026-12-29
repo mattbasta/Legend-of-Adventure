@@ -1,5 +1,5 @@
 # Deployed to Daddy by Coolify, which rebuilds on every push to master.
-# See docs/deployment.md for the Coolify and webhook setup.
+# See docs/deployment.md for the Coolify settings.
 services:
   legend-of-adventure:
     build:

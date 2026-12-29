@@ -528,7 +528,7 @@ export class Region implements EntityHost {
   }
 
   spawn(entType: EntityType, x: number, y: number): EntityId {
-    // Species that are not ready yet are inert placeholders.
+    // A type with no species of its own gets an inert placeholder.
     const ent = createEntity(entType, this) ?? new VirtualEntity(entType, this);
     ent.x = x;
     ent.y = y;
