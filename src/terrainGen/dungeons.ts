@@ -32,10 +32,11 @@ function passageToIndex(x: number, y: number) {
   }
 }
 
-const DungeonRoomType = {
+export const DungeonRoomType = {
   Room: "room",
   Lobby: "lobby",
   Treasure: "treasure",
+  MobDrop: "mob_drop",
   Stairwell: "stairwell",
   Boss: "boss",
   Angel: "angel",
@@ -43,11 +44,12 @@ const DungeonRoomType = {
 type DungeonRoomType = (typeof DungeonRoomType)[keyof typeof DungeonRoomType];
 
 // Rooms can randomly be any of these types. These rooms aren't special
-// and have no limit per dungeon level.
+// and have no limit per dungeon level. The lobby is not among them: it has the
+// way out, so only the room you arrive in is one.
 const commonRoomTypes = [
   DungeonRoomType.Room,
-  DungeonRoomType.Lobby,
   DungeonRoomType.Treasure,
+  DungeonRoomType.MobDrop,
 ];
 
 class DungeonRoom {
