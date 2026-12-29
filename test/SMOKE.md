@@ -44,7 +44,9 @@ Run before landing each phase. Start the server with `npm run dev` (set `PORT` i
 - [ ] `/tel 37 26 overworld,field:0:0,house:3:1`: the chest above you gives up
       one item per blow, then breaks
 - [ ] Turn to face a direction and drop an item (Q): it lands a tile away, and
-      comes back when you walk onto it
+      comes back when you walk onto it, but not in the first two seconds
+- [ ] Drop one facing a wall: it lands at your feet, not in the wall, and comes
+      back after two seconds if you stay. Another player can take it at once
 
 ## Wolves and zombies
 

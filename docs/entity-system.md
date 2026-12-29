@@ -70,7 +70,8 @@ The Node design has three goals in response, stated when the port began:
 
 ```
 Entity                     eid, position, size, region membership, schedule()
-├─ Item                    picked up on proximity; does not move
+├─ Item                    picked up on proximity, though not at once by
+│                          whoever threw it; does not move
 ├─ Prop                    Chest, Pot — static; self-destructs when hit
 └─ Animat                  moves under its own power; movement + vitals
     ├─ Player              socket-driven; movement is client-authoritative

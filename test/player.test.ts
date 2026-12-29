@@ -6,6 +6,7 @@ import type { WebSocket } from "ws";
 
 import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
 import { Item } from "../src/entities/item.ts";
+import { THROWER_PICK_UP_DELAY_MS } from "../src/entities/item.ts";
 import { MAX_HEALTH, Player, PLAYER_SPEED } from "../src/entities/player.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
@@ -158,8 +159,36 @@ describe("a player's connection", () => {
     assert.strictEqual(player.inventory.counts[0], 1);
 
     goTo(40, 41);
-    tick(region);
+    tick(region, THROWER_PICK_UP_DELAY_MS / 100);
     assert.strictEqual(player.inventory.counts[0], 2);
+    assert.deepStrictEqual(itemsIn(region), []);
+  });
+
+  it("throws at a wall without catching it again at once", () => {
+    const region = emptyRegion();
+    const { player, say, goTo } = join();
+    // The spawn town has a pot right below where players start out.
+    goTo(50, 50);
+    assert.ok(region.hitmap.get(50, 50));
+    say("dro\n0");
+    const [sword] = itemsIn(region);
+    assert.deepStrictEqual([sword!.x, sword!.y], [50, 50]);
+
+    tick(region, THROWER_PICK_UP_DELAY_MS / 100 - 1);
+    assert.deepStrictEqual(carrying(player), ["f5"]);
+    tick(region);
+    assert.deepStrictEqual(carrying(player), ["f5", "wsw.sharp.12"]);
+  });
+
+  it("throws things for others to catch right away", () => {
+    const region = emptyRegion();
+    const alice = join();
+    const bob = join();
+    alice.goTo(40, 40);
+    bob.goTo(40, 41);
+    alice.say("dro\n0");
+    tick(region);
+    assert.strictEqual(bob.player.inventory.counts[0], 2);
     assert.deepStrictEqual(itemsIn(region), []);
   });
 

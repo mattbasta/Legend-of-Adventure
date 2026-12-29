@@ -3,12 +3,24 @@ import { z } from "zod";
 import { EntityType } from "../types.ts";
 import { WEAPONS, WEAPON_PREFIXES } from "./constants.ts";
 import { Entity } from "./entity.ts";
-import type { EntityDescription, EntityHost, RegionView } from "./types.ts";
+import type {
+  EntityDescription,
+  EntityHost,
+  EntityId,
+  Point,
+  RegionView,
+} from "./types.ts";
 
 export const ITEM_SIZE = 0.45;
 
 /** How close something has to come to pick an item up, in tiles. */
 export const ITEM_PICK_UP_DIST = 0.5;
+
+/**
+ * How long an item ignores whoever threw it. Thrown at a wall, it lands at
+ * their feet, and they would have it back before they could step away.
+ */
+export const THROWER_PICK_UP_DELAY_MS = 2_000;
 
 /**
  * How long an item lies around before it is swept up.
@@ -89,10 +101,14 @@ export function checkItemCode(code: string): SpriteCell {
 export class Item extends Entity {
   readonly code: string;
   private readonly sprite: Readonly<SpriteCell>;
+  /** Who cannot pick this up for now, though everyone else can. */
+  private thrower: EntityId | null = null;
 
   /**
    * Leaves an item on the ground. The one way items enter the world: position
    * has to be settled before `add`, which is what announces it to clients.
+   *
+   * Lands exactly where it is told to, walls or no walls; see `toss`.
    */
   static drop(host: EntityHost, code: string, x: number, y: number): Item {
     const item = new Item(host, code);
@@ -100,6 +116,22 @@ export class Item extends Entity {
     item.y = y;
     host.add(item);
     return item;
+  }
+
+  /**
+   * Leaves an item `dx` and `dy` tiles from a spot, or as far that way as the
+   * walls allow, since nobody could get at it inside one.
+   */
+  static toss(
+    host: EntityHost,
+    code: string,
+    { x, y }: Point,
+    dx: number,
+    dy: number,
+  ): Item {
+    const body = { x, y, width: ITEM_SIZE, height: ITEM_SIZE };
+    const landed = host.hitmap.push(body, dx, dy);
+    return Item.drop(host, code, landed.x, landed.y);
   }
 
   /** Throws if `code` is not a real item; see `checkItemCode`. */
@@ -117,6 +149,12 @@ export class Item extends Entity {
     return EntityType.item;
   }
 
+  /** Keeps whoever just threw this from picking it straight back up. */
+  thrownBy(eid: EntityId): void {
+    this.thrower = eid;
+    this.schedule(() => (this.thrower = null), THROWER_PICK_UP_DELAY_MS);
+  }
+
   override tick(now: number, view: RegionView): void {
     super.tick(now, view);
     if (this.gone) {
@@ -126,6 +164,9 @@ export class Item extends Entity {
     // everything in reach and let the host say who can carry: what has
     // pockets is not something a Sighting knows.
     for (const ref of this.look(view, ITEM_PICK_UP_DIST)) {
+      if (ref.eid === this.thrower) {
+        continue;
+      }
       if (this.host.offerItem(ref.eid, this.code)) {
         this.remove();
         return;

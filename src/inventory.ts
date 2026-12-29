@@ -233,7 +233,10 @@ export class Inventory {
     return items;
   }
 
-  /** Throws the front item a tile in the direction the dropper is facing. */
+  /**
+   * Throws the front item a tile in the direction the dropper is facing, or up
+   * to the wall if there is one in between.
+   */
   drop(dropper: ItemUser) {
     const item = this.take();
     if (item === null) {
@@ -241,11 +244,7 @@ export class Inventory {
     }
 
     logger.debug({ dropper: dropper.eid, item }, "dropping item");
-    Item.drop(
-      dropper.host,
-      item,
-      dropper.x + dropper.movement.dirX,
-      dropper.y + dropper.movement.dirY,
-    );
+    const { dirX, dirY } = dropper.movement;
+    Item.toss(dropper.host, item, dropper, dirX, dirY).thrownBy(dropper.eid);
   }
 }

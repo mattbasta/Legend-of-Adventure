@@ -492,8 +492,8 @@ describe("players among other entities", () => {
   it("a dropped item can be picked up again, but not by a chest", () => {
     const { region, tick, place } = world;
     const { player, say, goTo } = join();
-    place(new Chest(region), 50, 51);
-    goTo(50, 50);
+    place(new Chest(region), 52, 48);
+    goTo(52, 47);
     const swords = () => carried(player, "wsw.sharp.12");
     assert.strictEqual(swords(), 1);
 
@@ -501,11 +501,11 @@ describe("players among other entities", () => {
     tick(3);
     const [sword] = [...region.entities].filter((e) => e instanceof Item);
     assert.strictEqual(sword!.code, "wsw.sharp.12");
-    assert.deepStrictEqual([sword!.x, sword!.y], [50, 51]);
+    assert.deepStrictEqual([sword!.x, sword!.y], [52, 48]);
     assert.strictEqual(swords(), 0);
 
-    goTo(50, 51);
-    tick();
+    goTo(52, 48);
+    tick(20);
     assert.strictEqual(swords(), 1);
   });
 });
