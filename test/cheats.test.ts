@@ -23,6 +23,7 @@ class FakeTarget implements CheatTarget {
   fits: (x: number, y: number) => boolean = () => true;
 
   region = {
+    id: "overworld,field:0:0",
     terrain: {
       hitmap: { fits: (x: number, y: number) => this.fits(x, y) },
     },
