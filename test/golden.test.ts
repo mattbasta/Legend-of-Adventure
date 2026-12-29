@@ -25,6 +25,7 @@ interface TerrainHost {
   parentID: string;
   x: number;
   y: number;
+  instance: number | null;
   town: boolean;
   dungeonEntrance: boolean;
 }
@@ -35,6 +36,7 @@ function generate(host: TerrainHost) {
     parentID: host.parentID,
     x: host.x,
     y: host.y,
+    instance: host.instance,
     isTown: () => host.town,
     isDungeonEntrance: () => host.dungeonEntrance,
   } as unknown as Region;
@@ -57,6 +59,7 @@ const field = (x: number, y: number): TerrainHost => ({
   parentID: WorldType.Overworld,
   x,
   y,
+  instance: null,
   town: isTownPos(x, y),
   dungeonEntrance: isDungeonPos(x, y),
 });
@@ -72,6 +75,7 @@ const CASES: Record<string, TerrainHost> = {
     parentID: `${WorldType.Overworld},${RegionType.Field}:1:0`,
     x: 0,
     y: 0,
+    instance: null,
     town: false,
     dungeonEntrance: false,
   },
@@ -80,6 +84,7 @@ const CASES: Record<string, TerrainHost> = {
     parentID: `${WorldType.Overworld},${RegionType.Field}:0:0`,
     x: 0,
     y: 0,
+    instance: null,
     town: false,
     dungeonEntrance: false,
   },
@@ -88,6 +93,7 @@ const CASES: Record<string, TerrainHost> = {
     parentID: `${WorldType.Overworld},${RegionType.Field}:0:0`,
     x: 0,
     y: 0,
+    instance: null,
     town: false,
     dungeonEntrance: false,
   },

@@ -23,6 +23,7 @@ const VERT_HALLWAYSIZE_WIDTH = 5;
 const VERT_HALLWAYSIZE_HEIGHT = 3;
 
 const STORAGE_ROOM_MAX_CHESTS = 7;
+const STORAGE_ROOM_CLEAR_COLUMN = 6; // the left side of the way up
 const SHOP_LOBBY_CRATE_ODDS = 3; // out of 10
 const SHOP_LOBBY_POT_ODDS = 6; // out of 10
 
@@ -45,10 +46,13 @@ export function generateBuildings(
   terrain: Terrain,
   type: RegionType,
   parent: string,
+  instance: number | null,
 ) {
   const stairOdds = buildingStairOdds[type] || 3;
 
-  const r = new rng.MT(pairing.getNameInt(parent + "." + type));
+  // Every door in a town has its own instance, and so its own floor plan.
+  const name = parent + "." + type + (instance != null ? `:${instance}` : "");
+  const r = new rng.MT(pairing.getNameInt(name));
   const hasStairs = r.range(0, 10) > stairOdds;
 
   const layout: Array<RoomType> = new Array(9);
@@ -100,7 +104,8 @@ export function generateBuildings(
     setRoom(2, 0);
   }
   if ((filled(0, 0) || filled(2, 0)) && chance()) {
-    setRoom(2, 0);
+    // Go filled (2, 0) here, which could leave it with no way in.
+    setRoom(1, 0);
   }
 
   if (hasStairs) {
@@ -520,7 +525,12 @@ function drawStorageRoom(terrain: Terrain, x: number, y: number, r: rng.RNG) {
     const chestX = r.range(0, ROOMSIZE_WIDTH - 1);
     const chestY = r.range(0, ROOMSIZE_HEIGHT - 5);
 
-    if (terrain.tiles[(chestY + y) * terrain.width + chestX + x] !== 1) {
+    // Chests stay out of one column, or they could close off the way through
+    // to the room above. The lower part of a room never has any.
+    if (
+      chestX === STORAGE_ROOM_CLEAR_COLUMN ||
+      terrain.tiles[(chestY + y) * terrain.width + chestX + x] !== 1
+    ) {
       i--;
       continue;
     }
