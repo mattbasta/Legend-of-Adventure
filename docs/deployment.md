@@ -75,8 +75,8 @@ outside the tailnet.
 
 All game state is in memory. A deploy disconnects everyone (close code 1001) and
 resets inventories and the entities in each region. Terrain is generated from
-fixed seeds, so the world itself stays the same. The client does not reconnect
-by itself; players have to reload the page.
+fixed seeds, so the world itself stays the same. The client reconnects by itself
+within a few seconds, as a new player in the spawn region.
 
 ## Running the container locally
 

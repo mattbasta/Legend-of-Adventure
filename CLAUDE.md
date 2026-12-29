@@ -1,9 +1,9 @@
 # Legend of Adventure
 
-A procedurally generated MMO. Originally Python, then Go (with NPC AI running
-as JavaScript inside an otto VM), now being finished as a Node/TypeScript
-port. `legacy/` holds the Go source as porting reference; `resources/entities/`
-holds the otto-era behavior scripts, likewise reference-only.
+A procedurally generated MMO in Node/TypeScript, ported from Go, which was
+ported from Python. The earlier versions are on the `golang` and `python`
+branches. Comments that name a script such as `npc.js` mean the Go version's
+NPC scripts: `git show origin/golang:resources/entities/npc.js`.
 
 ## Commands
 
@@ -28,11 +28,14 @@ stripping. **There is no build step** — `tsc` only typechecks.
 | `src/regions.ts`                       | region cache, entity population, 100ms tick, broadcast         |
 | `src/terrain.ts`, `src/terrainGen/`    | deterministic world generation                                 |
 | `src/entities/`                        | entity classes, species, behavior components, pathing          |
+| `src/entities/registry.ts`             | what to build for each entity type                             |
 | `src/entities/player.ts`               | the player: connection, protocol, movement, portals, death     |
 | `src/cheats.ts`                        | slash commands typed into chat                                 |
 | `src/events.ts`, `src/eventParsing.ts` | wire protocol types and parsers                                |
 | `src/client/`                          | browser client (canvas), bundled by esbuild to `www/client.js` |
 | `test/golden/`                         | terrain snapshots (see below)                                  |
+| `test/SMOKE.md`                        | manual checklist to play through in a browser                  |
+| `resources/tilesets/`                  | tileset data world generation reads at startup                 |
 | `docs/`                                | design docs (entity system), deployment                        |
 | `Dockerfile`, `docker-compose.yml`     | production image and the service Coolify runs                  |
 
@@ -86,15 +89,13 @@ UPDATE_GOLDEN=1 npm test
 
 ## Porting status
 
-Done: terrain generation, regions, player, inventory, items/chests/pots, the
-wire protocol, the client, slash commands, combat, A* pathing, and every
-species. A new one goes live when it is listed in `src/entities/registry.ts`.
-
-Remaining: retiring the old entity classes, which only the inert placeholder
-still uses.
+The port is complete. Every entity type but the player, who comes in over a
+socket, is listed in `src/entities/registry.ts`, and leaving one out does not
+compile. `Region.spawn` logs an error and returns null for a type it cannot
+build.
 
 **The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1) project is the source of truth**
-for remaining work and its status. Check it before picking up new work, and
+for further work and its status. Check it before picking up new work, and
 update the item's status as work lands (`gh project item-list 1 --owner
 mattbasta`; needs the `project` token scope). [PLAN.md](PLAN.md) keeps the
 phase-by-phase background, but its status is no longer maintained.
@@ -102,7 +103,4 @@ phase-by-phase background, but its status is no longer maintained.
 **[docs/entity-system.md](docs/entity-system.md) is the entity design**:
 components over multiple inheritance, real method overrides over string-keyed
 dispatch, pulled perception over broadcast position updates, batched per-tick
-event handlers. Read it before touching `src/entities/`. The hook-chain
-framework it replaced is gone; only the inert placeholder that stands in for a
-type with no species (`src/entity.ts`) is still on the older `BaseEntity.ts`
-classes.
+event handlers. Read it before touching `src/entities/`.
