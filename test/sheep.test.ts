@@ -47,7 +47,7 @@ describe("Sheep", () => {
     assert.deepStrictEqual(sheep.describe(), {
       proto: "animal",
       image: "sheep",
-      speed: 0.00075,
+      speed: 0.002,
       nametag: "Innocent Sheep",
       movement: null,
     });
