@@ -2,6 +2,7 @@ import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import entitymovement from "./entitymovement.ts";
 import { LOCAL_EID, removeEntity } from "./entityRemoval.ts";
+import { flightOffset } from "./flight.ts";
 import * as hitmapping from "./hitmapping.ts";
 import * as images from "./images.ts";
 import * as level from "./level.ts";
@@ -43,6 +44,8 @@ type Entity = {
   y: number;
   width: number;
   height: number;
+  /** Where it is seen to come from, in tiles, if it has only just landed. */
+  from?: { x: number; y: number };
 
   particles: Array<Particle>;
 };
@@ -388,6 +391,12 @@ export function drawAll(
       const [movementX, movementY] = entitymovement[entity.movement];
       destX += movementX(now - entity.created);
       destY += movementY(now - entity.created);
+    }
+
+    if (entity.from) {
+      const offset = flightOffset(entity.from, entity, now - entity.created);
+      destX += offset.x * settings.tilesize;
+      destY += offset.y * settings.tilesize;
     }
 
     if (entity.eid === "local") {

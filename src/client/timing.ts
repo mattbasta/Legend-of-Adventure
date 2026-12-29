@@ -7,6 +7,7 @@ import * as hitmapping from "./hitmapping.ts";
 import * as keys from "./keys.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
+import { type Heading, steer } from "./steering.ts";
 
 const clock = new FixedStep(
   settings.stepMs,
@@ -15,7 +16,7 @@ const clock = new FixedStep(
 );
 
 function updateLocation() {
-  var avatar = entities.getLocal();
+  const avatar = entities.getLocal();
   comm.send(
     "loc",
     avatar.x.toFixed(2) +
@@ -42,6 +43,7 @@ function tick(ms: number) {
   else if (keys.keys.rightArrow) _x = 1;
   if (keys.keys.upArrow) _y = -1;
   else if (keys.keys.downArrow) _y = 1;
+  const pressed: Heading = [_x, _y];
 
   const avatar = entities.getLocal();
   let doSetCenter = false;
@@ -149,50 +151,22 @@ function tick(ms: number) {
     playerMoving = _x || _y;
   }
 
-  // If the player is moving, perform updates.
   if (playerMoving) {
     avatar.x += adjustedX;
     avatar.y += adjustedY;
-
-    if (_x !== avatar.velocity[0] || _y !== avatar.velocity[1]) {
-      avatar.velocity[0] = _x;
-      avatar.velocity[1] = _y;
-      avatar.direction[0] = Math.round(_x);
-      avatar.direction[1] = Math.round(_y);
-      const spriteDirection = entities.getSpriteDirection(
-        avatar.direction[0],
-        avatar.direction[1],
-      );
-      avatar.position = spriteDirection[1].position;
-      avatar.cycle_position = 0;
-      avatar.sprite_cycle = 0;
-      entities.draw("local");
-      updateLocation();
-    }
-
     doSetCenter = true;
-  } else if (
-    (avatar.velocity[0] || avatar.velocity[1]) &&
-    (avatar.velocity[0] || avatar.velocity[1]) !== (_x || _y)
-  ) {
-    avatar.velocity[0] = _x;
-    avatar.velocity[1] = _y;
-    // Set the avatar into the neutral standing position for the
-    // direction it is facing.
-    avatar.position = entities.getSpriteDirection(
-      avatar.direction[0],
-      avatar.direction[1],
-    )[0].position;
-    // Reset the avatar to a downward facing rest position.
-    // avatar.direction[0] = 0;
-    // avatar.direction[1] = 0;
-    // Reset any ongoing animation with the avatar.
+  }
+
+  const course = steer(avatar, pressed, [_x, _y]);
+  if (course) {
+    avatar.velocity = [...course.velocity];
+    avatar.direction = [...course.direction];
+    // Start walking on the first stride, or stand still.
+    const sprite = entities.getSpriteDirection(...course.direction);
+    avatar.position = sprite[playerMoving ? 1 : 0].position;
     avatar.sprite_cycle = 0;
     avatar.cycle_position = 0;
-    // Have the avatar redrawn.
     entities.draw("local");
-    // Send one last position update to the server indicating where the
-    // user stopped moving.
     updateLocation();
   }
 

@@ -36,8 +36,14 @@ export abstract class Pathing {
   /** A step with no particular destination. */
   abstract wander(self: PathingContext): Step | null;
 
-  /** Whether `step` is still walkable from where we are now. */
+  /** Whether a drift along `step` can carry on from where we are now. */
   abstract stepIsOpen(self: PathingContext, step: Step): boolean;
+
+  /**
+   * Where a drift that set off from `self.at`, and would have got as far as
+   * `to`, really ends up.
+   */
+  abstract confine(self: PathingContext, to: Point): Point;
 
   /** Drops any remembered route. Called when the goal changes. */
   forget(): void {}
