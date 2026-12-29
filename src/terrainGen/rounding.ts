@@ -1,272 +1,144 @@
-import { Terrain } from "../terrain.ts";
 import * as pairing from "./pairing.ts";
+import type { Tileset } from "./tilesets.ts";
+import { clamp } from "../util.ts";
 
-function isVertical(a: number, b: number, c: number, d: number) {
-  return a === c && b === d && isVerticalGradient(a, b, c, d);
+/** Ground levels or tiles in rows, as `Terrain` has them. */
+export interface Ground {
+  tiles: Uint16Array;
+  width: number;
+  height: number;
 }
 
-function isHorizontal(a: number, b: number, c: number, d: number) {
-  return a === b && c === d && isHorizontalGradient(a, b, c, d);
+/** The levels at the corners of a tile, in the order the tilesets use. */
+type Corners = [
+  topLeft: number,
+  topRight: number,
+  bottomLeft: number,
+  bottomRight: number,
+];
+
+/**
+ * Where the corners of a tile get their levels from. The level of a cell is
+ * that of the bottom right corner of its tile, which is also a corner of the
+ * three tiles next to it. Two tiles side by side therefore always agree on the
+ * edge between them.
+ *
+ * The first row and column have nothing before them, and repeat themselves.
+ */
+function cornerCells(x: number, y: number, width: number): Corners {
+  const left = Math.max(x - 1, 0);
+  const above = Math.max(y - 1, 0) * width;
+  const row = y * width;
+  return [above + left, above + x, row + left, row + x];
 }
 
-function isVerticalGradient(a: number, b: number, c: number, d: number) {
-  return a !== b && c !== d;
-}
-
-function isHorizontalGradient(a: number, b: number, c: number, d: number) {
-  return a !== c && b !== d;
-}
-
-export function round(terrain: Terrain, tileset: Record<number, number>) {
-  const {
-    height: rowCount,
-    width: colCount,
-    tiles: body,
-    height,
-    width,
-  } = terrain;
-
-  const clone = new Uint16Array(rowCount * colCount * 4);
-  for (let i = 0; i < rowCount; i++) {
-    for (let j = 0; j < colCount; j++) {
-      const val = body[i * width + j]!;
-      clone[(i * width + j) * 4] = val;
-      clone[(i * width + j) * 4 + 1] = val;
-      clone[(i * width + j) * 4 + 2] = val;
-      clone[(i * width + j) * 4 + 3] = val;
+/** The corners of the tiles that a cell is a corner of. */
+function tilesAround(x: number, y: number, { width, height }: Ground) {
+  const around: Corners[] = [];
+  for (let tileY = y; tileY <= Math.min(y + 1, height - 1); tileY++) {
+    for (let tileX = x; tileX <= Math.min(x + 1, width - 1); tileX++) {
+      around.push(cornerCells(tileX, tileY, width));
     }
   }
+  return around;
+}
 
-  for (let y = 0; y < rowCount; y++) {
-    for (let x = 0; x < colCount; x++) {
-      const val = body[y * width + x];
+/**
+ * Changes a cell here and there so that the tileset can show the ground well.
+ * The noise is smooth, so there is little to do in most regions.
+ *
+ * First, everything has to have a tile at all. Levels without art become the
+ * nearest one that has some, and cells are lowered where three levels meet in
+ * one tile, or where two patches touch at a corner and there is no tile for it.
+ *
+ * Then the slivers go. A border between two levels is mostly drawn on one of
+ * them, which leaves a few pixels of the other along the edge of the tile: its
+ * rim. Ground that is one cell wide has no tile to itself. If its level is the
+ * rim, there are only two of those thin edges to see, back to back, which looks
+ * like a whisker and not like ground. Such cells join what surrounds them.
+ */
+export function settle(ground: Ground, tileset: Tileset) {
+  const { tiles: levels, width, height } = ground;
 
-      // Weed out any single dots or vertical tips
-      if (
-        y &&
-        x &&
-        y < rowCount - 1 &&
-        x < colCount - 1 &&
-        val !== body[y * width + x - 1] &&
-        val !== body[(y - 1) * width + x] &&
-        val !== body[y * width + x + 1]
-      ) {
-        const temp = body[(y - 1) * width + x]!;
-        body[y * width + x] = temp;
-        clone[(y * width + x) * 4] = temp;
-        clone[(y * width + x) * 4 + 1] = temp;
-        clone[(y * width + x) * 4 + 2] = temp;
-        clone[(y * width + x) * 4 + 3] = temp;
-        continue;
-      }
+  const levelsAt = (corners: Corners) =>
+    corners.map((cell) => levels[cell]!) as Corners;
+  const hasTile = (corners: Corners) =>
+    pairing.pairTileset(...levelsAt(corners)) in tileset.tiles;
 
-      // Second column and up, test for horiz gradient.
-      if (x && val !== body[y * width + x - 1]) {
-        clone[(y * width + x) * 4] = body[y * width + x - 1]!;
-        clone[(y * width + x) * 4 + 2] = body[y * width + x - 1]!;
-        continue;
-      }
-
-      // Second row and down, test for vertical gradient.
-      if (
-        y &&
-        body[y * width + x] !== body[(y - 1) * width + x] &&
-        clone[((y - 1) * width + x) * 4 + 2] ===
-          clone[((y - 1) * width + x) * 4 + 3]
-      ) {
-        clone[(y * width + x) * 4] = body[(y - 1) * width + x]!;
-        clone[(y * width + x) * 4 + 1] = body[(y - 1) * width + x]!;
-      }
-    }
+  for (let i = 0; i < levels.length; i++) {
+    levels[i] = clamp(levels[i]!, tileset.lowest, tileset.highest);
   }
 
-  // Second pass, basic corner matching. Also contains an optimized version
-  // of the third pass to save resources
-
-  for (let y = 0; y < rowCount; y++) {
-    const yc = y * width;
-    for (let x = 0; x < colCount; x++) {
-      const ypx = (yc + x) * 4;
-      const ypxm1 = (yc + x - 1) * 4;
-      const ypxp1 = (yc + x + 1) * 4;
-
-      const hLeftC =
-        x &&
-        isVertical(
-          clone[ypxm1]!,
-          clone[ypxm1 + 1]!,
-          clone[ypxm1 + 2]!,
-          clone[ypxm1 + 3]!,
-        );
-      const hRightC =
-        x < colCount - 1 &&
-        isVertical(
-          clone[ypxp1]!,
-          clone[ypxp1 + 1]!,
-          clone[ypxp1 + 2]!,
-          clone[ypxp1 + 3]!,
-        );
-
-      // Optimize the third pass by squashing it into the second.
-      if (
-        isHorizontalGradient(
-          clone[ypx]!,
-          clone[ypx + 1]!,
-          clone[ypx + 2]!,
-          clone[ypx + 3]!,
-        )
-      ) {
-        if (hLeftC) {
-          if (
-            clone[ypx] === clone[ypxm1 + 1] &&
-            clone[ypx + 2] === clone[ypxm1 + 2]
-          ) {
-            clone[ypxm1 + 2] = clone[ypx + 2]!;
-            clone[ypxm1 + 3] = clone[ypx + 2]!;
-          } else if (
-            clone[ypx] === clone[ypxm1 + 2] &&
-            clone[ypx + 2] === clone[ypxm1 + 3]
-          ) {
-            clone[ypxm1] = clone[ypx + 1]!;
-            clone[ypxm1 + 1] = clone[ypx + 1]!;
-          }
+  const eachCell = (visit: (x: number, y: number) => boolean) => {
+    let changed: boolean;
+    do {
+      changed = false;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          changed = visit(x, y) || changed;
         }
+      }
+    } while (changed);
+  };
+
+  // Ends because levels only go down, and level ground always has a tile.
+  eachCell((x, y) => {
+    const corners = cornerCells(x, y, width);
+    if (hasTile(corners)) {
+      return false;
+    }
+    const lowest = Math.min(...levelsAt(corners));
+    const tooHigh = corners.filter((cell) => levels[cell]! > lowest + 1);
+    if (tooHigh.length) {
+      for (const cell of tooHigh) {
+        levels[cell] = lowest + 1;
+      }
+    } else {
+      // Two patches that touch at a corner: one of the bottom cells is high.
+      const [, , bottomLeft, bottomRight] = corners;
+      levels[bottomLeft] = lowest;
+      levels[bottomRight] = lowest;
+    }
+    return true;
+  });
+
+  // Ends because no two levels are each other's rim, not even in a roundabout
+  // way: a cell can only change so many times.
+  eachCell((x, y) => {
+    const cell = y * width + x;
+    const level = levels[cell]!;
+    const around = tilesAround(x, y, ground);
+    for (const other of tileset.rims[level] ?? []) {
+      if (!around.every((corners) => levelsAt(corners).includes(other))) {
         continue;
       }
-
-      if (
-        isVerticalGradient(
-          clone[ypx]!,
-          clone[ypx + 1]!,
-          clone[ypx + 2]!,
-          clone[ypx + 3]!,
-        )
-      ) {
-        // There is nothing for us here except pain.
-        continue;
+      levels[cell] = other;
+      if (around.every(hasTile)) {
+        return true;
       }
+      levels[cell] = level;
+    }
+    return false;
+  });
+}
 
-      const ycl = (y - 1) * width;
-      const yclpx = (ycl + x) * 4;
+/** Replaces ground levels with the tiles that show them. */
+export function round(ground: Ground, tileset: Tileset) {
+  settle(ground, tileset);
 
-      // Perform second pass transformations
-      if (!y || clone[yclpx + 2] === clone[yclpx + 3]) {
-        continue;
+  const { tiles, width, height } = ground;
+  const levels = tiles.slice();
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const corners = cornerCells(x, y, width).map(
+        (cell) => levels[cell]!,
+      ) as Corners;
+      const tile = tileset.tiles[pairing.pairTileset(...corners)];
+      if (tile === undefined) {
+        // Never fall back on the level itself. As a tile, it is another one.
+        throw new Error(`No tile for ground ${corners} at ${x}, ${y}`);
       }
-
-      if (
-        hLeftC &&
-        clone[yclpx + 2] === clone[ypxm1] &&
-        clone[yclpx + 3] === clone[ypxm1 + 3]
-      ) {
-        const temp1 = clone[yclpx + 2]!;
-        const temp2 = clone[yclpx + 3]!;
-        clone[ypx] = temp1;
-        clone[ypx + 1] = temp2;
-        clone[ypx + 2] = temp2;
-        clone[ypx + 3] = temp2;
-        clone[ypxm1 + 1] = temp1;
-        continue;
-      }
-
-      if (
-        hRightC &&
-        clone[yclpx + 2] === clone[ypxp1 + 2] &&
-        clone[yclpx + 3] === clone[ypxp1 + 1]
-      ) {
-        const temp1 = clone[yclpx + 2]!;
-        const temp2 = clone[yclpx + 3]!;
-        clone[ypx] = temp1;
-        clone[ypx + 1] = temp2;
-        clone[ypx + 2] = temp1;
-        clone[ypx + 3] = temp1;
-        clone[ypxp1] = temp2;
-      }
+      tiles[y * width + x] = tile;
     }
   }
-
-  // Third pass is done above: intersection handling.
-
-  // Fourth pass, perform final step corner matching.
-
-  for (let y = 0; y < rowCount; y++) {
-    const yc = y * width;
-    for (let x = 0; x < colCount; x++) {
-      const ycpx = (yc + x) * 4;
-
-      // Ignore corners and edges
-      if (
-        isHorizontalGradient(
-          clone[ycpx]!,
-          clone[ycpx + 1]!,
-          clone[ycpx + 2]!,
-          clone[ycpx + 3]!,
-        ) ||
-        isVerticalGradient(
-          clone[ycpx]!,
-          clone[ycpx + 1]!,
-          clone[ycpx + 2]!,
-          clone[ycpx + 3]!,
-        )
-      ) {
-        continue;
-      }
-
-      const yclpx = ((y - 1) * width + x) * 4;
-
-      if (!y || clone[yclpx + 2] === clone[yclpx + 3]) {
-        continue;
-      }
-
-      const ycpxm1 = (yc + x - 1) * 4;
-      const hLeftC = x && clone[ycpxm1 + 1] !== clone[(yc + (x - 1)) * 4 + 3];
-
-      if (
-        hLeftC &&
-        clone[ycpxm1 + 1] === clone[yclpx + 2] &&
-        clone[ycpxm1 + 3] === clone[yclpx + 3]
-      ) {
-        const temp = clone[yclpx + 3]!;
-        clone[ycpx] = clone[ycpxm1 + 1]!;
-        clone[ycpx + 1] = temp;
-        clone[ycpx + 2] = temp;
-        clone[ycpx + 3] = temp;
-        continue;
-      }
-
-      const ycpxp1 = (yc + x + 1) * 4;
-      const hRightC = x < colCount - 1 && clone[ycpxp1] !== clone[ycpxp1 + 2];
-
-      if (
-        hRightC &&
-        clone[ycpxp1] === clone[yclpx + 3] &&
-        clone[ycpxp1 + 2] === clone[yclpx + 2]
-      ) {
-        const temp = clone[yclpx + 2]!;
-        clone[ycpx] = temp;
-        clone[ycpx + 1] = clone[yclpx + 3]!;
-        clone[ycpx + 2] = temp;
-        clone[ycpx + 3] = temp;
-      }
-    }
-  }
-
-  for (let i = 0; i < rowCount; i++) {
-    for (let j = 0; j < colCount; j++) {
-      const cell0 = clone[(i * width + j) * 4]!;
-      const pairedVal = pairing.pairTileset(
-        cell0,
-        clone[(i * width + j) * 4 + 1]!,
-        clone[(i * width + j) * 4 + 2]!,
-        clone[(i * width + j) * 4 + 3]!,
-      );
-      if (pairedVal in tileset) {
-        body[i * width + j] = tileset[pairedVal]!;
-      } else {
-        body[i * width + j] = cell0;
-      }
-    }
-  }
-
-  return clone;
 }

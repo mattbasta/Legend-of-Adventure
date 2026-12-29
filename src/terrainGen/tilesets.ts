@@ -1,6 +1,20 @@
 import * as pairing from "./pairing.ts";
 
-export const FIELD = {
+/** What the art can show of a ground, which has a level in every cell. */
+export interface Tileset {
+  /** Tiles by the levels at their corners, as paired by `pairTileset`. */
+  tiles: Record<number, number>;
+  /** The levels that have art. There is no other level between them. */
+  lowest: number;
+  highest: number;
+  /**
+   * The levels that each level is the rim of: where the two meet, it is only a
+   * few pixels along the edge of the tile, and the rest shows the other level.
+   */
+  rims: Record<number, number[]>;
+}
+
+const FIELD_TILES: Record<number, number> = {
   // Dark dirt to dirt
   [pairing.pairTileset(4, 4, 4, 3)]: 45,
   [pairing.pairTileset(4, 4, 3, 3)]: 46,
@@ -15,8 +29,7 @@ export const FIELD = {
   [pairing.pairTileset(4, 3, 4, 4)]: 55,
   [pairing.pairTileset(3, 3, 4, 4)]: 56,
   [pairing.pairTileset(3, 4, 4, 4)]: 57,
-  [pairing.pairTileset(3, 4, 4, 3)]: 58,
-  [pairing.pairTileset(4, 3, 3, 4)]: 59,
+  // Tiles 58 and 59, for two patches that touch at a corner, are blank.
 
   // Dirt to grass
   [pairing.pairTileset(5, 5, 5, 4)]: 0,
@@ -84,8 +97,22 @@ export const FIELD = {
   [pairing.pairTileset(7, 8, 7, 7)]: 70,
   [pairing.pairTileset(8, 8, 7, 7)]: 71,
   [pairing.pairTileset(8, 7, 7, 7)]: 72,
-  [pairing.pairTileset(8, 7, 7, 8)]: 73,
-  [pairing.pairTileset(7, 8, 8, 7)]: 74,
+  // Tiles 73 and 74, for two patches that touch at a corner, are blank.
 
   [pairing.pairTileset(8, 8, 8, 8)]: 66,
+};
+
+export const FIELD: Tileset = {
+  tiles: FIELD_TILES,
+  // Dark dirt
+  lowest: 3,
+  // Flowers
+  highest: 8,
+  rims: {
+    // Dirt, around dark dirt
+    4: [3],
+    // Grass, around dirt and dark grass
+    5: [4, 6],
+    7: [6, 8],
+  },
 };
