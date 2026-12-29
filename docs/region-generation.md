@@ -4,11 +4,7 @@ How a region should be put together, and why. **This is a proposal.** Nothing
 here is built yet; the last three sections are the work, in order, and the
 questions that need an answer first.
 
-Line numbers are those of `master` at `97f0649`. Two branches were in flight
-when this was written and are noted where they matter:
-`claude/building-instances-ff2ee9`, which gives every building in a town its
-own floor plan, and `claude/dungeon-rooms-04ec00`, which makes only the room
-you arrive in a lobby.
+Line numbers are those of `master` at `4524bc0`.
 
 The interiors and dungeons came from the **Go** version (`terrain/` on the
 `golang` branch) and were ported line for line, which is why they read the way
@@ -26,8 +22,8 @@ they do. In **Python** an interior was a single room drawn by hand.
 | What goes on it      | an `if` chain, `src/terrain.ts:264`                   | the region type, `isTown()` and `isDungeonEntrance()`     |
 | Town                 | `generateTown`, `src/terrainGen/towns.ts:45`          | a spiral of stamps from `resources/tilesets/`, then roads |
 | Dungeon entrance     | `src/terrain.ts:266`                                  | one stamp, somewhere                                      |
-| Dungeon room         | `applyDungeon`, `src/terrainGen/dungeons.ts:197`      | a layout cached per dungeon, then drawing by coordinates  |
-| House or shop        | `generateBuildings`, `src/terrainGen/buildings.ts:44` | a 3×3 grid of rooms, then 400 lines of drawing            |
+| Dungeon room         | `applyDungeon`, `src/terrainGen/dungeons.ts:199`      | a layout cached per dungeon, then drawing by coordinates  |
+| House or shop        | `generateBuildings`, `src/terrainGen/buildings.ts:45` | a 3×3 grid of rooms, then 400 lines of drawing            |
 | Walls you can't pass | beside every draw call, or a `.hitmap` file           | whoever drew the tile                                     |
 | Portals              | `terrain.portals.add`, from three places              | a `.portals` file, the lobby loop, the dungeon room       |
 | Who lives there      | `populateEntities`, `src/regions.ts:338`              | the region type, and a scan of the finished tiles         |
@@ -49,37 +45,49 @@ is missed. The entity system solved the same problem with
 
 **Tiles are numbers, written by index.** `buildings.ts` indexes
 `terrain.tiles` by hand on 57 lines. A room's corners are 13, 8, 12 and 7
-(`:143`), its back wall is `20 + (i % 3)` and three more like it (`:167`), the
-door mat is 42, 43, 44 (`:191`), which are also the top edge of a carpet
-(`:432`), and nothing says either. `drawCarpet` is nine tile numbers and the
-offsets 3, 7, −4, −6, −8, −10 and −12 (`:429`). The shop counter is fifteen
-assignments (`:453`). A dungeon room is the coordinates 4, 9, 11, 12, 13, 16
-and 24 and the tiles 0, 1, 5, 6, 10, 11 and 15 (`dungeons.ts:206`). The
-numbers leak: `regions.ts:420` knows that 58 is a chest and 59 a pot, and
-`test/buildings.test.ts:9` knows 13, 41 and 46.
+(`:148`), its back wall is `20 + (i % 3)` and three more like it (`:172`), the
+door mat is 42, 43, 44 (`:196`), which are also the top edge of a carpet
+(`:437`), and nothing says either. `drawCarpet` is nine tile numbers and the
+offsets 3, 7, −4, −6, −8, −10 and −12 (`:434`). The shop counter is fifteen
+assignments (`:458`). A dungeon room is the coordinates 4, 9, 11, 12, 13, 16
+and 24 and the tiles 0, 1, 5, 6, 10, 11 and 15 (`dungeons.ts:208`). The
+numbers leak: `regions.ts:420` knows that 58 is a chest and 59 a pot,
+`test/buildings.test.ts:9` knows 13, 41 and 46, and
+`test/floorPlans.test.ts:11` has its own copy of the room sizes.
 
-**The same grid is walked three times.** Rooms (`buildings.ts:132`), hallways
-(`:232`) and windows (`:403`) each loop over the 3×3 grid and work out `rx`
+**The same grid is walked three times.** Rooms (`buildings.ts:137`), hallways
+(`:237`) and windows (`:408`) each loop over the 3×3 grid and work out `rx`
 and `ry` again. The back wall is drawn by two copies of the same four lines
-(`:167` and `:298`). The hallway to the right is 95 lines (`:241`), in
+(`:172` and `:303`). The hallway to the right is 95 lines (`:246`), in
 half-tile coordinates that count on `| 0` to land on a cell, and the one going
-down ends in `VERT_HALLWAYSIZE_HEIGHT + 2 + 4` (`:382`).
+down ends in `VERT_HALLWAYSIZE_HEIGHT + 2 + 4` (`:387`).
 
 **The generator reads its own output to find out what it did.** Crates and
 pots go where `terrain.tiles[...] === 1`, and a doorway is told from a wall by
-looking at the tiles either side (`:474`–`:516`). Chests are thrown at the
-room until one lands on a 1 (`:524`). That is why furnishing happens inside
-the hallway loop (`:393`): it has to wait for the hallways to be floor. It is
-also why a chest could close off a doorway, which the building-instances
-branch patches with one more constant.
+looking at the tiles either side (`:479`–`:521`). Chests are thrown at the
+room until one lands on a 1 (`:533`). That is why furnishing happens inside
+the hallway loop (`:398`): it has to wait for the hallways to be floor.
+
+**Nothing can say that every room has to be reachable.** A doorway is floor
+like any other, so a chest could land in one and close a room off. The fix is
+a column that chests stay out of (`STORAGE_ROOM_CLEAR_COLUMN`, `:26`). The
+layout rules could fill a corner room with no room beside it; the fix is a
+changed coordinate (`:108`). Both keep one rule, that you can walk from the
+front door to every room, and the generator has nowhere to state it.
+`test/floorPlans.test.ts:100` checks it from outside, by flooding the hitmap
+of a thousand buildings. Dungeons have the same gap and it is open: a cell
+that was never joined to the level has no passages out, so it counts as a
+dead end (`dungeons.ts:173`) and can be given the stairs down. In 2,000
+dungeons that is 195 of 1,304 stairwells, about 15%, which nobody can walk
+to. It is on the board as "Some dungeon stairwells can't be reached on foot".
 
 **Order is the contract.** Whether a room gets a carpet is a dice roll in the
-middle of the room loop (`:223`). Move a line, or draw rooms in another order,
+middle of the room loop (`:228`). Move a line, or draw rooms in another order,
 and every room after it changes. Nothing marks which lines are safe to move.
 
 **Portals are side effects, addressed by strings.** A portal is appended to
-`terrain.portals` from wherever the door happened to be drawn (`:212`,
-`dungeons.ts:238`, `featureTiles.ts:62`). Its target is `".."`, `"."` or
+`terrain.portals` from wherever the door happened to be drawn (`:217`,
+`dungeons.ts:240`, `featureTiles.ts:62`). Its target is `".."`, `"."` or
 `"house:0:0:I"`, and `:I` becomes the number of portals the terrain has so far
 (`featureTiles.ts:56`), so a building's identity is a count of something else.
 Where you arrive is the business of the wrong side: `house.portals` says
@@ -99,29 +107,32 @@ breaks, the other two stay, and there is an unseen wall where it stood.
 
 **One stream of dice, and it is shared.** The population of a field is seeded
 exactly like its town (`regions.ts:339`, `towns.ts:53`), so the two are drawn
-from the same numbers. Inside a building `x` and `y` are always 0, so the
-people in house 3 are the same roll in every town. Dungeon rooms seed their
-cracks, statues and monsters by room coordinates alone (`dungeons.ts:256`),
+from the same numbers. A building's floor plan is seeded by its town and its
+instance (`buildings.ts:54`), but the people in it by the instance alone, as
+`x` and `y` are always 0 indoors: house 3 is the same roll in every town.
+Dungeon rooms seed their
+cracks, statues and monsters by room coordinates alone (`dungeons.ts:258`),
 so the room at (0, 0) of every dungeon in the world rolls alike.
 
 **Things are chosen and never built.** Six houses in ten and seven shops in
-ten roll a stairs room (`buildings.ts:106`). It gets no stairs and no portal,
+ten roll a stairs room (`buildings.ts:111`). It gets no stairs and no portal,
 only no windows, and in a house it can be the room with the front door. Dungeon rooms
-are typed treasure, boss and angel (`dungeons.ts:177`), and nothing reads the
-type. `RoomType.Storage` and `RoomType.Bed` are one value (`buildings.ts:14`,
-as in Go), so 240 of 300 sampled houses have shop chests and none has a bed.
+are typed treasure, mob drop, boss and angel (`dungeons.ts:126`, `:179`), and
+nothing reads the type. `RoomType.Storage` and `RoomType.Bed` are one value
+(`buildings.ts:14`, as in Go), so 230 of 300 sampled houses have shop chests
+and none has a bed.
 The interiors tileset has a staircase, a bed and a cabinet that nothing draws.
 
 **The tests have to copy the generator.** `Terrain` takes a whole `Region` to
-read five fields of it, so `test/golden.test.ts:32` fakes one with
-`as unknown as Region` and copies `isTownPos` and `isDungeonPos` (`:16`),
-which are private to `regions.ts`. The snapshots pin tiles, hitmap and
+read five fields of it, so `test/golden.test.ts:33` fakes one with
+`as unknown as Region`, as two newer tests do, and copies `isTownPos` and
+`isDungeonPos` (`:16`), which are private to `regions.ts`. The snapshots pin tiles, hitmap and
 portals. Who lives in a region is pinned by nothing, and there is one house
 and one shop.
 
 **Rooms outside a dungeon's layout are not refused.** Past the right or
 bottom edge `applyDungeon` returns early and leaves 28×28 tiles of open floor;
-past the left or top it throws (`dungeons.ts:201`). Only a teleport gets
+past the left or top it throws (`dungeons.ts:203`). Only a teleport gets
 there today.
 
 ## What the design has to be good for
@@ -139,6 +150,9 @@ Beyond clearing the list above:
   grid of numbers.
 - **Edge rounding** was just reworked. It should be a pass that the rest of
   the pipeline calls, unchanged.
+- **Rules that can be stated.** "Every room and every portal can be walked to
+  from every way in" should be written once and hold for every region, not
+  kept by a constant here and a coordinate there.
 - **Determinism.** A region is a function of its address. The golden
   snapshots should survive every step that is not meant to change the world.
 
@@ -149,7 +163,7 @@ The sketches lean on small helpers that do not exist yet, such as `rng.pick`.
 Today the two cases are this, and the second is in two files:
 
 ```ts
-// src/terrainGen/buildings.ts:429
+// src/terrainGen/buildings.ts:434
 function drawCarpet(terrain: Terrain, x: number, y: number) {
   terrain.fillArea(x + 3, y + 7, ROOMSIZE_WIDTH - 6, ROOMSIZE_HEIGHT - 10, 48);
   terrain.tiles[(y + 7) * terrain.width + x + 3] = 42;
@@ -157,10 +171,13 @@ function drawCarpet(terrain: Terrain, x: number, y: number) {
   // …two more corners and four edges
 }
 
-// src/terrainGen/buildings.ts:518
+// src/terrainGen/buildings.ts:523
 const chestX = r.range(0, ROOMSIZE_WIDTH - 1);
 const chestY = r.range(0, ROOMSIZE_HEIGHT - 5);
-if (terrain.tiles[(chestY + y) * terrain.width + chestX + x] !== 1) {
+if (
+  chestX === STORAGE_ROOM_CLEAR_COLUMN ||
+  terrain.tiles[(chestY + y) * terrain.width + chestX + x] !== 1
+) {
   i--;
   continue;
 }
@@ -277,6 +294,7 @@ const DUNGEON_ROOMS = {
   lobby: [cracks, wayOut],
   stairwell: [cracks, wayDown],
   treasure: [cracks, hoard],
+  mobDrop: [cracks, ambush],
   boss: [cracks, bossAndItsGuards],
   angel: [cracks, angel],
 } satisfies Record<DungeonRoomType, Furnisher[]>;
@@ -340,6 +358,7 @@ change on the first day, with nothing to compare against.
 | Something to ask what a region contains      | no               | the plan                 | the picture, per prefab  |
 | An upstairs                                  | hard-coded twice | a second floor in a plan | a second set of pictures |
 | Dice independent of order                    | no               | yes                      | yes                      |
+| Reachability stated once and checked         | no               | on the plan              | per prefab, by eye       |
 | Snapshots identical while migrating          | every step       | until two marked steps   | no                       |
 | Cost                                         | small            | medium                   | medium, then per room    |
 
@@ -359,14 +378,18 @@ The reasons, in order of weight:
    An AI-driven player needs "a shop, a counter, a door to the south, three
    chests in the back room". A structured level message can carry it. A
    renderer can draw from it. Under A each of those learns tile numbers.
-3. **A building with floors, and a dungeon level, are bigger than a region.**
+3. **A rule can be checked on a plan.** The last two fixes to buildings both
+   kept rooms reachable, each by hand, and the same fault is still open in
+   dungeons. A plan lists its spaces and the doorways between them, so the
+   rule is a function that runs on every plan in the tests.
+4. **A building with floors, and a dungeon level, are bigger than a region.**
    `getDungeonLayout` already knows this: it plans a whole level once and
    every room is cut from it. That is B in embryo, and the stairs need the
    same thing.
-4. **A is not an alternative so much as the first third of B.** The themes
+5. **A is not an alternative so much as the first third of B.** The themes
    and the canvas are what B's builder draws with. Doing A first is how the
    migration starts, and it could stop there and still have been worth it.
-5. **C is right about set pieces and wrong as a rule.** Town buildings stay
+6. **C is right about set pieces and wrong as a rule.** Town buildings stay
    prefabs. The counter probably becomes one.
 
 ### Layers
@@ -414,6 +437,13 @@ const RECIPES = {
 interface RegionPlan {
   ground: Ground; // noise for a field, one material otherwise
   spaces: Space[];
+  doorways: Doorway[];
+}
+
+/** Where two spaces meet. Nothing may stand in one. */
+interface Doorway {
+  between: [SpaceId, SpaceId];
+  cells: Rect;
 }
 
 interface Space {
@@ -516,8 +546,8 @@ export const INTERIORS = {
 } satisfies Theme;
 ```
 
-`walkable` is there because **the hitmap follows from the tiles**. Across 200
-generated houses, 200 shops and 200 dungeon entrance rooms, no tile is solid
+`walkable` is there because **the hitmap follows from the tiles**. Across 300
+generated houses, 300 shops and 806 dungeon rooms of every type, no tile is solid
 in one place and open in another. Indoors and underground the hitmap can be
 worked out from what was drawn and need not be drawn a second time beside it.
 Town prefabs keep their own `.hitmap`, since a roof is one picture cut into
@@ -566,6 +596,30 @@ A floor is a region. The stairs room has the same cell on both, and its
 `stairs` fixture leads to the sibling above or below. With that, an upstairs
 is the `staircase` furnisher, a rule for which rooms the second floor has,
 and the eight stair tiles the art already has.
+
+### Checks
+
+A plan can be wrong in ways that are hard to see in tiles, so there is one
+function that says what is wrong with one:
+
+```ts
+/** Everything wrong with a plan. Empty for a good one. */
+function check(plan: RegionPlan): Problem[];
+```
+
+- Every space can be reached from every way in, through the doorways.
+- Nothing stands in a doorway, and no two solid fixtures share a cell.
+- Every portal is on floor that can be reached.
+
+Structures get the same: the stairs down are in a room that is joined to the
+level. The tests run it over a few thousand addresses, and the server can run
+it on every plan it makes while in development.
+
+This is where the rule about reachability lives. A furnisher asks its room
+for free cells, and a doorway is never one, which is what
+`STORAGE_ROOM_CLEAR_COLUMN` stands in for today. The flood of the finished
+hitmap in `test/floorPlans.test.ts` stays as a check on the builder: that what
+was built is what was planned.
 
 ### What it costs
 
@@ -618,6 +672,12 @@ look.
 Step 10 goes before any new content on purpose. After it, a new fixture
 changes its own room and nothing else.
 
+`check` arrives with the plans, in steps 6 to 8. It fails on today's dungeon
+levels, so "Some dungeon stairwells can't be reached on foot" is fixed before
+step 6 or with it. That fix moves the stairs to another room of a level, and
+the room in the dungeon snapshot is an entrance, so the snapshot should not
+change.
+
 ## Proposed board items
 
 In order. S is a few hours, M is one session, L is more than one.
@@ -649,13 +709,15 @@ In order. S is a few hours, M is one session, L is more than one.
    the same order, so the files from item 1 do not change.
 6. **Plan, then build: dungeon rooms** (M, after 3 and 4). The smallest
    recipe, and so the one that introduces `RegionPlan`, `Space`, `Fixture`,
-   `FIXTURES` and `build`. A room's type picks a list of furnishers.
+   `FIXTURES`, `build` and `check`. A room's type picks a list of furnishers,
+   and a level is checked for rooms that cannot be reached. Needs "Some
+   dungeon stairwells can't be reached on foot" fixed first, or does it.
    Differential test; snapshots identical.
 7. **Plan, then build: building interiors** (L, after 6). `planBuilding`
    returns one floor of rooms and hallways. Rooms are lists of furnishers
    that ask the room for free cells. The three loops over the grid become
-   one plan. Differential test over several hundred buildings; snapshots
-   identical.
+   one plan, with its doorways listed and checked. Differential test over
+   several hundred buildings; snapshots identical.
 8. **Plan, then build: fields and towns** (M, after 6; beside 7). The town
    spiral returns plots and roads and does not draw. Plots number their own
    buildings. The dungeon entrance is a stamp fixture. Ground levels are
@@ -667,14 +729,15 @@ In order. S is a few hours, M is one session, L is more than one.
    change; tiles and hitmaps do not.
 10. **Seeds that split by name** (S to write, M to review; after 5, 7 and
     8). Every region's seed comes from its whole address, and every room and
-    decision takes a named child. Ends the shared streams. Every snapshot
-    but the plain field changes, once, and wants looking at in the browser.
+    decision takes a named child. Ends the shared streams, and furnishers
+    stop copying the old order: doorways are kept clear by asking, and
+    `STORAGE_ROOM_CLEAR_COLUMN` goes. Every snapshot but the plain field
+    changes, once, and wants looking at in the browser.
 11. **An upstairs** (M, after 9 and 10). A second floor in `BuildingPlan`,
     the `staircase` furnisher, and the stair tiles that are already in the
     art. Decide first how a floor is addressed (see the questions).
 12. **Furnish the dungeon's special rooms** (M, after 10). Treasure, boss,
-    mob drop and angel rooms get what their names say. Builds on
-    `claude/dungeon-rooms-04ec00`.
+    mob drop and angel rooms get what their names say.
 13. **Beds in bedrooms, chests in storage** (S, after 10). Gives `Bed` and
     `Storage` their own values. Settles the existing item "Confirm storage
     rooms should be bedrooms".
@@ -688,9 +751,9 @@ In order. S is a few hours, M is one session, L is more than one.
     way: the chest's hitmap bit outlives the chest. Needs a way to tell
     clients that the hitmap changed.
 
-The existing item "Guard the dungeon stairwell against having no rooms" is
-best done inside item 6, and "Modular region and room generation" is this
-document.
+Two existing items are best done inside item 6, or just before it: "Guard the
+dungeon stairwell against having no rooms" and "Some dungeon stairwells can't
+be reached on foot". "Modular region and room generation" is this document.
 
 ## Open questions
 
