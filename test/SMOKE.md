@@ -78,6 +78,8 @@ both consoles open; neither should show an error.
 
 - [ ] Each sees the other, labelled "Player", walking when they walk and facing
       the way they last went
+- [ ] Reload in a town: nobody looks like a player, not even soldiers and others
+      who have yet to move
 - [ ] Walk left and stop, then reload the other tab: still facing left
 - [ ] `/nam Alice`: the new name shows in the other tab, also after a reload
 - [ ] Stand next to each other and swing: the other one bleeds and loses a heart

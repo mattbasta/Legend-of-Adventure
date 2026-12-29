@@ -180,8 +180,9 @@ export function register(
     clip: false,
     composite: null,
     particles: [],
-    ...props,
+    // Only defaults: a villager is an avatar too, but has its own image.
     ...(proto && settings.entityPrototypes[proto]),
+    ...props,
 
     canvas: document.createElement("canvas"),
   };
