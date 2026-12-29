@@ -4,6 +4,8 @@ import * as assert from "assert";
 import { Animat } from "../src/entities/animat.ts";
 import { Inert } from "../src/entities/components/dispositions/inert.ts";
 import { Item, ITEM_DESPAWN_MS, ITEM_SIZE } from "../src/entities/item.ts";
+import { Chest } from "../src/entities/props/chest.ts";
+import { Pot } from "../src/entities/props/pot.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
 import { Event, EventType } from "../src/events.ts";
@@ -247,6 +249,25 @@ describe("where an item came from", () => {
       x: 50.5 - ITEM_SIZE / 2,
       y: 49.5 + ITEM_SIZE / 2,
     });
+  });
+
+  it("is the middle of the chest or pot it was in", () => {
+    const from = { x: 50.5 - ITEM_SIZE / 2, y: 49.5 + ITEM_SIZE / 2 };
+    const blow = new Event(EventType.DIRECT_ATTACK, "50.5 49.5 null", {
+      eid: "p1",
+    });
+
+    const chestRegion = new FakeRegion();
+    chestRegion.place(new Chest(chestRegion), 50, 50).give("f5");
+    chestRegion.broadcast(blow);
+    chestRegion.tick();
+    assert.deepStrictEqual(announced(chestRegion)[0].from, from);
+
+    const potRegion = new FakeRegion();
+    potRegion.place(new Pot(potRegion, 0), 50, 50).hide({ item: "f5" });
+    potRegion.broadcast(blow);
+    potRegion.tick();
+    assert.deepStrictEqual(announced(potRegion)[0].from, from);
   });
 });
 

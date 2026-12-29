@@ -1,6 +1,6 @@
 import { Inventory } from "../../inventory.ts";
 import { EntityType } from "../../types.ts";
-import { checkItemCode, Item } from "../item.ts";
+import { checkItemCode, insideOf, Item } from "../item.ts";
 import { Prop } from "../prop.ts";
 import type { EntityDescription, Point } from "../types.ts";
 
@@ -46,7 +46,8 @@ export class Chest extends Prop {
       // faces down. That also keeps the item out of the chest's own footprint.
       // The jitter stops a chest's worth of items landing in one exact stack.
       const jitter = (this.rng.uniform() - 0.5) * DROP_SPREAD;
-      Item.drop(this.host, code, this.x + jitter, this.y + 1);
+      const x = this.x + jitter;
+      Item.drop(this.host, code, x, this.y + 1, insideOf(this));
     }
     if (this.contents.numItems() === 0) {
       this.shatter("chest_smash");
