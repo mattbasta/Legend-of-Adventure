@@ -28,8 +28,7 @@ Run before landing each phase. Start the server with `npm run dev` (set `PORT` i
 
 ## New entity tree
 
-Open one browser tab on its own: a second player is a known cause of console
-errors. `T` opens chat, where the commands go.
+`T` opens chat, where the commands go.
 
 - [ ] `/tel 40 40`, `/spn sheep`: it wanders, bounces only while moving, and
       bleats within 20 seconds
@@ -72,6 +71,19 @@ second and a half. For open ground with nothing else about, use
 - [ ] Hold a direction through a house door and out again: you keep walking on
       the other side, and are not thrown back through
 
+## Two players
+
+Open the game in two tabs, side by side: browsers slow hidden tabs down. Keep
+both consoles open; neither should show an error.
+
+- [ ] Each sees the other, labelled "Player", walking when they walk and facing
+      the way they last went
+- [ ] Walk left and stop, then reload the other tab: still facing left
+- [ ] `/nam Alice`: the new name shows in the other tab, also after a reload
+- [ ] Stand next to each other and swing: the other one bleeds and loses a heart
+- [ ] `/tel 40 40`: gone from one spot and standing at the other
+- [ ] Go through a door, or close the tab: gone from the other's screen
+
 ## Town species and the death waker
 
 Same open ground, and `/god on` for anything to do with guards or zombies.
@@ -104,6 +116,10 @@ Same open ground, and `/god on` for anything to do with guards or zombies.
       the game does not freeze
 - [ ] `/hea 0` in the spawn region: burst, "You have died.", full health again,
       and you can still move
+- [ ] `/tel 24 20 overworld,field:3:7`, `/spn wolf`, and let it bite you ten
+      times: you wake up in the spawn town with full health and empty pockets.
+      Go back, and what you carried lies where you fell
+- [ ] The same with `/god on`: health runs out, and you carry on
 - [ ] `/god on`, `/hea 0`, `/god off`: you survive, with one heart
 - [ ] `/giv p3` adds a potion; `/giv nonsense` is refused
 - [ ] `/efx flip` turns you upside down until `/efc`

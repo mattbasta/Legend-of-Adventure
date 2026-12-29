@@ -1,12 +1,42 @@
-import type * as websocket from "ws";
+import type { WebSocket } from "ws";
 
+import {
+  type CheatTarget,
+  handleCheat,
+  type TeleportResult,
+} from "../cheats.ts";
+import { Event, EventType } from "../events.ts";
+import { Inventory, type ItemUser } from "../inventory.ts";
+import { type ClientCommand, parseClientCommand } from "../protocol.ts";
+import { getRegion, getRegionData, type Region } from "../regions.ts";
+import { RegionType, WorldType } from "../terrainGen/constants.ts";
 import { EntityType } from "../types.ts";
+import { absurd, clamp } from "../util.ts";
+import { entityUpdateBody } from "../wire.ts";
 import { Animat } from "./animat.ts";
 import { Inert } from "./components/dispositions/inert.ts";
-import type { AttackEvent, EntityHost, SpeciesTraits, Step } from "./types.ts";
+import type { TaskId } from "./entity.ts";
+import type {
+  EntityDescription,
+  Point,
+  RegionView,
+  SpeciesTraits,
+} from "./types.ts";
 
 export const MAX_HEALTH = 100;
+/** One heart on the client; any less barely shows. */
+const REVIVED_HEALTH = 10;
+export const PLAYER_INVENTORY_SIZE = 5;
+/** In tiles per millisecond, the same as the client moves itself. */
 export const PLAYER_SPEED = 0.0075;
+
+const STARTING_ITEMS = ["wsw.sharp.12", "f5", "f5"];
+
+/** Where the dead wake up, in the spawn region. */
+const RESPAWN_POINT: Point = { x: 50, y: 50 };
+
+/** The odds, each tick, that somebody in god mode gives off a sparkle. */
+const SPARKLE_ODDS = 1 / 3;
 
 /**
  * The player's traits exist so Animat has something to read; the disposition
@@ -22,6 +52,10 @@ const PLAYER: SpeciesTraits = {
   disposition: new Inert(),
 };
 
+/** Always a valid ID, so there is always a region. */
+const spawnRegion = (): Region =>
+  getRegion(WorldType.Overworld, RegionType.Field, 0, 0)!;
+
 /**
  * A connected player.
  *
@@ -29,10 +63,22 @@ const PLAYER: SpeciesTraits = {
  * and vitals — but its decisions arrive over a socket, so it carries an
  * InertBehavior (Animat's default) and never gains an Attention or a Pathing
  * that could act on its behalf.
+ *
+ * Its own client calls it "local" rather than by its eid, and is told about it
+ * directly: broadcasts skip whoever they come from.
  */
-export class Player extends Animat {
-  readonly ws: websocket.WebSocket;
-  name = "Player";
+export class Player extends Animat implements CheatTarget, ItemUser {
+  /** Players change regions, so they need more of theirs than most. */
+  declare host: Region;
+
+  private readonly ws: WebSocket;
+  readonly inventory = new Inventory(this, PLAYER_INVENTORY_SIZE);
+  private name = "Player";
+
+  /** Where to come out again, one for each portal gone through. */
+  private readonly entrances: Point[] = [];
+  /** The end of whatever effect we are under, if it is going to have one. */
+  private effectEnd: TaskId | null = null;
 
   override get type(): EntityType {
     return EntityType.player;
@@ -42,46 +88,426 @@ export class Player extends Animat {
     return PLAYER;
   }
 
-  constructor(host: EntityHost, connection: websocket.WebSocket) {
-    super(host);
+  constructor(connection: WebSocket) {
+    super(spawnRegion());
     this.ws = connection;
 
-    // TODO: protocol wiring lives in src/player.ts today — inbound command
-    // parsing (parseClientCommand), portals, inventory, level frames. Move it
-    // here once the region exposes an EntityHost.
+    // The client starts itself in the middle of the first level and reports
+    // nothing until it moves, so start from the same place.
+    this.x = this.region.width / 2;
+    this.y = this.region.height / 2;
+
+    connection.on("message", this.onMessage);
+    connection.on("close", () => this.remove());
+
+    this.send("haldo");
+    for (const code of STARTING_ITEMS) {
+      this.inventory.give(code);
+    }
+    this.region.add(this);
+    this.send(`lev${this.region}`);
   }
 
-  /**
-   * Movement is client-authoritative: the client integrates and reports, and
-   * the server validates. Everything else about the tick still applies.
-   */
-  protected override integrate(_now: number): void {}
+  get region(): Region {
+    return this.host;
+  }
 
-  /** Applied from a validated `loc` frame rather than integrated. */
-  moveTo(x: number, y: number, velocity: Step, direction: Step): void {
+  get health(): number {
+    return this.vitals.health;
+  }
+
+  // ----- from the client --------------------------------------------------
+
+  private readonly onMessage = (message: Buffer, isBinary: boolean): void => {
+    if (isBinary) {
+      return;
+    }
+
+    const parsed = parseClientCommand(message.toString("utf-8"));
+    if (!parsed) {
+      return;
+    }
+    if (!parsed.ok) {
+      // Well-formed bodies are the client's job; anything else is either a
+      // bug or a cheat attempt.
+      this.log.warn(
+        { cmd: parsed.cmd, issues: parsed.error.issues },
+        "rejected malformed client command",
+      );
+      return;
+    }
+    this.obey(parsed.command);
+  };
+
+  private obey(command: ClientCommand): void {
+    switch (command.cmd) {
+      case "cyc":
+        this.inventory.cycle(command.body);
+        return;
+
+      case "cha":
+        if (!handleCheat(command.body, this)) {
+          this.emit(EventType.CHAT, `${this.x} ${this.y}\n${command.body}`);
+        }
+        return;
+
+      case "loc":
+        this.moveTo(command.body);
+        return;
+
+      case "use":
+        this.inventory.use(command.body, this);
+        return;
+
+      case "dro":
+        this.inventory.drop(this);
+        return;
+
+      case "lev":
+        this.slideTo(command.body);
+        return;
+
+      default:
+        absurd(command);
+    }
+  }
+
+  /** Movement is client-authoritative: the client reports, and we validate. */
+  private moveTo({
+    x,
+    y,
+    velX,
+    velY,
+    dirX,
+    dirY,
+  }: Extract<ClientCommand, { cmd: "loc" }>["body"]): void {
+    // TODO: do more cheat testing here
+    if (x < 0 || x > this.region.width || y < 0 || y > this.region.height) {
+      this.log.warn("player attempted to exceed bounds of the level");
+      return;
+    }
+
     this.x = x;
     this.y = y;
-    this.movement.velX = velocity[0];
-    this.movement.velY = velocity[1];
-    this.movement.dirX = direction[0];
-    this.movement.dirY = direction[1];
+    this.movement.adopt([velX, velY], [dirX, dirY]);
     this.movement.discardElapsed(this.clock());
     this.broadcastLocation();
   }
 
-  protected override onAttack(events: readonly AttackEvent[]): void {
-    super.onAttack(events);
-    this.send(`hea${this.vitals.health}`);
+  /** Walks off the edge of one region and into the one beside it. */
+  private slideTo({ x, y }: Point): void {
+    const { parentID, type } = this.region;
+    const dx = Math.abs(this.region.x - x);
+    const dy = Math.abs(this.region.y - y);
+    if (dx > 1 || dy > 1 || (dx && dy)) {
+      return;
+    }
+    this.sendToLocation(parentID, type, x, y, this);
   }
 
+  // ----- to the client ----------------------------------------------------
+
+  private send(data: string): void {
+    this.ws.send(data);
+  }
+
+  /** Tells our own client something that nobody else gets to hear. */
+  private tell<T extends EventType>(event: Event<T>): void {
+    this.send(event.toString());
+  }
+
+  /** What reaches us, our client gets to see. */
+  override receive(event: Event): void {
+    if (this.gone) {
+      return;
+    }
+    super.receive(event);
+    // Clients have no use for blows, only for what comes of them.
+    if (event.type !== EventType.DIRECT_ATTACK) {
+      this.tell(event);
+    }
+  }
+
+  private sendHealth(): void {
+    this.send(`hea${this.health}`);
+  }
+
+  updateInventory(): void {
+    const { slots, counts } = this.inventory;
+    this.send(
+      `inv${slots.map((code, i) => `${i}:${code}:${counts[i]}`).join("\n")}`,
+    );
+  }
+
+  /** `spec` is `<x> <y> <macro> <repeat>`, relative to where we stand. */
+  showParticles(spec: string): void {
+    this.tell(new Event(EventType.PARTICLE_MACRO, `${spec} local`));
+    this.emit(EventType.PARTICLE_MACRO, `${spec} ${this.eid}`);
+  }
+
+  // ----- each tick --------------------------------------------------------
+
+  override tick(now: number, view: RegionView): void {
+    const { region } = this;
+    super.tick(now, view);
+    if (this.gone || this.region !== region) {
+      // The latter if we died of something, and woke up elsewhere.
+      return;
+    }
+
+    if (this.vitals.immortal && this.rng.uniform() < SPARKLE_ODDS) {
+      this.showParticles("0.5 -0.5 godmode 3");
+    }
+    this.checkPortals();
+  }
+
+  /**
+   * Clients report where they are only when they turn or stop. In between we
+   * keep up by walking on at the same speed, and need not look for walls:
+   * a client that runs into one stops, and says so.
+   */
+  protected override integrate(now: number): void {
+    const { x, y } = this.movement.travel(now, this);
+    this.x = clamp(x, 0, this.region.width);
+    this.y = clamp(y, 0, this.region.height);
+  }
+
+  private checkPortals(): void {
+    for (const portal of this.region.terrain.portals) {
+      if (!portal.collidingWithEntity(this)) {
+        continue;
+      }
+
+      this.log.debug("in contact with portal");
+      const here = { x: this.x, y: this.y };
+      let destination = { x: portal.destX, y: portal.destY };
+      let target: string;
+
+      if (portal.target === "..") {
+        target = this.region.parentID;
+        // There is none when the player got here by teleporting; the portal's
+        // own destination has to do.
+        const entrance = this.entrances.pop();
+        if (entrance) {
+          destination = { x: entrance.x, y: entrance.y + 1 };
+        }
+      } else if (portal.target === ".") {
+        target = this.region.id;
+        this.entrances.pop();
+        this.entrances.push(here);
+      } else {
+        target = `${this.region.id},${portal.target}`;
+        this.entrances.push(here);
+      }
+
+      this.sendToLocation(...getRegionData(target), destination);
+      return;
+    }
+  }
+
+  // ----- getting about ----------------------------------------------------
+
+  private sendToLocation(
+    parentID: string,
+    type: RegionType,
+    x: number,
+    y: number,
+    destination: Point,
+  ): void {
+    const region = getRegion(parentID, type, x, y);
+    if (region) {
+      this.enter(region, destination);
+      return;
+    }
+    this.log.error(
+      { parentID, type, x, y },
+      "requested region that does not exist",
+    );
+    // The client may already be waiting for a level, so show it this one.
+    this.enter(this.region, this);
+  }
+
+  /** Puts us somewhere else, be it in this region or in another. */
+  private enter(region: Region, { x, y }: Point): void {
+    // Makes the client forget every entity it knows and wait for a level, so
+    // it always has to be followed by both.
+    this.send("flv");
+
+    const staying = region === this.region;
+    if (!staying) {
+      // Not `this.remove()`, which is for good.
+      this.region.remove(this);
+      // Blows struck back there have missed us.
+      this.inbox.clear();
+      this.host = region;
+    }
+
+    this.x = x;
+    this.y = y;
+    this.movement.discardElapsed(this.clock());
+
+    if (staying) {
+      this.broadcastLocation();
+      region.introduce(this);
+    } else {
+      region.add(this);
+    }
+
+    this.send(`epuevt:local\n${JSON.stringify({ x, y })}`);
+    this.send(`lev${region}`);
+  }
+
+  // ----- health -----------------------------------------------------------
+
+  protected override onHurt(): void {
+    super.onHurt();
+    this.tell(
+      new Event(
+        EventType.PARTICLE_MACRO,
+        `0.5 0 ${this.traits.hurtParticle} 5 local`,
+      ),
+    );
+    this.sendHealth();
+  }
+
+  heal(amount: number): boolean {
+    if (this.vitals.full) {
+      return false;
+    }
+    this.vitals.heal(amount);
+    this.sendHealth();
+    return true;
+  }
+
+  /**
+   * Players wake up in the spawn region rather than being removed. That is why
+   * there is no DEATH event, upon which clients would remove them.
+   */
   override die(): void {
-    // Players respawn rather than being removed.
-    // TODO: drop inventory, teleport to the spawn region, restore health.
+    this.log.debug("died");
+    this.emit(EventType.PARTICLE_MACRO, `${this.x} ${this.y} deathflake 25`);
+    this.dropItems(this.inventory.takeAll());
+
+    this.entrances.length = 0;
+    this.enter(spawnRegion(), RESPAWN_POINT);
     this.vitals.restore();
     this.send("dea");
+    this.sendHealth();
   }
 
-  send(data: string): void {
-    this.ws.send(data);
+  setEffect(effect: string, ms: number): void {
+    this.showEffect(effect);
+    this.effectEnd = this.schedule(() => this.clearEffect(), ms);
+  }
+
+  // ----- what others see --------------------------------------------------
+
+  override describe(): EntityDescription {
+    return { ...super.describe(), nametag: this.name };
+  }
+
+  /** Only where we are, or every step would undo what `/epu` has changed. */
+  protected override locationUpdate(): object {
+    const { velX, velY, dirX, dirY } = this.movement;
+    return {
+      x: this.x,
+      y: this.y,
+      velocity: [velX, velY],
+      direction: [dirX, dirY],
+    };
+  }
+
+  /** Patches this player's entity on every client, including its own. */
+  private sendPropertyUpdate(update: Record<string, string>): void {
+    this.emit(
+      EventType.ENTITY_UPDATE,
+      entityUpdateBody(update, this.x, this.y),
+    );
+    this.send(`epuevt:local\n${JSON.stringify(update)}`);
+  }
+
+  // ----- CheatTarget ------------------------------------------------------
+
+  reply(message: string): void {
+    // Clients drop chat from too far away, so it has to come from here.
+    this.tell(new Event(EventType.CHAT, `${this.x} ${this.y}\n${message}`));
+  }
+
+  setHealth(health: number): void {
+    this.vitals.set(health);
+    if (this.vitals.dead) {
+      this.die();
+      return;
+    }
+    this.sendHealth();
+  }
+
+  setInvulnerable(invulnerable: boolean): void {
+    this.vitals.immortal = invulnerable;
+    // Damage still counts while invulnerable, it just cannot kill. Without
+    // this, a player at zero would be mortal again but never have died.
+    if (this.vitals.dead) {
+      this.setHealth(REVIVED_HEALTH);
+    }
+  }
+
+  giveItem(itemCode: string): number | null {
+    const [, slot] = this.inventory.give(itemCode);
+    return slot;
+  }
+
+  override pickUp(itemCode: string): boolean {
+    return this.giveItem(itemCode) !== null;
+  }
+
+  teleport(
+    x: number,
+    y: number,
+    regionID: string = this.region.id,
+  ): TeleportResult {
+    const target = getRegion(...getRegionData(regionID));
+    if (!target) {
+      return "unknown-region";
+    }
+    if (x > target.width || y > target.height) {
+      if (target !== this.region) {
+        // Looking the region up cancelled any pending cleanup. Nobody is
+        // going in after all, so let its next tick schedule another.
+        target.cleanup = null;
+      }
+      return "out-of-bounds";
+    }
+
+    const { dirX, dirY } = this.movement;
+    this.movement.adopt([0, 0], [dirX, dirY]);
+    this.enter(target, { x, y });
+    return "ok";
+  }
+
+  rename(name: string): void {
+    this.name = name;
+    this.sendPropertyUpdate({ nametag: name });
+  }
+
+  overrideProperty(key: string, value: string): void {
+    this.sendPropertyUpdate({ [key]: value });
+  }
+
+  showEffect(effect: string): void {
+    this.cancelEffectEnd();
+    this.tell(new Event(EventType.EFFECT, effect));
+  }
+
+  clearEffect(): void {
+    this.cancelEffectEnd();
+    this.tell(new Event(EventType.EFFECT_CLEAR, ""));
+  }
+
+  /** Calls off the end of the current effect, which is about to be replaced. */
+  private cancelEffectEnd(): void {
+    if (this.effectEnd !== null) {
+      this.unschedule(this.effectEnd);
+      this.effectEnd = null;
+    }
   }
 }

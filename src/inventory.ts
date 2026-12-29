@@ -1,8 +1,7 @@
-import { KillableEntity } from "./entities/BaseEntity.ts";
 import { Item } from "./entities/item.ts";
-import { Event, EventType } from "./events.ts";
-import { middleOf } from "./geometry.ts";
-import type { Entity } from "./types.ts";
+import type { EntityHost, EntityId } from "./entities/types.ts";
+import { Event, type EventBodies, EventType } from "./events.ts";
+import { type Body, middleOf } from "./geometry.ts";
 import { logger } from "./logger.ts";
 
 const FOOD_HEALTH_INCREASE = 75;
@@ -11,6 +10,22 @@ const INV_MAX_STACK = 32;
 /** All an inventory asks of its owner is to be told when it changes. */
 export interface InventoryOwner {
   updateInventory(): void;
+}
+
+/** What it takes to do something with an item, rather than just hold it. */
+export interface ItemUser extends Body {
+  readonly eid: EntityId;
+  readonly host: EntityHost;
+  readonly movement: { readonly dirX: number; readonly dirY: number };
+
+  /** Tells everybody else in the region. */
+  emit<T extends EventType>(type: T, body: EventBodies[T]): void;
+  /** Returns whether there was anything to heal. */
+  heal(amount: number): boolean;
+  /** Puts us under an effect until it wears off or another replaces it. */
+  setEffect(effect: string, ms: number): void;
+  /** `spec` is `<x> <y> <macro> <repeat>`, relative to where we stand. */
+  showParticles(spec: string): void;
 }
 
 export class Inventory {
@@ -129,7 +144,7 @@ export class Inventory {
     this.owner.updateInventory();
   }
 
-  use(i: number, holder: Entity) {
+  use(i: number, holder: ItemUser) {
     if (i < 0 || i >= this.capacity) {
       return;
     }
@@ -145,44 +160,16 @@ export class Inventory {
 
     switch (contents[0]) {
       case "f":
-        if (!(holder instanceof KillableEntity)) {
+        if (!holder.heal(FOOD_HEALTH_INCREASE)) {
           return;
         }
-        logger.debug(
-          {
-            holder: holder.eid,
-            health: holder.health,
-            maxHealth: holder.maxHealth,
-          },
-          "consumed food",
-        );
-        if (holder.isAtMaxHealth()) {
-          return;
-        }
-        holder.incrementHealth(FOOD_HEALTH_INCREASE);
         this.remove(i);
-
-        holder.onEvent(
-          new Event(EventType.PARTICLE_MACRO, "0.5 -0.5 eatfood 10 local"),
-        );
-        holder.region.broadcast(
-          new Event(
-            EventType.PARTICLE_MACRO,
-            `0.5 -0.5 eatfood 10 ${holder.eid}`,
-            holder,
-          ),
-        );
+        holder.showParticles("0.5 -0.5 eatfood 10");
         break;
 
       case "w": {
         const from = middleOf(holder);
-        holder.region.broadcast(
-          new Event(
-            EventType.DIRECT_ATTACK,
-            `${from.x} ${from.y} ${contents}`,
-            holder,
-          ),
-        );
+        holder.emit(EventType.DIRECT_ATTACK, `${from.x} ${from.y} ${contents}`);
         break;
       }
 
@@ -190,7 +177,8 @@ export class Inventory {
         this.remove(i);
 
         const effectN = (Math.random() * 4) | 0;
-        const effectDuration = ((Math.random() * 10) | 0) + 10;
+        // One to two seconds, in whole ticks.
+        const effectDuration = (((Math.random() * 10) | 0) + 10) * 100;
         switch (effectN) {
           case 0:
             holder.setEffect("flip", effectDuration);
@@ -205,7 +193,8 @@ export class Inventory {
             holder.setEffect("drained", effectDuration);
             break;
         }
-        holder.region.broadcast(
+        // From nobody, so that the drinker hears it too.
+        holder.host.broadcast(
           new Event(
             EventType.SOUND,
             `potion${(Math.random() * 2) | 0}:${x}:${y}`,
@@ -234,8 +223,18 @@ export class Inventory {
     return item;
   }
 
+  /** Takes everything, one entry per item however they were stacked. */
+  takeAll(): string[] {
+    const items = this.slots.flatMap((code, i) =>
+      code === null ? [] : Array<string>(this.counts[i]!).fill(code),
+    );
+    this.clear();
+    this.owner.updateInventory();
+    return items;
+  }
+
   /** Throws the front item a tile in the direction the dropper is facing. */
-  drop(dropper: Entity) {
+  drop(dropper: ItemUser) {
     const item = this.take();
     if (item === null) {
       return;
@@ -243,10 +242,10 @@ export class Inventory {
 
     logger.debug({ dropper: dropper.eid, item }, "dropping item");
     Item.drop(
-      dropper.region,
+      dropper.host,
       item,
-      dropper.x + dropper.dirX,
-      dropper.y + dropper.dirY,
+      dropper.x + dropper.movement.dirX,
+      dropper.y + dropper.movement.dirY,
     );
   }
 }

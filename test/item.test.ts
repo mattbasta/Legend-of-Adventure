@@ -220,6 +220,34 @@ describe("death drops", () => {
     }
   });
 
+  it("stay on this side of the walls, corners included", () => {
+    // A one-tile cell with open ground all around it.
+    const cell = new FakeRegion();
+    cell.hitmap.fillArea(49, 48, 3, 3);
+    cell.hitmap.unset(50, 49);
+    // A lone pillar diagonally up and to the right of the body.
+    const corner = new FakeRegion();
+    corner.hitmap.set(51, 48);
+
+    for (const region of [cell, corner]) {
+      region.place(new Pinata(region), 50, 50);
+      kill(region);
+      assert.strictEqual(region.items.length, 200);
+      for (const { x, y } of region.items) {
+        assert.ok(
+          region.hitmap.fits(x, y, ITEM_SIZE, ITEM_SIZE),
+          `in a wall at ${x}, ${y}`,
+        );
+      }
+    }
+    assert.ok(
+      cell.items.every(
+        ({ x, y }) => x >= 50 && x < 51 && y > 49 && y <= 50.00001,
+      ),
+      "an item got out of the cell",
+    );
+  });
+
   it("skip an invalid code without keeping the body around", () => {
     class Smuggler extends Pinata {
       protected override drops(): readonly string[] {

@@ -1,0 +1,560 @@
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, it } from "node:test";
+import * as assert from "assert";
+
+import type { WebSocket } from "ws";
+
+import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
+import { Item } from "../src/entities/item.ts";
+import { MAX_HEALTH, Player, PLAYER_SPEED } from "../src/entities/player.ts";
+import { Sheep } from "../src/entities/species/sheep.ts";
+import { Wolf } from "../src/entities/species/wolf.ts";
+import { Event, EventType } from "../src/events.ts";
+import { middleOf, type Point } from "../src/geometry.ts";
+import { disposeAllRegions, getRegion, type Region } from "../src/regions.ts";
+
+const TICK_MS = 100;
+const SPAWN = "overworld,field:0:0";
+
+let now: number;
+beforeEach(() => {
+  now = 0;
+});
+afterEach(disposeAllRegions);
+
+/** A real region with nobody in it, that ticks only when a test says so. */
+function emptyRegion(x = 0, y = 0): Region {
+  const region = getRegion("overworld", "field", x, y)!;
+  quieten(region);
+  return region;
+}
+function quieten(region: Region) {
+  clearInterval(region.ticker);
+  region.clock = () => now;
+  for (const entity of [...region.entities]) {
+    region.removeEntity(entity);
+  }
+}
+
+function tick(region: Region, times = 1) {
+  for (let i = 0; i < times; i++) {
+    now += TICK_MS;
+    region.tick();
+  }
+}
+
+/** A player, on the other end of a socket we can read. */
+function join() {
+  const socket = new EventEmitter();
+  const frames: string[] = [];
+  Object.assign(socket, { send: (frame: string) => frames.push(frame) });
+  const player = new Player(socket as unknown as WebSocket);
+  const say = (frame: string) =>
+    socket.emit("message", Buffer.from(frame), false);
+  return {
+    player,
+    frames,
+    say,
+    leave: () => socket.emit("close"),
+    kinds: (kind: string) => frames.filter((f) => f.startsWith(kind)),
+    /** What sort of frames came, in order, without the immediate repeats. */
+    order: () =>
+      frames
+        .map((frame) => frame.slice(0, 3))
+        .filter((kind, i, all) => kind !== all[i - 1]),
+    goTo: (x: number, y: number) => say(`loc\n${x}:${y}:0:0:0:1`),
+    forget: () => {
+      frames.length = 0;
+    },
+  };
+}
+
+/** The entity described by an `add` or `epu` frame. */
+const described = (frame: string | undefined) =>
+  JSON.parse(frame!.split("\n")[1]!);
+
+const strike = (region: Region, { x, y }: Point, weapon = "null") =>
+  region.broadcast(
+    new Event(EventType.DIRECT_ATTACK, `${x} ${y} ${weapon}`, { eid: "foe" }),
+  );
+
+const carrying = ({ inventory }: Player) => inventory.slots.filter(Boolean);
+const itemsIn = (region: Region) =>
+  [...region.entities].filter((entity) => entity instanceof Item);
+
+describe("a player's connection", () => {
+  it("opens with a greeting, belongings, neighbors and a level", () => {
+    const region = emptyRegion();
+    region.spawn("sheep", 40, 40);
+    const { order, kinds } = join();
+    assert.deepStrictEqual(order(), ["hal", "inv", "add", "lev"]);
+    assert.strictEqual(
+      kinds("inv").at(-1),
+      "inv0:wsw.sharp.12:1\n1:f5:2\n2:null:0\n3:null:0\n4:null:0",
+    );
+  });
+
+  it("closes with a departure, after which nothing is sent", () => {
+    const region = emptyRegion();
+    const alice = join();
+    const bob = join();
+    bob.leave();
+    assert.deepStrictEqual(alice.kinds("del"), [
+      `delevt:${bob.player.eid}\n${bob.player.eid}`,
+    ]);
+    assert.ok(!region.entities.has(bob.player));
+
+    bob.forget();
+    bob.player.receive(new Event(EventType.SOUND, "bleat:1:1"));
+    assert.deepStrictEqual(bob.frames, []);
+  });
+
+  it("ignores frames that are malformed, unknown or out of bounds", () => {
+    emptyRegion();
+    const { player, say } = join();
+    const bob = join();
+    bob.forget();
+    for (const frame of [
+      "loc\nhere:there:0:0:0:1",
+      "loc\n40:40:5:0:1:0",
+      "loc\n-1:40:0:0:0:1",
+      "loc\n40:101:0:0:0:1",
+      "use\n-1",
+      "use\n4",
+      "cyc\nsideways",
+      "lev\nnowhere",
+      "xyz\n",
+      "",
+    ]) {
+      say(frame);
+    }
+    assert.deepStrictEqual([player.x, player.y], [50, 50]);
+    assert.deepStrictEqual(bob.frames, []);
+  });
+
+  it("passes chat on to others, from where the speaker stands", () => {
+    emptyRegion();
+    const alice = join();
+    const bob = join();
+    alice.goTo(41, 42);
+    alice.forget();
+    alice.say("cha\nhello there\nworld");
+    assert.deepStrictEqual(bob.kinds("cha"), [
+      `chaevt:${alice.player.eid}\n41 42\nhello there\nworld`,
+    ]);
+    assert.deepStrictEqual(alice.kinds("cha"), []);
+  });
+
+  it("cycles, drops and picks up", () => {
+    const region = emptyRegion();
+    const { player, say, goTo } = join();
+    say("cyc\nf");
+    assert.deepStrictEqual(carrying(player), ["f5", "wsw.sharp.12"]);
+
+    goTo(40, 40);
+    say("dro\n0");
+    const [food] = itemsIn(region);
+    assert.deepStrictEqual([food!.x, food!.y], [40, 41]);
+    assert.strictEqual(player.inventory.counts[0], 1);
+
+    goTo(40, 41);
+    tick(region);
+    assert.strictEqual(player.inventory.counts[0], 2);
+    assert.deepStrictEqual(itemsIn(region), []);
+  });
+
+  it("eats when hurt, and saves the food when not", () => {
+    emptyRegion();
+    const { player, say, kinds, forget } = join();
+    const bob = join();
+    say("use\n1");
+    assert.strictEqual(player.inventory.counts[1], 2);
+
+    player.setHealth(10);
+    forget();
+    say("use\n1");
+    assert.deepStrictEqual(kinds("hea"), ["hea85"]);
+    assert.strictEqual(player.inventory.counts[1], 1);
+    assert.deepStrictEqual(kinds("pma"), [
+      "pmaevt:\n0.5 -0.5 eatfood 10 local",
+    ]);
+    const { eid } = player;
+    assert.deepStrictEqual(bob.kinds("pma"), [
+      `pmaevt:${eid}\n0.5 -0.5 eatfood 10 ${eid}`,
+    ]);
+  });
+});
+
+describe("effects", () => {
+  it("wear off", () => {
+    const region = emptyRegion();
+    const { player, kinds } = join();
+    player.setEffect("flip", 1_000);
+    assert.deepStrictEqual(kinds("efx"), ["efxevt:\nflip"]);
+    tick(region, 9);
+    assert.deepStrictEqual(kinds("efc"), []);
+    tick(region, 5);
+    assert.deepStrictEqual(kinds("efc"), ["efcevt:\n"]);
+  });
+
+  it("last as long as the newest one, or for good if a cheat's", () => {
+    const region = emptyRegion();
+    const { player, kinds } = join();
+    player.setEffect("flip", 1_000);
+    tick(region, 5);
+    player.setEffect("drained", 1_000);
+    tick(region, 7);
+    assert.deepStrictEqual(kinds("efc"), [], "the first must not end it");
+    player.showEffect("blindness");
+    tick(region, 20);
+    assert.deepStrictEqual(kinds("efc"), []);
+  });
+});
+
+describe("what players are told about each other", () => {
+  it("is enough to draw them by, whoever came first", () => {
+    emptyRegion();
+    const alice = join();
+    alice.say("loc\n40:41:-1:0:-1:0");
+    const bob = join();
+
+    const looks = {
+      type: "player",
+      proto: "avatar",
+      image: "avatar",
+      nametag: "Player",
+      speed: PLAYER_SPEED,
+      width: 1,
+      height: 1,
+    };
+    assert.deepStrictEqual(described(bob.kinds("add")[0]), {
+      ...looks,
+      eid: alice.player.eid,
+      x: 40,
+      y: 41,
+      velocity: [-1, 0],
+      direction: [-1, 0],
+    });
+    assert.deepStrictEqual(described(alice.kinds("add")[0]), {
+      ...looks,
+      eid: bob.player.eid,
+      x: 50,
+      y: 50,
+      velocity: [0, 0],
+      direction: [0, 1],
+    });
+  });
+
+  it("is where they go, and not what they look like all over again", () => {
+    emptyRegion();
+    const alice = join();
+    const bob = join();
+    alice.forget();
+    alice.say("loc\n40:41:1:-1:1:-1");
+    // Sending the looks as well would undo `/epu` at every turn.
+    assert.deepStrictEqual(bob.kinds("epu"), [
+      `epuevt:${alice.player.eid}\n` +
+        '{"x":40,"y":41,"velocity":[1,-1],"direction":[1,-1]}\n40 41',
+    ]);
+    assert.deepStrictEqual(alice.kinds("epu"), []);
+  });
+
+  it("includes a new name, for those who come later too", () => {
+    emptyRegion();
+    const alice = join();
+    alice.say("cha\n/nam Alice");
+    const bob = join();
+    assert.strictEqual(described(bob.kinds("add")[0]).nametag, "Alice");
+  });
+
+  it("goes for teleporting as well, without a change of direction", () => {
+    emptyRegion();
+    const alice = join();
+    const bob = join();
+    alice.say("loc\n40:41:1:0:1:0");
+    bob.forget();
+    alice.say("cha\n/tel 30 31");
+    assert.deepStrictEqual(bob.order(), ["epu"]);
+    const { x, y, velocity, direction } = described(bob.frames[0]);
+    assert.deepStrictEqual(
+      [x, y, velocity, direction],
+      [30, 31, [0, 0], [1, 0]],
+    );
+  });
+
+  it("covers blood and grunts, but never the blow itself", () => {
+    const region = emptyRegion();
+    const alice = join();
+    const bob = join();
+    bob.goTo(20, 20);
+    alice.forget();
+    bob.forget();
+    strike(region, middleOf(alice.player));
+    tick(region);
+
+    const { eid } = alice.player;
+    assert.deepStrictEqual(alice.frames, [
+      "pmaevt:\n0.5 0 bloodspatter 5 local",
+      "hea90",
+    ]);
+    assert.strictEqual(
+      bob.frames[0],
+      `pmaevt:${eid}\n0.5 0 bloodspatter 5 ${eid}`,
+    );
+    assert.match(bob.frames[1]!, /^sndevt:e\d+\nhit_grunt[0-3]:50:50$/);
+    assert.strictEqual(bob.frames.length, 2);
+  });
+});
+
+describe("where the server thinks a player is", () => {
+  it("can be right at the edge, where creatures do not go", () => {
+    const region = emptyRegion();
+    const { player, say } = join();
+    say("loc\n0.6:0.95:-1:0:-1:0");
+    tick(region);
+    // A tick's walk is 0.75 tiles, which would be past the edge.
+    assert.deepStrictEqual([player.x, player.y], [0, 0.95]);
+
+    say(`loc\n40:${region.height - 0.9}:0:1:0:1`);
+    tick(region);
+    assert.ok(Math.abs(player.y - (region.height - 0.15)) < 1e-9);
+  });
+
+  it("is what a wolf goes by", () => {
+    // Open ground, with nothing for either to walk around.
+    const region = emptyRegion(3, 7);
+    const { player, say } = join();
+    say(`cha\n/tel 24 20 ${region.id}`);
+    const wolf = new Wolf(region);
+    [wolf.x, wolf.y] = [24, 25];
+    region.add(wolf);
+    // Walks off to the right, and never says another word about it.
+    say("loc\n24:20:1:0:1:0");
+    tick(region, 10);
+    assert.ok(Math.abs(player.x - 31.5) < 1e-9, `player is at ${player.x}`);
+    // Straight up is where the player was.
+    assert.ok(wolf.x > 25 && wolf.y < 23.5, `wolf is at ${wolf.x},${wolf.y}`);
+  });
+});
+
+describe("getting from one region to another", () => {
+  it("slides into the region next door, and not any further", () => {
+    const from = emptyRegion();
+    const to = emptyRegion(1, 0);
+    const { player, say, forget, frames, order } = join();
+    const bob = join();
+    to.spawn("sheep", 40, 40);
+    say("loc\n0.5:50:1:0:1:0");
+    forget();
+    for (const far of ["2:0", "1:1", "0:-2"]) {
+      say(`lev\n${far}`);
+    }
+    assert.strictEqual(frames.length, 0);
+
+    say("lev\n1:0");
+    assert.strictEqual(player.region, to);
+    assert.deepStrictEqual(order(), ["flv", "add", "epu", "lev"]);
+    assert.ok(frames.includes('epuevt:local\n{"x":0.5,"y":50}'));
+    // Still walking, or the server would lose track of them.
+    assert.strictEqual(player.movement.velX, 1);
+
+    assert.ok(!from.entities.has(player));
+    assert.strictEqual(bob.kinds("del").length, 1);
+  });
+
+  it("goes in through a door and comes out in front of it", () => {
+    const outside = emptyRegion();
+    const { player, goTo } = join();
+    const door = [...outside.terrain.portals].find(({ target }) =>
+      target.startsWith("house"),
+    )!;
+    goTo(door.x, door.y + 1.5);
+    tick(outside);
+    const inside = player.region;
+    assert.strictEqual(inside.id, `${SPAWN},${door.target}`);
+    assert.deepStrictEqual([player.x, player.y], [door.destX, door.destY]);
+    quieten(inside);
+    inside.add(player);
+
+    const [exit] = inside.terrain.portals;
+    goTo(exit!.x, exit!.y);
+    tick(inside);
+    assert.strictEqual(player.region, outside);
+    assert.deepStrictEqual([player.x, player.y], [door.x, door.y + 2.5]);
+    // And stays out.
+    tick(outside, 3);
+    assert.strictEqual(player.region, outside);
+  });
+
+  it("leaves behind any blow that had not landed yet", () => {
+    const from = emptyRegion();
+    const to = emptyRegion(1, 0);
+    const { player, say } = join();
+    strike(from, middleOf(player));
+    // To the very same spot, one region over.
+    say("lev\n1:0");
+    tick(to);
+    assert.strictEqual(player.health, MAX_HEALTH);
+  });
+});
+
+describe("a player's health", () => {
+  it("goes by what the weapon is worth, so a tickle does nothing", () => {
+    const region = emptyRegion();
+    const { player, frames, forget } = join();
+    const spot = middleOf(player);
+    forget();
+    strike(region, spot, TICKLING_FINGERS);
+    tick(region);
+    assert.strictEqual(player.health, MAX_HEALTH);
+    assert.deepStrictEqual(frames, [], "no blood, no grunt, no word of it");
+
+    strike(region, spot, SOLDIER_WEAPON);
+    strike(region, spot);
+    strike(region, { x: spot.x + 2, y: spot.y });
+    tick(region);
+    assert.deepStrictEqual(frames.at(-1), "hea80");
+  });
+
+  it("is lost to another player's sword, but not to one's own", () => {
+    const region = emptyRegion();
+    const alice = join();
+    const bob = join();
+    alice.say("use\n0");
+    tick(region);
+    assert.strictEqual(alice.player.health, MAX_HEALTH);
+    assert.strictEqual(bob.player.health, MAX_HEALTH - 10);
+  });
+
+  it("runs out in god mode without killing", () => {
+    const region = emptyRegion();
+    const { player, kinds, say } = join();
+    say("cha\n/god on");
+    for (let i = 0; i < 12; i++) {
+      strike(region, middleOf(player));
+      tick(region);
+    }
+    assert.strictEqual(player.health, 0);
+    assert.strictEqual(kinds("hea").at(-1), "hea0");
+    assert.deepStrictEqual(kinds("dea"), []);
+    assert.deepStrictEqual(carrying(player), ["wsw.sharp.12", "f5"]);
+
+    say("cha\n/god off");
+    assert.strictEqual(player.health, 10);
+    strike(region, middleOf(player));
+    tick(region);
+    assert.strictEqual(kinds("dea").length, 1, "mortal again");
+  });
+});
+
+describe("dying", () => {
+  it("leaves everything there, and starts over in the spawn region", () => {
+    const spawn = emptyRegion();
+    const away = emptyRegion(3, 7);
+    const { player, say, forget, frames, kinds, order } = join();
+    const bob = join();
+    bob.say("cha\n/tel 40 40 overworld,field:3:7");
+    say("cha\n/tel 24 20 overworld,field:3:7");
+    player.setHealth(10);
+    forget();
+    bob.forget();
+
+    strike(away, middleOf(player));
+    tick(away);
+
+    assert.strictEqual(player.region, spawn);
+    assert.deepStrictEqual([player.x, player.y], [50, 50]);
+    assert.strictEqual(player.health, MAX_HEALTH);
+    assert.deepStrictEqual(carrying(player), []);
+    assert.deepStrictEqual(kinds("hea"), ["hea0", "hea100"]);
+    assert.deepStrictEqual(order().slice(-5), [
+      "flv",
+      "epu",
+      "lev",
+      "dea",
+      "hea",
+    ]);
+    assert.ok(frames.includes('epuevt:local\n{"x":50,"y":50}'));
+
+    // Every last item, the stacked ones included, within reach of the body.
+    const dropped = itemsIn(away);
+    assert.deepStrictEqual(dropped.map(({ code }) => code).sort(), [
+      "f5",
+      "f5",
+      "wsw.sharp.12",
+    ]);
+    assert.ok(
+      dropped.every(
+        ({ x, y }) => Math.abs(x - 24) <= 1.5 && Math.abs(y - 20) <= 1.5,
+      ),
+    );
+    assert.deepStrictEqual(itemsIn(spawn), []);
+
+    // Others see a burst and a departure.
+    const { eid } = player;
+    assert.ok(bob.frames.includes(`pmaevt:${eid}\n24 20 deathflake 25`));
+    assert.strictEqual(bob.kinds("del").length, 1);
+    // They would remove us on this, and in the spawn region we stay put.
+    assert.deepStrictEqual(bob.kinds("ded"), []);
+  });
+
+  it("in the spawn region keeps the player on everyone's screen", () => {
+    const region = emptyRegion();
+    const alice = join();
+    const bob = join();
+    alice.goTo(20, 20);
+    alice.forget();
+    bob.forget();
+    alice.say("cha\n/hea 0");
+    assert.deepStrictEqual(bob.order(), ["pma", "add", "epu"]);
+    const { x, y } = described(bob.kinds("epu")[0]);
+    assert.deepStrictEqual([x, y], [50, 50]);
+    // The three items, and Bob.
+    assert.strictEqual(alice.kinds("add").length, 3 + 4);
+    assert.strictEqual(itemsIn(region).length, 3);
+    assert.deepStrictEqual(alice.kinds("dea"), ["dea"]);
+  });
+
+  it("forgets which door the player had come in by", () => {
+    const outside = emptyRegion();
+    const { player, goTo, say } = join();
+    const door = [...outside.terrain.portals].find(({ target }) =>
+      target.startsWith("house"),
+    )!;
+    goTo(door.x, door.y + 1.5);
+    tick(outside);
+    const inside = player.region;
+    say("cha\n/hea 0");
+    assert.strictEqual(player.region, outside);
+
+    // Back in by other means, there is no doorstep on record to return to.
+    quieten(inside);
+    const [exit] = inside.terrain.portals;
+    say(`cha\n/tel ${exit!.x} ${exit!.y} ${inside.id}`);
+    tick(inside);
+    assert.strictEqual(player.region, outside);
+    assert.deepStrictEqual([player.x, player.y], [exit!.destX, exit!.destY]);
+  });
+
+  it("by a wolf's teeth takes ten bites", () => {
+    const region = emptyRegion(3, 7);
+    const { player, kinds, say } = join();
+    say("cha\n/tel 24 20 overworld,field:3:7");
+    region.spawn("wolf", 26, 20);
+    for (let i = 0; i < 300 && player.region === region; i++) {
+      tick(region);
+    }
+    assert.strictEqual(kinds("dea").length, 1);
+    assert.strictEqual(kinds("pma").length, 10);
+    assert.strictEqual(player.region.id, SPAWN);
+    assert.ok(![...region.entities].some((entity) => entity === player));
+  });
+});
+
+describe("picking things up", () => {
+  it("is for players alone", () => {
+    const region = emptyRegion();
+    assert.strictEqual(new Sheep(region).pickUp("f5"), false);
+    assert.strictEqual(join().player.pickUp("f5"), true);
+  });
+});

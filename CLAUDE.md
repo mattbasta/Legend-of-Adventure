@@ -25,10 +25,10 @@ stripping. **There is no build step** — `tsc` only typechecks.
 | -------------------------------------- | -------------------------------------------------------------- |
 | `index.ts`                             | entry point; delegates to `src/server/`                        |
 | `src/server/`                          | Koa app, HTTP + WebSocket wiring, dev-mode client bundler      |
-| `src/player.ts`                        | player entity: connection, protocol, movement, portals         |
 | `src/regions.ts`                       | region cache, entity population, 100ms tick, broadcast         |
 | `src/terrain.ts`, `src/terrainGen/`    | deterministic world generation                                 |
 | `src/entities/`                        | entity classes, species, behavior components, pathing          |
+| `src/entities/player.ts`               | the player: connection, protocol, movement, portals, death     |
 | `src/cheats.ts`                        | slash commands typed into chat                                 |
 | `src/events.ts`, `src/eventParsing.ts` | wire protocol types and parsers                                |
 | `src/client/`                          | browser client (canvas), bundled by esbuild to `www/client.js` |
@@ -90,8 +90,8 @@ Done: terrain generation, regions, player, inventory, items/chests/pots, the
 wire protocol, the client, slash commands, combat, A* pathing, and every
 species. A new one goes live when it is listed in `src/entities/registry.ts`.
 
-Remaining: moving the player onto the new entity tree, and then retiring the
-old one.
+Remaining: retiring the old entity classes, which only the inert placeholder
+still uses.
 
 **The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1) project is the source of truth**
 for remaining work and its status. Check it before picking up new work, and
@@ -103,6 +103,6 @@ phase-by-phase background, but its status is no longer maintained.
 components over multiple inheritance, real method overrides over string-keyed
 dispatch, pulled perception over broadcast position updates, batched per-tick
 event handlers. Read it before touching `src/entities/`. The hook-chain
-framework it replaced is gone; only the player (`src/player.ts`) is still on the
-older `BaseEntity.ts` classes, along with the inert placeholder that stands in
-for a type with no species (`src/entity.ts`).
+framework it replaced is gone; only the inert placeholder that stands in for a
+type with no species (`src/entity.ts`) is still on the older `BaseEntity.ts`
+classes.

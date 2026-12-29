@@ -65,14 +65,10 @@ export const TICK_INTERVAL = 100;
 const regionCache: Record<string, Region> = {};
 
 /**
- * Anything that can live in a region, from either entity tree.
- *
- * Tell them apart with `instanceof Entity`. `inventory` is spelled out only so
- * that code from the old tree can go on asking its neighbors for one; what a
- * new entity carries is its own business.
+ * Anything that can live in a region, from either entity tree. Tell them apart
+ * with `instanceof Entity`.
  */
-export type Resident =
-  LegacyEntity | (Entity & { readonly inventory?: undefined });
+export type Resident = LegacyEntity | Entity;
 
 /**
  * What the view needs to know about an entity. Both entity trees satisfy it
@@ -289,21 +285,19 @@ export class Region implements EntityHost {
     }
   }
 
-  /** Only players pick things up; everyone else declines. */
   offerItem(eid: EntityId, code: string): boolean {
     const entity = this.getEntity(eid);
-    if (entity?.type !== EntityType.player || !entity.inventory) {
-      return false;
-    }
-    const [given] = entity.inventory.give(code);
-    return given;
+    return entity instanceof Entity && entity.pickUp(code);
   }
 
   add(entity: Entity) {
     this.addEntity(entity);
   }
 
-  /** Entities leave through their own `remove()`, which calls this. */
+  /**
+   * Entities leave for good through their own `remove()`, which calls this.
+   * Players changing regions call it themselves.
+   */
   remove(entity: Entity) {
     this.removeEntity(entity);
   }
@@ -494,25 +488,32 @@ export class Region implements EntityHost {
       ),
     );
 
-    // New entities see who is here for themselves.
-    if (!(entity instanceof Entity)) {
-      for (const exEnt of this.entities) {
-        if (exEnt === entity) {
-          continue;
-        }
-
-        entity.onEvent(
-          new Event(
-            EventType.REGION_ENTRANCE,
-            `${exEnt}\n${exEnt.x} ${exEnt.y}`,
-          ),
-        );
-      }
+    if (entity.type !== EntityType.player) {
+      return;
     }
-
-    if (entity.type === EntityType.player && this.cleanup) {
+    this.introduce(entity);
+    if (this.cleanup) {
       clearTimeout(this.cleanup);
       this.cleanup = null;
+    }
+  }
+
+  /**
+   * Tells a newcomer about everyone who was here first. Only players need it,
+   * for their clients to draw; the rest look around for themselves.
+   */
+  introduce(newcomer: Resident) {
+    for (const entity of this.entities) {
+      if (entity === newcomer) {
+        continue;
+      }
+      hear(
+        newcomer,
+        new Event(
+          EventType.REGION_ENTRANCE,
+          `${entity}\n${entity.x} ${entity.y}`,
+        ),
+      );
     }
   }
 

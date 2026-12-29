@@ -7,6 +7,7 @@ import type { WebSocket } from "ws";
 import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
 import { Entity } from "../src/entities/entity.ts";
 import { Item } from "../src/entities/item.ts";
+import { MAX_HEALTH, Player } from "../src/entities/player.ts";
 import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
 import { Bully } from "../src/entities/species/bully.ts";
@@ -22,7 +23,6 @@ import type { RegionView } from "../src/entities/types.ts";
 import { VirtualEntity } from "../src/entity.ts";
 import { Event, EventType } from "../src/events.ts";
 import { middleOf } from "../src/geometry.ts";
-import { Player } from "../src/player.ts";
 import { disposeAllRegions, getRegion, Region } from "../src/regions.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 import { EntityType } from "../src/types.ts";
@@ -56,7 +56,7 @@ function emptySpawnRegion() {
   return { region, tick, place, now: () => now };
 }
 
-/** The real, old-tree player, on the other end of a socket we can read. */
+/** The real player, on the other end of a socket we can read. */
 function join() {
   const socket = new EventEmitter();
   const frames: string[] = [];
@@ -167,7 +167,7 @@ describe("Region as an EntityHost", () => {
       const received = [speaker, listener].map((e) =>
         mock.method(e, "receive"),
       );
-      const toPlayer = mock.method(player, "onEvent");
+      const toPlayer = mock.method(player, "receive");
 
       speaker.sound("bleat");
       assert.deepStrictEqual(
@@ -207,7 +207,7 @@ describe("Region as an EntityHost", () => {
     const { player } = join();
     const sheep = place(new Sheep(region), 40, 50);
     const bystander = place(new Sheep(region), 60, 50);
-    const toPlayer = mock.method(player, "onEvent");
+    const toPlayer = mock.method(player, "receive");
     const toSheep = mock.method(sheep, "receive");
     const toBystander = mock.method(bystander, "receive");
 
@@ -290,7 +290,7 @@ describe("buildings", () => {
   }
 });
 
-describe("old players among new entities", () => {
+describe("players among other entities", () => {
   it("a player's sword kills a sheep, whose meat they can then take", () => {
     const { region, tick, place } = world;
     const { player, kinds, say, goTo } = join();
@@ -332,7 +332,7 @@ describe("old players among new entities", () => {
     const wolf = place(new Wolf(region), 64, 50);
 
     // It covers 0.3 tiles a tick, so it should be here well before this runs out.
-    for (let i = 0; i < 15 && player.health === player.maxHealth; i++) {
+    for (let i = 0; i < 15 && player.vitals.full; i++) {
       tick();
     }
     assert.ok(Math.abs(wolf.x - player.x) <= 1, `wolf is at ${wolf.x}`);
@@ -374,7 +374,7 @@ describe("old players among new entities", () => {
   });
 
   it("a tickle does a player no harm, unlike a blow from a real weapon", () => {
-    const { region } = world;
+    const { region, tick } = world;
     const { player, frames, kinds } = join();
     const { x, y } = middleOf(player);
     const strike = (weapon: string) => {
@@ -383,12 +383,15 @@ describe("old players among new entities", () => {
     };
 
     strike(TICKLING_FINGERS);
-    assert.strictEqual(player.health, player.maxHealth);
+    tick();
+    assert.strictEqual(player.health, MAX_HEALTH);
     assert.deepStrictEqual(frames, [], "no blood, no grunt, no word of it");
 
     strike(SOLDIER_WEAPON);
+    tick();
     strike("null");
-    assert.strictEqual(player.health, player.maxHealth - 20);
+    tick();
+    assert.strictEqual(player.health, MAX_HEALTH - 20);
     assert.strictEqual(kinds("pma").length, 2);
   });
 
@@ -399,7 +402,7 @@ describe("old players among new entities", () => {
     goTo(60, 50);
     const zombie = place(new Zombie(region), 64, 50);
     tick(20);
-    assert.ok(player.health < player.maxHealth);
+    assert.ok(!player.vitals.full);
 
     for (let swing = 1; swing <= 8; swing++) {
       assert.ok(!zombie.gone, `died before swing ${swing}`);

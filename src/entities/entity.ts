@@ -137,6 +137,15 @@ export abstract class Entity {
     return isOn(this, event, this.wiggleRoom);
   }
 
+  /**
+   * Takes an item off the ground, or declines, as anything without pockets
+   * does. Holding items is not enough: a chest would swallow whatever was
+   * dropped beside it.
+   */
+  pickUp(_code: string): boolean {
+    return false;
+  }
+
   // ----- scheduling -------------------------------------------------------
 
   /** Read through the host, so it follows us if we change regions. */

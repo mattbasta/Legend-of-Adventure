@@ -1,9 +1,9 @@
 /**
  * Shared vocabulary for the entity system.
  *
- * See docs/entity-system.md. The player (src/player.ts) is still on the older
- * classes in BaseEntity.ts, and lives side by side with these until it
- * migrates.
+ * See docs/entity-system.md. The placeholder for a type with no species
+ * (src/entity.ts) is still on the older class in BaseEntity.ts, and lives side
+ * by side with these until it is gone.
  */
 import type { Event } from "../events.ts";
 import type { Body, Point } from "../geometry.ts";
@@ -27,7 +27,8 @@ export type Faction = (typeof Faction)[keyof typeof Faction];
 export interface Blow {
   /**
    * What the blow is worth, which follows from the weapon. Not what it took:
-   * a miss, or a hit on somebody invulnerable, is worth just as much.
+   * a miss, or a hit on somebody with no health left to lose, is worth just as
+   * much.
    */
   readonly damage: number;
   readonly weapon: string | null;

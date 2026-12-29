@@ -10,7 +10,7 @@ const GUARD_DISTANCE = 50;
 /** Whether a blow is one that a guard would do something about. */
 const isCrime = ({ blow }: AttackEvent): boolean =>
   // Judged by what the blow carries, not by what it took, so swinging at
-  // someone and missing counts, and so does hitting someone invulnerable. A
+  // someone and missing counts, and so does hitting someone it cannot hurt. A
   // tickle carries nothing, which is how the bully gets away with it.
   blow.damage > 0 &&
   // Another guard doing its job. Blows go wide in a crowd, and without this
