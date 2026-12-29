@@ -173,6 +173,7 @@ export class Region implements EntityHost {
     this.snapshot = new RegionSnapshot(this.entities);
     const view = this.view();
 
+    // oxlint-disable-next-line no-useless-spread -- a turn can add entities, and a live Set would visit them
     for (const entity of [...this.entities]) {
       if (!this.entities.has(entity)) {
         // Something that went earlier removed it.
@@ -339,8 +340,8 @@ export class Region implements EntityHost {
     const rng = getCoordRNG(this.x, this.y, this.instance);
 
     const placeEntity = (entType: EntityType) => {
-      let entW = 1;
-      let entH = 1;
+      const entW = 1;
+      const entH = 1;
       while (true) {
         const x = rng.uniform() * (this.terrain.width - 2 - entW) + 1;
         const y = rng.uniform() * (this.terrain.height - 2 - entH) + 1;

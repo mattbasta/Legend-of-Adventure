@@ -79,13 +79,9 @@ class DungeonLayout {
     const dHeight =
       r.range(DUNGEON_MAX_SIZE - DUNGEON_MIN_SIZE) + DUNGEON_MIN_SIZE;
 
-    this.grid = new Array(dHeight);
-    for (let i = 0; i < dHeight; i++) {
-      this.grid[i] = new Array(dWidth);
-      for (let j = 0; j < dWidth; j++) {
-        this.grid[i]![j] = new DungeonRoom();
-      }
-    }
+    this.grid = Array.from({ length: dHeight }, () =>
+      Array.from({ length: dWidth }, () => new DungeonRoom()),
+    );
 
     this.entranceY = r.range(dHeight);
     this.entranceX = r.range(dWidth);

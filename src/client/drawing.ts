@@ -13,9 +13,8 @@ const terrainChunkSize = settings.terrainChunkSize;
 const tilesPerRow = settings.tilesPerRow;
 
 let lastDraw = performance.now();
-let state: [number, number, number, number, number, number, number, number] = [
-  0, 0, 0, 0, 0, 0, 0, 0,
-];
+const state: [number, number, number, number, number, number, number, number] =
+  [0, 0, 0, 0, 0, 0, 0, 0];
 
 let terrainBuffers: Array<Array<HTMLCanvasElement>> = [];
 
@@ -223,7 +222,7 @@ async function redrawTerrain() {
   const terrainW = terrain[0]!.length;
 
   for (let y = 0; y < Math.ceil(terrainH / terrainChunkSize); y++) {
-    const buf = new Array(Math.ceil(terrainW / terrainChunkSize));
+    const buf: Array<HTMLCanvasElement> = [];
     for (let x = 0; x < Math.ceil(terrainW / terrainChunkSize); x++) {
       const buffer = document.createElement("canvas");
       buf[x] = buffer;

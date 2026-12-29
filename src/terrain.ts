@@ -216,14 +216,9 @@ export class Hitmap {
   }
 
   toArray() {
-    const output = new Array(this.height);
-    for (let i = 0; i < this.height; i++) {
-      output[i] = new Array(this.width);
-      for (let j = 0; j < this.width; j++) {
-        output[i][j] = this.get(j, i) ? 1 : 0;
-      }
-    }
-    return output;
+    return Array.from({ length: this.height }, (_, i) =>
+      Array.from({ length: this.width }, (_, j) => (this.get(j, i) ? 1 : 0)),
+    );
   }
 }
 
@@ -283,15 +278,12 @@ export class Terrain {
   }
 
   renderDownTilemap() {
-    const output = new Array(this.height);
-    for (let i = 0; i < this.height; i++) {
-      const row = new Array(this.width);
-      for (let j = 0; j < this.width; j++) {
-        row[j] = this.tiles[i * this.width + j];
-      }
-      output[i] = row;
-    }
-    return output;
+    return Array.from({ length: this.height }, (_, i) =>
+      Array.from(
+        { length: this.width },
+        (_, j) => this.tiles[i * this.width + j]!,
+      ),
+    );
   }
 
   fillArea(

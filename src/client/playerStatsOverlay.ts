@@ -14,7 +14,7 @@ ctx.fillStyle = "white";
 let selected = false;
 let hovering = -1;
 
-canvas.addEventListener("mouseleave", function (e) {
+canvas.addEventListener("mouseleave", function () {
   hovering = -1;
   redraw();
 });
@@ -58,22 +58,6 @@ keys.up.on("KeyL", useUp);
 keys.down.on("Space", useDown);
 keys.up.on("Space", useUp);
 
-const weapon_prefixes = {
-  plain: ["Plain", 0],
-  forged: ["Forged", 1],
-  sharp: ["Sharp", 2],
-  broad: ["Broad", 3],
-  old: ["Old", 4],
-  leg: ["Legendary", 5],
-  fla: ["Flaming", 6],
-  agile: ["Agile", 7],
-  bane: ["Baneful", 8],
-  ench: ["Enchanted", 9],
-  evil: ["Evil", 10],
-  spite: ["Spiteful", 11],
-  ether: ["Ether", 12],
-  ancie: ["Ancient", 13],
-};
 const weapon_order = ["sw", "bo", "ma", "ax", "ha", "st"];
 const weapon_prefixes_order = [
   "plain",

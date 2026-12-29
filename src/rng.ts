@@ -16,7 +16,7 @@ export const MT: new (seed: number) => RNG = rngPackage.MT;
 
 // This is the same as `rand.Perm` in Go
 export function shuffledIndices(rng: RNG, n: number) {
-  const arr = new Array<number>(n);
+  const arr: Array<number> = [];
   for (let i = 0; i < n; i++) {
     const j = rng.range(i + 1);
     arr[i] = arr[j]!;

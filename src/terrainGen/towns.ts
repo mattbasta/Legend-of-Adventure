@@ -44,7 +44,7 @@ const directionDefs: Array<[number, number]> = [
 
 export function generateTown(terrain: Terrain) {
   const buildingEntities: Record<string, featureTiles.FeatureTiles> = {};
-  for (let building of buildings) {
+  for (const building of buildings) {
     buildingEntities[building] = featureTiles.getFeatureTiles(building);
   }
 

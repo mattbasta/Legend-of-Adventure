@@ -243,7 +243,7 @@ export abstract class Entity {
 
   // ----- tick -------------------------------------------------------------
 
-  tick(now: number, view: RegionView): void {
+  tick(now: number, _view: RegionView): void {
     if (this.removed) {
       return;
     }
