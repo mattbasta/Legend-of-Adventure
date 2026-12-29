@@ -80,3 +80,20 @@ second and a half. For open ground with nothing else about, use
 - [ ] `/god on`, `/hea 0`, `/god off`: you survive, with one heart
 - [ ] `/giv p3` adds a potion; `/giv nonsense` is refused
 - [ ] `/efx flip` turns you upside down until `/efc`
+
+## Reconnecting
+
+Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
+`/hea 20` and `/efx flip`, so that there is something to forget.
+
+- [ ] Restart the server (save any file it loads): the level gives way to the
+      spinner and "The server is restarting. Reconnecting…", and within a few
+      seconds you are back in the spawn region: right way up, with full health,
+      a new player's inventory, and nobody drawn twice
+- [ ] Hold a direction throughout: you are walking again as soon as you are back
+- [ ] Stop the server for half a minute: the browser's network panel shows tries
+      further and further apart, never more than 15 seconds, and no messages.
+      Start it again and you come back without a reload
+- [ ] Load the page while the server runs with `MAX_CONNECTED_PLAYERS=1` and
+      another tab has the place: "The server is full. Trying again…". Close the
+      other tab and you get in

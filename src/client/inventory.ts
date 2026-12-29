@@ -22,18 +22,23 @@ comm.messages.on("inv", (body) => {
   });
 });
 
+// The next connection comes with a new player and a new inventory.
+comm.connection.on("disconnected", () => {
+  slots.fill(null);
+  count.fill(0);
+  selected = 0;
+});
+
 function incrSel(incr: number) {
   // Wrap in [0, slots.length) even for negative increments.
   selected = (selected + incr + slots.length) % slots.length;
 }
 
 keys.up.on("KeyK", function () {
-  comm.send("cyc", "f");
-  incrSel(1);
+  if (comm.send("cyc", "f")) incrSel(1);
 });
 keys.up.on("KeyJ", function () {
-  comm.send("cyc", "b");
-  incrSel(-1);
+  if (comm.send("cyc", "b")) incrSel(-1);
 });
 
 function useSelected() {

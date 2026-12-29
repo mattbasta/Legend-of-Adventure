@@ -241,23 +241,26 @@ export function getSpriteDirection(x: number, y: number) {
   else return settings.entityPrototypes.avatar.sprite.down;
 }
 
-register(
-  {
-    eid: "local",
-    x: 0,
-    y: 0,
-    direction: [0, 0],
-    speed: 0.0075,
-    image: "avatar",
-    width: 1,
-    height: 1,
-  },
-  "avatar",
-);
+function registerLocal() {
+  register(
+    {
+      eid: LOCAL_EID,
+      x: 0,
+      y: 0,
+      direction: [0, 0],
+      speed: 0.0075,
+      image: "avatar",
+      width: 1,
+      height: 1,
+    },
+    "avatar",
+  );
+}
+registerLocal();
 
-var firstLevel = true;
+let firstLevel = true;
 level.on("newLevel", function (width, height, hitmap) {
-  var entity = registry["local"]!;
+  const entity = registry["local"]!;
   if (firstLevel) {
     entity.x = width / 2;
     entity.y = height / 2;
@@ -267,6 +270,13 @@ level.on("newLevel", function (width, height, hitmap) {
     hitmapping.updateAvatarX(entity, hitmap);
     hitmapping.updateAvatarY(entity, hitmap);
   }
+});
+
+// The next connection comes with a new player, who starts in the middle of the
+// first level, standing still and without a name.
+comm.connection.on("disconnected", function () {
+  registerLocal();
+  firstLevel = true;
 });
 
 level.on("unload", function () {

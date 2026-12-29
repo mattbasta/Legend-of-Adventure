@@ -5,16 +5,25 @@ import * as comm from "./comm.ts";
 import * as playerStatsOverlay from "./playerStatsOverlay.ts";
 import * as sound from "./sound.ts";
 
-let health = 100;
+const MAX_HEALTH = 100;
+
+let health = MAX_HEALTH;
 let lowHealth: ReturnType<typeof setInterval> | null = null;
 
 comm.messages.on("hea", function (body) {
-  var newHealth = parseInt(body, 10);
+  const newHealth = parseInt(body, 10);
 
   if (newHealth < health) {
     sound.playSound("hit_grunt" + ((Math.random() * 4) | 0), 0);
   }
 
+  setHealth(newHealth);
+});
+
+// The next connection comes with a new player, whose health goes unsaid.
+comm.connection.on("disconnected", () => setHealth(MAX_HEALTH));
+
+function setHealth(newHealth: number) {
   health = newHealth;
 
   if (healthIsLow()) {
@@ -26,7 +35,7 @@ comm.messages.on("hea", function (body) {
   }
 
   playerStatsOverlay.redraw();
-});
+}
 
 export const getHealth = () => health;
 export const healthIsLow = () => health < 30;

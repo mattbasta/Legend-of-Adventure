@@ -17,7 +17,7 @@ let state: [number, number, number, number, number, number, number, number] = [
   0, 0, 0, 0, 0, 0, 0, 0,
 ];
 
-var terrainBuffers: Array<Array<HTMLCanvasElement>> = [];
+let terrainBuffers: Array<Array<HTMLCanvasElement>> = [];
 
 const activeParticles: Array<particles.Particle> = [];
 
@@ -317,13 +317,13 @@ function setState(
 }
 
 export function start() {
+  document.body.className = "";
   if (finishingDraw) {
     drawing = true;
     return;
   }
   if (drawing) return;
   drawing = true;
-  document.body.className = "";
   draw();
 }
 export function stop() {
@@ -335,6 +335,10 @@ export function stop() {
   }
   drawing = false;
 }
+
+comm.connection.on("disconnected", () => {
+  terrainBuffers = [];
+});
 
 level.on("pause", stop);
 level.on("unpause", start);
