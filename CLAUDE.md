@@ -66,6 +66,9 @@ planned addition.
 https://loa.daddy.mattbasta.com). A deploy disconnects every player and resets
 in-memory state. Details are in [docs/deployment.md](docs/deployment.md).
 
+Nobody depends on the live game yet, so a deploy costs nothing: don't hold a
+push back for the players' sake or because other work is still unfinished.
+
 A new file the server reads at runtime has to be copied into the image: the
 `Dockerfile` copies `src/`, `www/` and `resources/tilesets/` only.
 
