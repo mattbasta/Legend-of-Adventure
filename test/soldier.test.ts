@@ -45,7 +45,11 @@ const chat = (region: FakeRegion) =>
   region.eventsOfType(EventType.CHAT).map(({ body }) => body.split("\n")[1]!);
 
 /** Asserts that a soldier has not so much as moved. */
-function assertUnmoved(region: FakeRegion, soldier: Soldier, why?: string) {
+function assertUnmoved(
+  region: FakeRegion,
+  soldier: Soldier,
+  why: string = "undefined reason",
+) {
   assert.deepStrictEqual(region.locationUpdates(soldier.eid), [], why);
   assert.deepStrictEqual(strikesBy(region, soldier), [], why);
 }
