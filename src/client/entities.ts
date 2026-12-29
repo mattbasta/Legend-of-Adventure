@@ -108,14 +108,11 @@ comm.messages.on("epu", function (body, origin) {
   }
 
   if (data.velocity) {
-    var oldVX = entity.velocity[0];
-    var oldVY = entity.velocity[1];
-
     entity.velocity[0] = data.velocity[0] | 0;
     entity.velocity[1] = data.velocity[1] | 0;
 
     var sp_dir = getSpriteDirection(entity.direction[0], entity.direction[1]);
-    if (!entity.velocity[0] && !entity.velocity[1] && (oldVX || oldVY)) {
+    if (!entity.velocity[0] && !entity.velocity[1]) {
       entity.position = sp_dir[0].position;
     } else {
       entity.position = sp_dir[1].position;
@@ -161,15 +158,16 @@ export function register(
   },
   proto?: keyof typeof settings.entityPrototypes,
 ) {
+  const direction = props.direction ?? [0, 1];
   const entity: Entity = {
     created: Date.now(),
 
     nametag: null,
     speed: 0,
-    position: settings.entityPrototypes.avatar.sprite.down[0].position,
+    position: getSpriteDirection(...direction)[0].position,
     xOffset: 0,
     velocity: [0, 0],
-    direction: [0, 1],
+    direction,
     hitmap: [0, Infinity, Infinity, 0],
 
     cycle_position: 0,
