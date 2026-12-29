@@ -18,12 +18,11 @@ const isCrime = ({ blow }: AttackEvent): boolean =>
   blow.weapon !== SOLDIER_WEAPON;
 
 /**
- * Stands where it is until somebody strikes a blow, at anyone, and then goes
- * after whoever did.
+ * Stands where it is until it sees something its disposition hunts, or somebody
+ * strikes a blow, at anyone, and then goes after whoever that was.
  *
- * It overrides `threatened` rather than having a disposition of its own,
- * because it reacts to an event: neither to a sighting nor to being hurt,
- * which are all a disposition is asked about.
+ * The blows are why it overrides `threatened`. They are events: neither a
+ * sighting nor being hurt, which are all a disposition is asked about.
  */
 export class GuardBehavior extends SentientBehavior {
   /**
@@ -39,12 +38,13 @@ export class GuardBehavior extends SentientBehavior {
     const crimes = events.filter(isCrime);
 
     // Being hit ourselves comes first, and displaces whoever we were after.
+    // It may also be one blow too many, and then we are off.
     super.threatened(crimes);
 
     // One at a time, though, for attacks on others. `soldier.js` turned to
     // whoever struck last, so two attackers trading blows with someone could
     // keep it running back and forth between them.
-    if (this.current.kind === "chasing") {
+    if (this.current.kind === "chasing" || this.current.kind === "fleeing") {
       return;
     }
     // A blow lands within reach of whoever struck it, so where it landed is

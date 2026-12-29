@@ -35,6 +35,16 @@ export const UNDEAD_TYPES: ReadonlySet<EntityType> = new Set([
   EntityType.deathWaker,
 ]);
 
+/** Every type that is up and about, the undead included, but for these. */
+export const everyoneBut = (
+  spared: ReadonlySet<EntityType>,
+): ReadonlySet<EntityType> =>
+  new Set(
+    Object.values(EntityType).filter(
+      (type) => !INANIMATE_TYPES.has(type) && !spared.has(type),
+    ),
+  );
+
 export type Entity = {
   // Entity ID
   eid: string;

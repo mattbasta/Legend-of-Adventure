@@ -1,4 +1,4 @@
-import { EntityType, UNDEAD_TYPES } from "../../types.ts";
+import { EntityType, everyoneBut, UNDEAD_TYPES } from "../../types.ts";
 import { pickOne } from "../../util.ts";
 import { Hostile } from "../components/dispositions/hostile.ts";
 import { Faction, type EntityHost, type SpeciesTraits } from "../types.ts";
@@ -24,8 +24,10 @@ const ZOMBIE: SpeciesTraits = {
   // `zombiesquish` instead of blood. In the otto port this needed a `wasHurt`
   // override that declined to call `sup()`; here it is one field.
   hurtParticle: "zombiesquish",
-  // A zombie caught by another zombie's swing still takes it, and swings back.
-  disposition: new Hostile(UNDEAD_TYPES),
+  // A zombie caught by another zombie's swing still takes it, and swings back,
+  // but it does not dwell on it. Nor does it know when it is beaten.
+  disposition: new Hostile(everyoneBut(UNDEAD_TYPES)),
+  grudgeMs: 2_500,
 };
 
 export class Zombie extends Undead {

@@ -23,7 +23,7 @@ class HardySheep extends Sheep {
   }
 }
 
-/** One bite kills an ordinary wolf, which makes for a short fight. */
+/** Tough enough not to run from a fight before it is over. */
 class HardyWolf extends Wolf {
   protected override getTraits(): SpeciesTraits {
     return { ...super.getTraits(), health: 100 };
@@ -184,7 +184,7 @@ describe("wolves", () => {
     }
   });
 
-  it("catch each other when biting the same prey, and fight over it", () => {
+  it("fight over prey when one catches the other, but not to the death", () => {
     const region = new FakeRegion();
     const wolves = [44, 56].map((x) =>
       region.place(new HardyWolf(region), x, 50),
@@ -204,7 +204,16 @@ describe("wolves", () => {
 
     // With nothing else left to bite, what follows is on purpose.
     region.removeDummy(prey.eid);
+    const accidents = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+    region.advance(20_000);
+    const blows = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+    assert.ok(blows > accidents, "expected them to have it out");
     region.advance(60_000);
-    assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
+    assert.strictEqual(
+      region.eventsOfType(EventType.DIRECT_ATTACK).length,
+      blows,
+      "expected them to have made up",
+    );
+    assert.ok(wolves.every(({ eid }) => region.has(eid)));
   });
 });

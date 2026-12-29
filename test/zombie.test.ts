@@ -122,7 +122,46 @@ describe("Zombie", () => {
     assert.ok(wounds(region, clumsy) >= 1);
   });
 
-  it("comes to blows with another over the same prey", () => {
+  it("lets go of another zombie after two and a half seconds", () => {
+    const region = new FakeRegion();
+    const victim = makeZombie(region, 50);
+    // Always out of reach, or they would be at each other for longer.
+    const other = region.addDummy({
+      eid: "z",
+      type: EntityType.zombie,
+      x: 55,
+      y: 50,
+    });
+    region.strike(other.eid, victim);
+    region.tick();
+    const from = region.now;
+    while (victim.behavior.current.kind === "chasing") {
+      other.x = victim.x + 5;
+      region.tick();
+      assert.ok(region.now <= from + 2_500, "expected it to let go by now");
+    }
+    assert.strictEqual(region.now, from + 2_500);
+  });
+
+  it("never lets go of somebody it would hunt anyway", () => {
+    const region = new FakeRegion();
+    const zombie = makeZombie(region);
+    const player = region.addDummy({
+      eid: "p1",
+      type: EntityType.player,
+      x: 55,
+      y: 50,
+    });
+    region.strike(player.eid, zombie);
+    region.tick();
+    while (region.now < 30_000) {
+      player.x = zombie.x + (region.now % 20_000 < 10_000 ? 5 : -5);
+      region.tick();
+      assert.strictEqual(zombie.behavior.current.kind, "chasing");
+    }
+  });
+
+  it("gets over being hit by another over the same prey", () => {
     const region = new FakeRegion();
     const zombies = [44, 56].map((x) => makeZombie(region, x));
     region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
@@ -134,11 +173,10 @@ describe("Zombie", () => {
 
     // With nobody else left to hit, any fighting after this is their own.
     region.removeDummy("p1");
+    region.advance(10_000);
+    const blows = strikes(region).length;
     region.advance(60_000);
-    assert.strictEqual(
-      zombies.filter(({ eid }) => region.has(eid)).length,
-      1,
-      "expected it to end in a fight to the death",
-    );
+    assert.strictEqual(strikes(region).length, blows);
+    assert.ok(zombies.every(({ eid }) => region.has(eid)));
   });
 });

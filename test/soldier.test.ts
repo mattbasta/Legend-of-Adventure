@@ -12,7 +12,7 @@ import { Sheep } from "../src/entities/species/sheep.ts";
 import { Soldier } from "../src/entities/species/soldier.ts";
 import type { Point } from "../src/entities/types.ts";
 import { EventType } from "../src/events.ts";
-import { EntityType } from "../src/types.ts";
+import { EntityType, UNDEAD_TYPES } from "../src/types.ts";
 import { type Dummy, FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
 const THREATS = [
@@ -33,6 +33,8 @@ const addPlayer = (
 
 const distance = (a: Point, b: Point): number =>
   Math.hypot(a.x - b.x, a.y - b.y);
+
+const mood = (soldier: Soldier) => soldier.behavior.current.kind;
 
 const strikesBy = (region: FakeRegion, { eid }: Soldier) =>
   region
@@ -289,7 +291,54 @@ describe("a soldier who sees an attack", () => {
   });
 });
 
+describe("a soldier on the lookout", () => {
+  for (const type of Object.values(EntityType)) {
+    const enemy = type === EntityType.wolf || UNDEAD_TYPES.has(type);
+    it(`${enemy ? "attacks on sight" : "leaves alone"}: ${type}`, () => {
+      const region = new FakeRegion();
+      const soldier = makeSoldier(region);
+      const seen = region.addDummy({ eid: "seen", type, x: 60, y: 50 });
+      if (enemy) {
+        assertBroughtDownOn(region, soldier, seen);
+      } else {
+        region.advance(5_000);
+        assertUnmoved(region, soldier);
+      }
+    });
+  }
+
+  it("cannot be drawn from its post by what is too far off", () => {
+    const region = new FakeRegion();
+    const soldier = makeSoldier(region);
+    region.addDummy({ eid: "w", type: EntityType.wolf, x: 65.5, y: 50 });
+    region.advance(5_000);
+    assertUnmoved(region, soldier);
+  });
+});
+
 describe("a soldier who is hit", () => {
+  it("runs once it is down to a quarter, whoever else is making trouble", () => {
+    const region = new FakeRegion();
+    const soldier = makeSoldier(region);
+    const player = addPlayer(region, 49, 50);
+    for (let blow = 1; blow <= 9; blow++) {
+      region.strike(player.eid, soldier);
+      region.tick();
+    }
+    assert.strictEqual(soldier.vitals.health, 35);
+    assert.strictEqual(mood(soldier), "chasing");
+
+    region.strike(player.eid, soldier);
+    region.tick();
+    assert.strictEqual(mood(soldier), "fleeing");
+    // A crime in plain view does not turn it back.
+    region.strike(player.eid, player);
+    region.tick();
+    assert.strictEqual(mood(soldier), "fleeing");
+    region.advance(4_000);
+    assert.ok(distance(soldier, player) >= 15);
+  });
+
   it("hits back", () => {
     const region = new FakeRegion();
     const soldier = makeSoldier(region);

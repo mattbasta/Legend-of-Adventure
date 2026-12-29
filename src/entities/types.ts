@@ -162,6 +162,17 @@ export interface SpeciesTraits {
   readonly nametag?: PerInstance<string>;
   readonly faction?: Faction;
   readonly weapon?: string;
+  /**
+   * The share of its health below which it runs from whatever hurts it, rather
+   * than hit back. Omit it for something that fights to the end.
+   */
+  readonly fleesBelow?: number;
+  /**
+   * How long it stays after something that it would not hunt on sight: one of
+   * its own, say, that caught it with a stray bite. Omit it for something that
+   * never lets go.
+   */
+  readonly grudgeMs?: number;
   readonly hurtParticle: string;
   readonly disposition: Disposition;
 }
