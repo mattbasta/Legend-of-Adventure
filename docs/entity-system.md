@@ -91,6 +91,26 @@ subclassing `Sentient` would hand it a `Behavior` and an `Attention` that
 could inject decisions into a call chain that should be entirely
 client-driven.
 
+It differs from other `Animat`s in a few more ways, all in
+`src/entities/player.ts`:
+
+- **It passes on what it hears.** `receive()` forwards each event to the socket
+  as well as filling the inbox. The exception is a blow, since clients only
+  care what came of it. Its own client is told about it directly, under the name
+  `local`, because broadcasts skip their origin.
+- **Its client says where it is**, but only when it turns or stops. In between
+  the server walks it on at the same speed, which is what hunters go by. It may
+  go right up to the edge of a level, where creatures may not.
+- **Its updates carry only its position**, not its description as well.
+- **It changes regions.** That takes `region.remove(player)` and not
+  `player.remove()`, which is for good. Whatever is in the inbox stays behind.
+- **It does not leave when it dies.** Its belongings scatter like any creature's
+  drops, and it wakes up in the spawn region in full health. There is no
+  `DEATH` event, on which clients would remove it.
+- **God mode is `vitals.immortal`**: health runs down to nothing, as in Go, but
+  that is not fatal. It counts as a death if god mode ends at zero, so the
+  player gets one heart back.
+
 `schedule(cb, ms)` lives on `Entity`. Everything uses it — item despawns,
 sheep bleats, wolf howls, zombie groans — so there is nothing to gain by
 lifting it into a component.
