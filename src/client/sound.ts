@@ -1,22 +1,44 @@
-import buzz from "buzz";
-
+import * as audio from "./audio.ts";
 import * as comm from "./comm.ts";
 import * as entities from "./entities.ts";
+import {
+  type LoopName,
+  LOOPS,
+  loopUrls,
+  LoopSwitch,
+  SOUNDS,
+  soundUrls,
+  volumeAt,
+} from "./mixing.ts";
 
-type BuzzSound = InstanceType<typeof buzz.sound>;
+const MUSIC_VOLUME = 0.1;
+const FADE_IN_SECONDS = 1;
+const FADE_OUT_SECONDS = 2;
 
-const sounds: Record<string, BuzzSound> = {};
-const loops: Record<string, BuzzSound> = {};
-let playingLoop: string | null = null;
+const sounds = new Map<string, AudioBuffer>();
+const loops = new Map<LoopName, AudioBuffer>();
 
-export function loadSound(name: string, url: string) {
-  if (name in sounds) return;
-  sounds[name] = new buzz.sound(url, {
-    formats: ["mp3"],
-    preload: true,
-    autoload: true,
-    loop: false,
-  });
+const music = new LoopSwitch<LoopName, audio.Voice>({
+  start(name) {
+    const buffer = loops.get(name);
+    return buffer
+      ? audio.startLoop(buffer, MUSIC_VOLUME, FADE_IN_SECONDS)
+      : null;
+  },
+  stop: (voice) => audio.stopLoop(voice, FADE_OUT_SECONDS),
+});
+
+// A sound that will not load is not worth stopping the game for.
+for (const name of SOUNDS) {
+  audio
+    .loadBuffer(soundUrls(name))
+    .then((buffer) => sounds.set(name, buffer), console.error);
+}
+for (const name of LOOPS) {
+  audio.loadBuffer(loopUrls(name)).then((buffer) => {
+    loops.set(name, buffer);
+    music.update();
+  }, console.error);
 }
 
 // Play sound
@@ -25,64 +47,15 @@ comm.messages.on("snd", function (body) {
   const sX = parseFloat(data[1]!);
   const sY = parseFloat(data[2]!);
   const following = entities.getFollowing();
-  const dist = Math.sqrt(
-    Math.pow(sX - following.x, 2) + Math.pow(sY - following.y, 2),
-  );
-  playSound(data[0]!, dist);
+  playSound(data[0]!, Math.hypot(sX - following.x, sY - following.y));
 });
 
-loadSound("bleat", "static/sounds/bleat");
-loadSound("chest_smash", "static/sounds/chest_smash");
-loadSound("hit_grunt0", "static/sounds/hit_grunt0");
-loadSound("hit_grunt1", "static/sounds/hit_grunt1");
-loadSound("hit_grunt2", "static/sounds/hit_grunt2");
-loadSound("hit_grunt3", "static/sounds/hit_grunt3");
-loadSound("pot_smash", "static/sounds/pot_smash");
-loadSound("pot_smash", "static/sounds/pot_smash");
-loadSound("potion0", "static/sounds/potion0");
-loadSound("potion1", "static/sounds/potion1");
-loadSound("wolf_howl", "static/sounds/wolf_howl");
-loadSound("zombie_groan", "static/sounds/zombie_groan");
-loadSound("zombie_attack", "static/sounds/zombie_attack");
-
-export function loadLoop(name: string, url: string) {
-  if (name in loops) return;
-  loops[name] = new buzz.sound(url, {
-    formats: ["ogg", "mp3"],
-    preload: true,
-    autoload: true,
-    loop: true,
-  });
-}
-
+/** Plays a sound `distance` tiles away. */
 export function playSound(name: string, distance: number) {
-  if (!(name in sounds)) return;
-  if (distance > 25) return;
-  var sound = sounds[name]!;
-  var sc = sound.getStateCode();
-  if (sc >= 2) {
-    distance /= 2.5;
-    sound.setVolume(Math.max(100 - distance * distance, 0));
-    sound.play();
-  }
+  const buffer = sounds.get(name);
+  const volume = volumeAt(distance);
+  if (buffer && volume > 0) audio.playOnce(buffer, volume);
 }
 
-// loadLoop('daylight', 'static/music/daylight');
-// playLoop('daylight');
-
-export function playLoop(name: string) {
-  if (playingLoop == name) return;
-
-  if (!playingLoop) {
-    loops[name]!.play().setVolume(0).fadeTo(10, 1000);
-    playingLoop = name;
-    return;
-  }
-
-  loops[playingLoop]!.fadeOut(2000, function () {
-    playingLoop = name;
-    // FIXME: Bad things might happen if playLoop is called again
-    // within four seconds of it being called once.
-    loops[name]!.play().setVolume(0).fadeTo(20, 2000);
-  });
-}
+audio.unlockOnGesture(() => music.update());
+music.play("daylight");

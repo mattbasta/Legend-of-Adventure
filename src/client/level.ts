@@ -53,7 +53,8 @@ const levelEvents = new EventTarget<{
 window.addEventListener("resize", () => {
   offsetW = document.body.offsetWidth;
   offsetH = document.body.offsetHeight;
-  setCenterPosition();
+  // There is nothing to center until the server has sent the first level.
+  if (levelData) setCenterPosition();
 });
 
 let levelData: LevelData;
@@ -150,6 +151,13 @@ async function registerLevel(position?: string) {
 // Location change notification
 comm.messages.on("flv", function () {
   registerLevel(); // We want to strip the args.
+  unload();
+});
+
+// The next connection puts us in the spawn region. If we were between levels
+// already, whoever is waiting for the old one gets the new one instead.
+comm.connection.on("disconnected", function () {
+  registerLevel();
   unload();
 });
 

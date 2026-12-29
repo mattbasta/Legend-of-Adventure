@@ -40,5 +40,16 @@ window.addEventListener("keyup", function (e) {
   keypress(e, false);
 });
 
+/**
+ * Lets go of the arrows. A key released while the tab is hidden is never
+ * reported, so whoever hides the tab has to assume it was.
+ */
+export function releaseArrows() {
+  keys.leftArrow = false;
+  keys.upArrow = false;
+  keys.rightArrow = false;
+  keys.downArrow = false;
+}
+
 export const up = keyUpHandler;
 export const down = keyDownHandler;

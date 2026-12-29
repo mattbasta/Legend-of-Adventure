@@ -1,12 +1,18 @@
 import * as comm from "./comm.ts";
 import * as entities from "./entities.ts";
+import { FixedStep } from "./fixedStep.ts";
 import * as hitmapping from "./hitmapping.ts";
 import * as keys from "./keys.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
 
-let timer: ReturnType<typeof setInterval> | null = null;
-let last = Date.now();
+let running = false;
+let frame = 0;
+const clock = new FixedStep(
+  settings.stepMs,
+  settings.maxCatchUpMs,
+  performance.now(),
+);
 
 function updateLocation() {
   var avatar = entities.getLocal();
@@ -26,10 +32,7 @@ function updateLocation() {
   );
 }
 
-function tick() {
-  const ticks = Date.now();
-  const ms = ticks - last;
-  last = ticks;
+function tick(ms: number) {
   const speed = settings.speed * ms;
 
   // Move Avatar
@@ -204,20 +207,36 @@ function tick() {
   if (doSetCenter) level.setCenterPosition();
 }
 
+function onFrame(now: number) {
+  frame = requestAnimationFrame(onFrame);
+
+  const { steps, skippedMs } = clock.advance(now);
+  if (skippedMs) entities.catchUp(skippedMs);
+  // A step can walk off the edge of the level, which stops the loop.
+  for (let i = 0; i < steps && running; i++) {
+    tick(settings.stepMs);
+  }
+}
+
 export function start() {
-  if (timer) return;
-  last = Date.now() - 10;
-  tick();
-  timer = setInterval(tick, settings.fps);
+  if (running) return;
+  running = true;
+  clock.reset(performance.now());
+  frame = requestAnimationFrame(onFrame);
+  tick(settings.stepMs);
 }
 export function stop() {
-  if (!timer) return;
-  clearInterval(timer);
-  timer = null;
-  last = 0;
+  running = false;
+  cancelAnimationFrame(frame);
 }
 
 level.on("pause", stop);
 level.on("unpause", start);
 
-export const getLastTick = () => last;
+// There are no frames in a hidden tab, but the server keeps a player going in
+// the direction it last heard of, through walls and all. So stop first.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  keys.releaseArrows();
+  if (running) tick(settings.stepMs);
+});

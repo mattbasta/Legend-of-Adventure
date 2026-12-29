@@ -16,7 +16,9 @@ comm.messages.on("efx", (body) => {
   }
 });
 // Clear Effects
-comm.messages.on("efc", () => {
+function clearEffect() {
   settings.effect = null;
   outputCanvas.style.transform = "";
-});
+}
+comm.messages.on("efc", clearEffect);
+comm.connection.on("disconnected", clearEffect);
