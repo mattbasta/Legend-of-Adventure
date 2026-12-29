@@ -24,8 +24,12 @@ export class Chest extends Prop {
     return EntityType.chest;
   }
 
+  /**
+   * Blows come from the middle of whoever strikes them, and chests are solid,
+   * so from right beside one that is half a tile from its edge.
+   */
   protected override get wiggleRoom(): Point {
-    return { x: 0.35, y: 1.25 };
+    return { x: 0.5, y: 1.25 };
   }
 
   /** Returns whether it fit. Throws if there is no such item. */
