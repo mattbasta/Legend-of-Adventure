@@ -3,6 +3,7 @@ import * as assert from "assert";
 
 import {
   ATTACK_COOLDOWN_MS,
+  FANGS,
   HURT_DISTANCE,
 } from "../src/entities/constants.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
@@ -75,7 +76,7 @@ describe("Wolf", () => {
       }
 
       assert.strictEqual(strikes()[0]!.origin?.eid, wolf.eid);
-      assert.strictEqual(strikes()[0]!.body, `${x + 0.5} ${y - 0.5} null`);
+      assert.strictEqual(strikes()[0]!.body, `${x + 0.5} ${y - 0.5} ${FANGS}`);
     }
   });
 
@@ -218,12 +219,61 @@ describe("Wolf", () => {
     assert.ok(wolf.x > from + 2, "expected it to be on its way");
   });
 
-  it("dies at a single blow and always drops meat", () => {
+  it("stands up to two blows, and runs from the third", () => {
+    const region = new FakeRegion();
+    const wolf = makeWolf(region);
+    const player = addPlayer(region, 49, 50);
+    for (const kind of ["chasing", "chasing", "fleeing"] as const) {
+      region.strike(player.eid, wolf);
+      region.tick();
+      assert.strictEqual(wolf.behavior.current.kind, kind);
+    }
+    region.advance(6_000);
+    assert.ok(distance(wolf, player) >= 15, `at ${distance(wolf, player)}`);
+  });
+
+  it("lets go of another wolf after five seconds, for fresh prey", () => {
+    const region = new FakeRegion();
+    const wolf = makeWolf(region);
+    const other = region.addDummy({
+      eid: "w",
+      type: EntityType.wolf,
+      x: 55,
+      y: 50,
+    });
+    region.strike(other.eid, wolf);
+    region.tick();
+    const from = region.now;
+    const player = addPlayer(region, 50, 60);
+    while (region.now < from + 4_900) {
+      shadow(region, wolf, other, 5, TICK_MS);
+      if (region.now === from + 3_000) {
+        // Another blow from the same wolf does not start the clock over.
+        region.strike(other.eid, wolf);
+      }
+      assert.deepStrictEqual(wolf.behavior.current, {
+        kind: "chasing",
+        target: other.eid,
+      });
+    }
+    player.x = wolf.x;
+    region.advance(2 * TICK_MS);
+    assert.strictEqual(wolf.vitals.health, 20, "expected both blows to land");
+    assert.deepStrictEqual(wolf.behavior.current, {
+      kind: "chasing",
+      target: player.eid,
+    });
+  });
+
+  it("dies at the fourth blow and always drops meat", () => {
     for (let seed = 0; seed < 50; seed++) {
       const region = new FakeRegion({ seed });
       const wolf = makeWolf(region);
-      region.strike("p1", wolf);
-      region.tick();
+      for (let blow = 1; blow <= 4; blow++) {
+        assert.ok(region.has(wolf.eid), `dead before blow ${blow}`);
+        region.strike("p1", wolf);
+        region.tick();
+      }
 
       assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
       assert.ok(!region.has(wolf.eid));

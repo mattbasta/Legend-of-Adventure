@@ -1,7 +1,7 @@
-import { EntityType } from "../../types.ts";
+import { EntityType, UNDEAD_TYPES } from "../../types.ts";
 import { pickOne } from "../../util.ts";
 import { GuardBehavior } from "../components/behaviors/guardBehavior.ts";
-import { Neutral } from "../components/dispositions/neutral.ts";
+import { Hostile } from "../components/dispositions/hostile.ts";
 import { SOLDIER_WEAPON } from "../constants.ts";
 import { Person, type PersonTraits } from "../person.ts";
 import type { EntityHost } from "../types.ts";
@@ -33,7 +33,9 @@ const SOLDIER: PersonTraits = {
   weapon: SOLDIER_WEAPON,
   // Not one for small talk. What it does have to say, it says below.
   phrases: [],
-  disposition: new Neutral(),
+  // What it does about people depends on what they do: see `GuardBehavior`.
+  disposition: new Hostile(new Set([EntityType.wolf, ...UNDEAD_TYPES])),
+  fleesBelow: 0.25,
 };
 
 /** Keeps the peace, by going after anyone who breaks it. */

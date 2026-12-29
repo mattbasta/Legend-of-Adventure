@@ -30,6 +30,11 @@ export class Vitals {
     return this.current;
   }
 
+  /** What is left of our health, from 0 to 1. */
+  get share(): number {
+    return this.current / this.max;
+  }
+
   // Every mutation clamps, so these can be exact comparisons.
   get dead(): boolean {
     return this.current === 0 && !this.immortal;

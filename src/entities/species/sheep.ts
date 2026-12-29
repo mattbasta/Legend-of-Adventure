@@ -9,7 +9,7 @@ const MAX_BLEAT_MS = 20_000;
 const SHEEP: SpeciesTraits = {
   health: 20,
   size: [1, 1],
-  speed: 0.00075,
+  speed: 0.002,
   proto: "animal",
   image: "sheep",
   nametag: "Innocent Sheep",

@@ -122,7 +122,7 @@ lifting it into a component.
 | ------------- | ---------------------- | --------------------------------------------- | ------------------ |
 | `Movement`    | `WalkingMovement`      | (`FlyingMovement`, if ether lands)            | `Animat`           |
 | `Vitals`      | `Vitals`               | —                                             | `Animat`           |
-| `Disposition` | `Disposition`          | `Peaceful`/`Hostile`/`Neutral`/`Inert`, …     | `Animat` (traits)  |
+| `Disposition` | `Disposition`          | `Peaceful`/`Hostile`/`Inert`, …               | `Animat` (traits)  |
 | `Pathing`     | `VectorFieldPathing`   | `AStarPathing`                                | `Sentient`         |
 | `Behavior`    | `SentientBehavior`     | `ChildBehavior`, `GuardBehavior`, `Summoner…` | `Sentient`         |
 | `Attention`   | `Attention`            | —                                             | `Sentient`         |
@@ -143,7 +143,7 @@ that the split is cut in the right place:
 | ---------------------------------------------- | -------------------------------- |
 | `SentientAnimat(Harmable, Animat)`             | `Vitals` + `Movement` components |
 | `NPC(AnimatSprite, SentientAnimat, MarkovBot)` | `Speech` component               |
-| `Zombie(EvilDoer, HostileAnimat)`              | a set of types `Hostile` spares  |
+| `Zombie(EvilDoer, HostileAnimat)`              | the set of types `Hostile` hunts |
 
 **Speech is split by direction.** Zombies emit text on a timer but neither
 hear nor understand it, so the base `Speech` is output only. People converse,
@@ -206,29 +206,46 @@ should not scan its surroundings every tick.
 | Species     | Disposition         | watchful | regards               | threatened |
 | ----------- | ------------------- | -------- | --------------------- | ---------- |
 | Sheep       | `Peaceful`          | no       | —                     | flee       |
-| Wolf        | `Hostile({wolf})`   | yes      | chase all but wolves  | chase      |
-| Zombie      | `Hostile(undead)`   | yes      | chase non-undead      | chase      |
+| Wolf        | `Hostile`           | yes      | chase all but wolves  | chase      |
+| Zombie      | `Hostile`           | yes      | chase all but undead  | chase      |
 | Child       | `Skittish("bully")` | yes      | flee bullies in range | flee       |
 | Bully       | `Bullying("child")` | yes      | chase children        | flee       |
 | Player      | `Inert`             | no       | —                     | —          |
 | Death waker | `Peaceful`          | no       | —                     | flee       |
-| Soldier     | `Neutral`           | no       | —                     | chase      |
+| Soldier     | `Hostile`           | yes      | chase wolves, undead  | chase      |
 | Homely      | `Peaceful`          | no       | —                     | flee       |
 | Trader      | `Peaceful`          | no       | —                     | flee       |
 
-`Hostile` takes the set of types it spares. Nothing hunts what was never alive
-(`INANIMATE_TYPES`), so only the species' own exceptions are listed: wolves
-spare wolves, and zombies spare `UNDEAD_TYPES`. Going by type rather than by a
-field on the entity means it also holds for entities that have not been ported
-yet, which know nothing of factions.
+`Hostile` takes the set of types it hunts, which is each species' own business.
+For wolves and zombies that is `everyoneBut` their own kind, which leaves out
+what was never alive (`INANIMATE_TYPES`) as well. Soldiers list their enemies.
+
+Two more traits say how a species fights, since not all of them do it alike:
+
+| Species | `fleesBelow` (share of health) | `grudgeMs` |
+| ------- | ------------------------------ | ---------- |
+| Wolf    | 0.3                            | 5,000      |
+| Zombie  | never flees                    | 2,500      |
+| Soldier | 0.25                           | no limit   |
+
+- **`fleesBelow`** turns a chase into a flight: hurt when it has less than this
+  left, a creature runs from whoever hurt it. Once it has got away it is back to
+  its old self, wounds and all.
+- **`grudgeMs`** is how long it chases something it would not hunt on sight,
+  counted from the first blow. More blows from the same one do not extend it, or
+  two that keep hitting each other would go on until one ran or died. It never
+  applies to prey.
+
+Both are read by `SentientBehavior`, because dispositions are stateless and
+neither a clock nor health is theirs to know.
 
 `Skittish` and `Bullying` are both a dozen lines extending `Peaceful`, and
 differ only in which `Reaction` they return. What makes the bully a bully
 rather than a hostile is the half it does _not_ override: `threatened` still
 returns `FLEEING`, so the moment something fights back, it runs.
 
-Soldiers additionally retaliate on a _witnessed_ attack within 50 tiles,
-unless the attacker wields a soldier weapon. That is friendly-fire
+Soldiers additionally retaliate on a _witnessed_ attack within 50 tiles, by
+anyone at all, unless the attacker wields a soldier weapon. That is friendly-fire
 suppression, and it fits neither question above — it reacts to an event, not
 to a sighting or to being hurt. It belongs in a `GuardBehavior` override of
 `threatened(events)`, which already receives every blow struck nearby whether
@@ -398,7 +415,8 @@ Going forward: **damage always lands.** A zombie caught by another zombie's
 swing takes it, and may well swing back. Dispositions constrain only
 _targeting_ — a zombie never chooses another zombie as a target, nor a wolf
 another wolf. Fights between allies become possible again, which is the
-behaviour worth having.
+behaviour worth having: two wolves after one sheep may fall out over it. They are
+quarrels and not duels, thanks to `grudgeMs`.
 
 What a blow is worth follows from the weapon and can be nothing: the bully's
 tickling fingers land like any other blow, and take no health. It is still an
@@ -411,6 +429,12 @@ Fights between allies stay accidents because of how a blow works:
 - It lands on a **spot**, not on a target: the middle of whatever a creature is
   attacking, or the middle of the player who swings. Every creature whose body
   comes within half a tile of that spot (`ATTACK_WIGGLE_ROOM`) is hit.
+- Except by its own pack. Hunters crowd around their prey, so with that much
+  leeway every bite would catch all the others. `packLeeway` says how close a
+  blow from one of its own kind has to come instead: a quarter of a tile for a
+  wolf, and nothing for a zombie, which has to be standing on the spot. It
+  applies to nobody else. Prey can be most of a tile further on by the time it
+  looks at what hit it, and needs the full half tile to be hit at all.
 - A creature strikes from up to a tile away (`HURT_DISTANCE`), which is also as
   far as a player's swing reaches. What can bite you, you can hit.
 - It then needs a second and a half (`ATTACK_COOLDOWN_MS`) before the next one,

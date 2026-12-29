@@ -56,16 +56,20 @@ second and a half. For open ground with nothing else about, use
 
 - [ ] `/spn wolf`, then walk away and stop: it comes straight to where you are,
       not to where you last turned, and bites every second and a half
-- [ ] Hit it once, from whichever side it is on: it dies in a burst and always
-      leaves meat
+- [ ] Hit it, from whichever side it is on: it fights on after two blows and runs
+      after the third. The fourth kills it, and it always leaves meat
 - [ ] `/spn wolf`, then `/tel` 30 tiles off: within half a minute it howls, and
       stands still for 4 seconds
 - [ ] `/spn wolf` twice, then `/tel` 30 tiles off: they leave each other alone.
-      Come back and let both at you: sooner or later one bites the other
+      Come back and let both at you: now and then one bites the other, and they
+      fight. `/tel` away again: within ten seconds they have made up, both alive
 - [ ] `/spn zombie`: no nametag, faster than a wolf, and groans aloud and in
       chat every 5 to 8 seconds
 - [ ] Hit it: a squish rather than blood. It takes eight hits and drops nothing
-- [ ] `/spn zombie` twice: the same truce as wolves, and the same accidents
+- [ ] `/spn zombie` twice, from different spots: the same truce as wolves, and the
+      same accidents. They never run, and are quicker to forget
+- [ ] `/spn zombie`, then pace back and forth next to it: it still hits you every
+      second and a half
 - [ ] `/tel 14 14 overworld,field:0:0,dungeon:1:1`: the zombies come for you
       and pay no attention to the death waker
 - [ ] Hold a direction through a house door and out again: you keep walking on
@@ -99,7 +103,9 @@ Same open ground, and `/god on` for anything to do with guards or zombies.
 - [ ] Hit anybody within 50 tiles of a soldier, or just swing at nothing: it
       runs you down, hits you every second and a half, and shouts a threat every
       3 to 8 seconds
-- [ ] Hit the soldier 13 times: it dies and leaves one sword
+- [ ] Hit the soldier 10 times: it runs. Three more and it dies, leaving one sword
+- [ ] `/spn soldier`, then a wolf, a zombie or a death waker within 15 tiles of
+      it: it attacks at once, with no crime needed
 - [ ] `/spn child`, `/spn bully`: he chases, and in the open the child gets away.
       When he does catch it nobody is hurt, you included, and a soldier next to
       them does nothing

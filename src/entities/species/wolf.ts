@@ -1,6 +1,7 @@
-import { EntityType } from "../../types.ts";
+import { EntityType, everyoneBut } from "../../types.ts";
 import { Animal } from "../animal.ts";
 import { Hostile } from "../components/dispositions/hostile.ts";
+import { FANGS } from "../constants.ts";
 import type { EntityHost, SpeciesTraits } from "../types.ts";
 
 const MIN_HOWL_MS = 15_000;
@@ -9,16 +10,21 @@ const MAX_HOWL_MS = 30_000;
 const HOWL_PAUSE_MS = 4_000;
 
 const WOLF: SpeciesTraits = {
-  health: 10,
+  health: 40,
   size: [1, 1],
   speed: 0.003,
   proto: "animal",
   image: "wolf",
   nametag: "Big Bad Wolf",
   hurtParticle: "bloodspatter",
+  weapon: FANGS,
+  // Enough for the odd accident.
+  packLeeway: 0.25,
   // Wolves do not go after each other, but they do hit back: two of them
-  // hunting the same sheep may still end up in a fight.
-  disposition: new Hostile(new Set([EntityType.wolf])),
+  // hunting the same sheep may still end up in a fight, though not for long.
+  disposition: new Hostile(everyoneBut(new Set([EntityType.wolf]))),
+  grudgeMs: 5_000,
+  fleesBelow: 0.3,
 };
 
 export class Wolf extends Animal {

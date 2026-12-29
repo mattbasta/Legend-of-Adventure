@@ -337,7 +337,7 @@ describe("AStarPathing", () => {
         new AStarPathing().toward(standing(hitmap, spot("A")), spot("B")),
         [1, 0],
       );
-      for (const speed of [0.00075, 0.003, 0.0035, 0.004, 0.005]) {
+      for (const speed of [0.00075, 0.002, 0.003, 0.0035, 0.004, 0.005]) {
         const trail = walk(
           hitmap,
           spot("A"),

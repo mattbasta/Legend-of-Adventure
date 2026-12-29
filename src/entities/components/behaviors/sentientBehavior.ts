@@ -8,6 +8,7 @@ import type {
   EntityId,
   Point,
   RegionView,
+  Sighting,
   Sourced,
   Step,
 } from "../../types.ts";
@@ -28,6 +29,8 @@ export class SentientBehavior extends BaseBehavior {
   declare protected readonly self: Sentient;
 
   private mood: Mood = IDLE;
+  /** When we took up with whoever we are chasing now. */
+  private chasingSince = 0;
   /** What ends the current drift, or the current rest. */
   private wanderTimer: TaskId | null = null;
 
@@ -74,13 +77,15 @@ export class SentientBehavior extends BaseBehavior {
     // Being hit displaces whatever we were attending to.
     switch (reaction.kind) {
       case "chasing":
+        if (this.hasLostNerve) {
+          this.fleeAll(landed);
+          return;
+        }
         // Only one of them can be hit back.
         this.chase(reaction.target);
         return;
       case "fleeing":
-        for (const { source } of landed) {
-          this.flee(source);
-        }
+        this.fleeAll(landed);
         return;
       default:
         absurd(reaction);
@@ -95,8 +100,32 @@ export class SentientBehavior extends BaseBehavior {
     return FLEE_DISTANCE;
   }
 
+  /** Whether we are too badly hurt to take on whoever is hurting us. */
+  private get hasLostNerve(): boolean {
+    const { fleesBelow = 0 } = this.self.traits;
+    return this.self.vitals.share < fleesBelow;
+  }
+
+  /**
+   * Whether we have been after `quarry` for long enough, given that it is not
+   * something we hunt.
+   */
+  private isOverIt(quarry: Sighting): boolean {
+    const { grudgeMs = Infinity } = this.self.traits;
+    return (
+      this.self.clock() - this.chasingSince >= grudgeMs &&
+      this.self.disposition.regards(quarry)?.kind !== "chasing"
+    );
+  }
+
   /** Drops everything to go after one entity. */
   protected chase(eid: EntityId): void {
+    // Being hit again by the same one does not start the clock over, or two
+    // that keep hitting each other would go on until one lost its nerve, or
+    // its life if it is the kind that never runs.
+    if (this.mood.kind !== "chasing" || this.mood.target !== eid) {
+      this.chasingSince = this.self.clock();
+    }
     this.clearWanderTimer();
     this.self.attention.focus(eid);
     this.mood = chasing(eid);
@@ -114,6 +143,12 @@ export class SentientBehavior extends BaseBehavior {
       this.mood = FLEEING;
     }
     this.self.attention.add(eid);
+  }
+
+  private fleeAll(from: readonly Sourced[]): void {
+    for (const { source } of from) {
+      this.flee(source);
+    }
   }
 
   override forget(eid: EntityId): void {
@@ -323,7 +358,7 @@ export class SentientBehavior extends BaseBehavior {
 
   private pursue(target: EntityId, view: RegionView): void {
     const seen = view.find(target, this.self);
-    if (!seen || seen.distance > this.pursuitRange) {
+    if (!seen || seen.distance > this.pursuitRange || this.isOverIt(seen)) {
       this.forget(target);
       return;
     }

@@ -268,7 +268,7 @@ describe("death drops", () => {
   it("are announced where they landed, after the death", () => {
     const region = new FakeRegion();
     const wolf = region.place(new Wolf(region), 50, 50);
-    kill(region);
+    wolf.die();
 
     const [item] = region.items;
     assert.strictEqual(item?.code, "f5");

@@ -6,7 +6,7 @@ import { Hostile } from "../src/entities/components/dispositions/hostile.ts";
 import { Skittish } from "../src/entities/components/dispositions/skittish.ts";
 import { chasing } from "../src/entities/components/mood.ts";
 import type { Sighting } from "../src/entities/types.ts";
-import { EntityType, UNDEAD_TYPES } from "../src/types.ts";
+import { EntityType, everyoneBut, UNDEAD_TYPES } from "../src/types.ts";
 
 const INANIMATE: readonly EntityType[] = [
   EntityType.chest,
@@ -28,12 +28,13 @@ const sighting = (type: EntityType): Sighting => ({
 describe("Hostile", () => {
   for (const type of INANIMATE) {
     it(`ignores: ${type}`, () => {
-      assert.strictEqual(new Hostile(new Set()).regards(sighting(type)), null);
+      const hunter = new Hostile(everyoneBut(new Set()));
+      assert.strictEqual(hunter.regards(sighting(type)), null);
     });
   }
 
-  it("hunts every living type but the ones it spares", () => {
-    const hunter = new Hostile(UNDEAD_TYPES);
+  it("hunts everyone but the types it was told to spare", () => {
+    const hunter = new Hostile(everyoneBut(UNDEAD_TYPES));
     const hunted = Object.values(EntityType).filter(
       (type) => hunter.regards(sighting(type)) !== null,
     );
@@ -52,8 +53,16 @@ describe("Hostile", () => {
     );
   });
 
-  it("still retaliates against a type it spares", () => {
-    const wolf = new Hostile(new Set([EntityType.wolf]));
+  it("hunts nothing it was not told to", () => {
+    const hunter = new Hostile(new Set([EntityType.wolf]));
+    const hunted = Object.values(EntityType).filter(
+      (type) => hunter.regards(sighting(type)) !== null,
+    );
+    assert.deepStrictEqual(hunted, [EntityType.wolf]);
+  });
+
+  it("still retaliates against a type it does not hunt", () => {
+    const wolf = new Hostile(everyoneBut(new Set([EntityType.wolf])));
     assert.strictEqual(wolf.regards(sighting(EntityType.wolf)), null);
     assert.deepStrictEqual(wolf.threatened("seen"), chasing("seen"));
   });

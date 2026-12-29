@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { Neutral } from "../src/entities/components/dispositions/neutral.ts";
+import { Hostile } from "../src/entities/components/dispositions/hostile.ts";
 import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
 import { Sentient } from "../src/entities/sentient.ts";
@@ -138,7 +138,7 @@ const GUARD: SpeciesTraits = {
   image: "soldier1",
   hurtParticle: "bloodspatter",
   // Provoked by being hit and by nothing else, so if it fights, it was hit.
-  disposition: new Neutral(),
+  disposition: new Hostile(new Set()),
 };
 
 class Guard extends Sentient {

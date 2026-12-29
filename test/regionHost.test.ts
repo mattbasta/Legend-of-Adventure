@@ -324,7 +324,7 @@ describe("players among other entities", () => {
     assert.ok(kinds("inv").length > 0);
   });
 
-  it("a wolf runs a player down and bites, and dies to one swing", () => {
+  it("a wolf runs a player down and bites, and dies to four swings", () => {
     const { region, tick, place } = world;
     const { player, kinds, say, goTo } = join();
     // Open ground; the middle of the region is full of rocks.
@@ -338,7 +338,10 @@ describe("players among other entities", () => {
     assert.ok(Math.abs(wolf.x - player.x) <= 1, `wolf is at ${wolf.x}`);
     assert.deepStrictEqual(kinds("hea"), ["hea90"]);
 
-    say("use\n0");
+    for (let swing = 1; swing <= 4; swing++) {
+      assert.ok(!wolf.gone, `dead before swing ${swing}`);
+      say("use\n0");
+    }
     tick();
     assert.ok(wolf.gone);
     assert.ok([...region.entities].some((e) => e instanceof Item));
@@ -363,8 +366,9 @@ describe("players among other entities", () => {
       // Struck before either has had a turn to move.
       say("use\n0");
       tick();
-      assert.ok(near.gone, `missed one at ${dx},${dy}`);
-      assert.ok(!far.gone, `hit one at ${dx * 2},${dy * 2}`);
+      assert.ok(!near.vitals.full, `missed one at ${dx},${dy}`);
+      assert.ok(far.vitals.full, `hit one at ${dx * 2},${dy * 2}`);
+      region.remove(near);
       region.remove(far);
     }
   });

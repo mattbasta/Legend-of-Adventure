@@ -1,4 +1,5 @@
 import { EventType } from "../events.ts";
+import { isOn } from "../geometry.ts";
 import { pickOne } from "../util.ts";
 import { entityUpdateBody } from "../wire.ts";
 import { BaseBehavior } from "./components/behaviors/baseBehavior.ts";
@@ -100,6 +101,14 @@ export abstract class Animat extends Entity {
     for (const event of events) {
       this.behavior.forget(event.source);
     }
+  }
+
+  override hitsMe(event: AttackEvent): boolean {
+    const { packLeeway, weapon } = this.traits;
+    if (packLeeway === undefined || event.blow.weapon !== weapon) {
+      return super.hitsMe(event);
+    }
+    return isOn(this, event, { x: packLeeway, y: packLeeway });
   }
 
   /**

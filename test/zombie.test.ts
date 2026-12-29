@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
+import { CLAWS } from "../src/entities/constants.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import { EventType } from "../src/events.ts";
 import { EntityType, INANIMATE_TYPES, UNDEAD_TYPES } from "../src/types.ts";
@@ -92,7 +93,7 @@ describe("Zombie", () => {
       if (spared) {
         assert.strictEqual(strikes(region).length, 0);
       } else {
-        assert.strictEqual(strikes(region)[0]?.body, "60.5 49.5 null");
+        assert.strictEqual(strikes(region)[0]?.body, `60.5 49.5 ${CLAWS}`);
         assert.strictEqual(strikes(region)[0]?.origin?.eid, zombie.eid);
       }
     });
@@ -122,23 +123,55 @@ describe("Zombie", () => {
     assert.ok(wounds(region, clumsy) >= 1);
   });
 
-  it("comes to blows with another over the same prey", () => {
+  it("lets go of another zombie after two and a half seconds", () => {
     const region = new FakeRegion();
-    const zombies = [44, 56].map((x) => makeZombie(region, x));
-    region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
-
-    while (zombies.every((zombie) => wounds(region, zombie) === 0)) {
+    const victim = makeZombie(region, 50);
+    // Always out of reach, or they would be at each other for longer.
+    const other = region.addDummy({
+      eid: "z",
+      type: EntityType.zombie,
+      x: 55,
+      y: 50,
+    });
+    region.strike(other.eid, victim);
+    region.tick();
+    const from = region.now;
+    while (victim.behavior.current.kind === "chasing") {
+      other.x = victim.x + 5;
       region.tick();
-      assert.ok(region.now < 30_000, "expected a swing to go astray");
+      assert.ok(region.now <= from + 2_500, "expected it to let go by now");
     }
+    assert.strictEqual(region.now, from + 2_500);
+  });
 
-    // With nobody else left to hit, any fighting after this is their own.
-    region.removeDummy("p1");
+  it("never lets go of somebody it would hunt anyway", () => {
+    const region = new FakeRegion();
+    const zombie = makeZombie(region);
+    const player = region.addDummy({
+      eid: "p1",
+      type: EntityType.player,
+      x: 55,
+      y: 50,
+    });
+    region.strike(player.eid, zombie);
+    region.tick();
+    while (region.now < 30_000) {
+      player.x = zombie.x + (region.now % 20_000 < 10_000 ? 5 : -5);
+      region.tick();
+      assert.strictEqual(zombie.behavior.current.kind, "chasing");
+    }
+  });
+
+  it("gets over being hit by another", () => {
+    const region = new FakeRegion();
+    const zombies = [50, 51].map((x) => makeZombie(region, x));
+    region.strike(zombies[1]!.eid, zombies[0]!, CLAWS);
+
+    region.advance(10_000);
+    const blows = strikes(region).length;
+    assert.ok(blows > 1, "expected it to hit back first");
     region.advance(60_000);
-    assert.strictEqual(
-      zombies.filter(({ eid }) => region.has(eid)).length,
-      1,
-      "expected it to end in a fight to the death",
-    );
+    assert.strictEqual(strikes(region).length, blows);
+    assert.ok(zombies.every(({ eid }) => region.has(eid)));
   });
 });

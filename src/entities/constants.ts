@@ -72,3 +72,10 @@ export const HURT_DISTANCE = 1;
 export const SOLDIER_WEAPON = "wsp.soldier";
 /** What the bully has instead of a real weapon. Does no damage at all. */
 export const TICKLING_FINGERS = "wsp.tickle";
+/**
+ * What wolves and zombies fight with. Neither hurts any more than bare hands
+ * would. They are how one of a pack can tell the blows of the others apart: see
+ * `packLeeway`.
+ */
+export const FANGS = "wsp.fangs";
+export const CLAWS = "wsp.claws";
