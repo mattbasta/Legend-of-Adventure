@@ -1,4 +1,3 @@
-import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import { describe, it } from "node:test";
@@ -94,8 +93,52 @@ const CASES: Record<string, TerrainHost> = {
   },
 };
 
-const sha256 = (data: string) =>
-  crypto.createHash("sha256").update(data).digest("hex");
+type Snapshot = ReturnType<typeof generate>;
+
+const MAX_LISTED = 10;
+
+/** Says what differs between two snapshots, which are too long to print. */
+function describeChanges(expected: Snapshot, actual: Snapshot): string {
+  const width = expected.hitmap[0]!.length;
+  const changes = (name: string, before: number[], after: number[]) => {
+    if (before.length !== after.length) {
+      return [`${name}: ${before.length} cells became ${after.length}`];
+    }
+    const changed = [...before.keys()].filter((i) => before[i] !== after[i]);
+    if (!changed.length) {
+      return [];
+    }
+    const lines = changed
+      .slice(0, MAX_LISTED)
+      .map(
+        (i) =>
+          `  ${i % width}, ${Math.floor(i / width)}: ${before[i]} -> ${after[i]}`,
+      );
+    if (changed.length > MAX_LISTED) {
+      lines.push(`  and ${changed.length - MAX_LISTED} more`);
+    }
+    return [`${name}: ${changed.length} cells changed`, ...lines];
+  };
+
+  const lines = [
+    ...changes("tiles", expected.tiles, actual.tiles),
+    ...changes("hitmap", expected.hitmap.flat(), actual.hitmap.flat()),
+  ];
+  const portals = [expected, actual].map((snapshot) =>
+    snapshot.portals.map((portal) => JSON.stringify(portal)),
+  ) as [before: string[], after: string[]];
+  for (const portal of portals[0].filter((it) => !portals[1].includes(it))) {
+    lines.push(`portal gone: ${portal}`);
+  }
+  for (const portal of portals[1].filter((it) => !portals[0].includes(it))) {
+    lines.push(`portal added: ${portal}`);
+  }
+  return lines.length
+    ? lines.join("\n")
+    : "The data is the same, so the file has been reformatted, or lists the " +
+        "same things in another order. If git shows it as modified, restore " +
+        "it with `git checkout`.";
+}
 
 describe("terrain golden masters", () => {
   for (const [name, host] of Object.entries(CASES)) {
@@ -114,13 +157,15 @@ describe("terrain golden masters", () => {
         `Missing golden file ${goldenPath}; run with UPDATE_GOLDEN=1 to create it`,
       );
       const expected = fs.readFileSync(goldenPath, "utf-8").trimEnd();
-      assert.strictEqual(
-        sha256(actual),
-        sha256(expected),
-        `Generated terrain for "${name}" no longer matches ${goldenPath}. ` +
-          `If this change is intentional, regenerate with UPDATE_GOLDEN=1 ` +
-          `and review the diff.`,
-      );
+      // Not assert.strictEqual, which would print both files.
+      if (actual !== expected) {
+        assert.fail(
+          `Generated terrain for "${name}" no longer matches ${goldenPath}. ` +
+            `If this change is intentional, regenerate with UPDATE_GOLDEN=1 ` +
+            `and review the diff.\n` +
+            describeChanges(JSON.parse(expected), JSON.parse(actual)),
+        );
+      }
     });
   }
 
