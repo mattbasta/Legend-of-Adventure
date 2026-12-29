@@ -60,75 +60,65 @@ window.addEventListener("resize", () => {
 let levelData: LevelData;
 
 export function setCenterPosition() {
-  var level_h = levelData.h * tilesize;
-  var level_w = levelData.w * tilesize;
-
-  // Resize the terrain canvas if the window size has changed.
-  var output_buffer = canvases.getCanvas("output");
-  output_buffer.height = offsetH;
-  output_buffer.width = offsetW;
+  const level_h = levelData.h * tilesize;
+  const level_w = levelData.w * tilesize;
 
   if (offsetH > level_h) offsetY = ((offsetH / 2 - level_h / 2) | 0) * -1;
   if (offsetW > level_w) offsetX = ((offsetW / 2 - level_w / 2) | 0) * -1;
 
-  var avatar = entities.getFollowing();
-  var x = avatar.x * tilesize;
-  var y = avatar.y * tilesize;
+  const avatar = entities.getFollowing();
+  const x = avatar.x * tilesize;
+  const y = avatar.y * tilesize;
 
-  var c_offsetw = offsetW,
-    c_offseth = offsetH;
-
-  var temp;
-
-  if (level_w > c_offsetw) {
+  if (level_w > offsetW) {
     // The scene isn't narrower than the canvas
 
-    var half_w = c_offsetw / 2;
+    const half_w = offsetW / 2;
 
     if (x < half_w) {
       offsetX = 0;
-    } else if (x > (temp = level_w - half_w)) {
-      offsetX = temp - half_w;
+    } else if (x > level_w - half_w) {
+      offsetX = level_w - offsetW;
     } else {
       offsetX = x - half_w;
     }
   } else {
-    offsetX = (c_offsetw / 2 - level_w / 2) * -1;
+    offsetX = (offsetW / 2 - level_w / 2) * -1;
   }
 
   offsetX = offsetX | 0;
 
-  if (level_h > c_offseth) {
+  if (level_h > offsetH) {
     // The scene isn't narrower than the canvas
 
-    var half_h = c_offseth / 2;
+    const half_h = offsetH / 2;
 
     if (y < half_h) {
       offsetY = 0;
-    } else if (y > (temp = level_h - half_h)) {
-      offsetY = temp - half_h;
+    } else if (y > level_h - half_h) {
+      offsetY = level_h - offsetH;
     } else {
       offsetY = y - half_h;
     }
   } else {
-    offsetY = (c_offseth / 2 - level_h / 2) * -1;
+    offsetY = (offsetH / 2 - level_h / 2) * -1;
   }
 
   offsetY = offsetY | 0;
 
-  var n_x = offsetX * -1;
-  var n_y = offsetY * -1;
+  const n_x = offsetX * -1;
+  const n_y = offsetY * -1;
 
   levelEvents.fire(
     "stateUpdated",
     offsetX,
     offsetY,
-    Math.min(output_buffer.clientWidth, level_w),
-    Math.min(output_buffer.clientHeight, level_h),
+    Math.min(offsetW, level_w),
+    Math.min(offsetH, level_h),
     Math.max(n_x, 0),
     Math.max(n_y, 0),
-    Math.min(output_buffer.clientWidth, level_w),
-    Math.min(output_buffer.clientHeight, level_h),
+    Math.min(offsetW, level_w),
+    Math.min(offsetH, level_h),
   );
 }
 
@@ -200,5 +190,6 @@ export const getY = () => levelData.y;
 export const getW = () => levelData.w;
 export const getH = () => levelData.h;
 export const getPortals = () => levelData.portals;
+export const getWindowSize = () => ({ width: offsetW, height: offsetH });
 
 export const on = levelEvents.endpoint().on;

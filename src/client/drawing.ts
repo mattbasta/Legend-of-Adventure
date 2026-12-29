@@ -1,4 +1,5 @@
 import * as canvases from "./canvases.ts";
+import { fitCanvas } from "./canvasSize.ts";
 import * as comm from "./comm.ts";
 import * as entities from "./entities.ts";
 import { FixedStep } from "./fixedStep.ts";
@@ -12,8 +13,6 @@ var terrainChunkSize = settings.terrainChunkSize;
 var tilesPerRow = settings.tilesPerRow;
 
 let lastDraw = performance.now();
-let drawing = false;
-var finishingDraw = false;
 let state: [number, number, number, number, number, number, number, number] = [
   0, 0, 0, 0, 0, 0, 0, 0,
 ];
@@ -108,16 +107,18 @@ export function spawnMacro(
     7. The height of the rectangle to clip from the layer canvases
     */
 
-function draw(now: number) {
-  if (drawing) {
-    requestAnimationFrame(draw);
-  } else {
-    finishingDraw = false;
-  }
-
+/**
+ * Paints the whole scene. Nothing else may clear or resize the canvas while
+ * there is a level to see: the browser could show it before the next frame.
+ */
+export function draw(now: number) {
   if (!terrainBuffers.length || !terrainBuffers[0]!.length) return;
 
   const output = canvases.getContext("output");
+  const { width, height } = level.getWindowSize();
+  fitCanvas(output.canvas, width, height);
+  // The terrain does not cover a window that is larger than the level.
+  output.clearRect(0, 0, width, height);
 
   if (state) {
     if (settings.effect === "drained") {
@@ -324,30 +325,20 @@ function setState(
   state[7] = h2;
 }
 
+// The old level stays on the canvas until there is a new one to draw.
 export function start() {
   document.body.className = "";
-  if (finishingDraw) {
-    drawing = true;
-    return;
-  }
-  if (drawing) return;
-  drawing = true;
-  const now = performance.now();
-  particleClock.reset(now);
-  draw(now);
+  particleClock.reset(performance.now());
 }
 export function stop() {
-  var output = canvases.getContext("output");
-  output.clearRect(0, 0, output.canvas.width, output.canvas.height);
   document.body.className = "loading";
-  if (drawing) {
-    finishingDraw = true;
-  }
-  drawing = false;
 }
 
+// That can take a while without a connection, so make way for the spinner.
 comm.connection.on("disconnected", () => {
   terrainBuffers = [];
+  const output = canvases.getContext("output");
+  output.clearRect(0, 0, output.canvas.width, output.canvas.height);
 });
 
 level.on("pause", stop);

@@ -155,6 +155,11 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
       first player stop at once. Come back a minute later: it has not moved, and
       the animals and people around are where the second window shows them
 - [ ] Hold a direction into the next region: one new level, and no errors
+- [ ] Keep walking, also into the next region, while resizing the window, and
+      right after a restart of the server: the scene never flickers to the page's
+      dark background. The restart itself shows the spinner
+- [ ] In a window larger than the level (zoom out inside a house), walk along
+      the walls: nothing is left behind outside the level
 
 ## Sound
 
