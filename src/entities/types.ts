@@ -1,9 +1,7 @@
 /**
  * Shared vocabulary for the entity system.
  *
- * See docs/entity-system.md. The placeholder for a type with no species
- * (src/entity.ts) is still on the older class in BaseEntity.ts, and lives side
- * by side with these until it is gone.
+ * See docs/entity-system.md.
  */
 import type { Event } from "../events.ts";
 import type { Body, Point } from "../geometry.ts";
@@ -127,7 +125,8 @@ export interface EntityHost {
   broadcast(event: Event): void;
   add(entity: Entity): void;
   remove(entity: Entity): void;
-  spawn(type: EntityType, x: number, y: number): EntityId;
+  /** Returns null, having built nothing, for a type that cannot be spawned. */
+  spawn(type: EntityType, x: number, y: number): EntityId | null;
   /**
    * Hands one entity an event as though it had just heard it broadcast, and
    * nobody else. Does nothing if the entity is not here.

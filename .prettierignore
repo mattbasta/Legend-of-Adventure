@@ -1,5 +1,4 @@
 dist/
-legacy/
 resources/
 test/golden/
 www/client.js

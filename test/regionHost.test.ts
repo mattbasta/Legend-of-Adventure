@@ -20,9 +20,9 @@ import { Trader } from "../src/entities/species/trader.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import type { RegionView } from "../src/entities/types.ts";
-import { VirtualEntity } from "../src/entity.ts";
 import { Event, EventType } from "../src/events.ts";
 import { middleOf } from "../src/geometry.ts";
+import { logger } from "../src/logger.ts";
 import { disposeAllRegions, getRegion, Region } from "../src/regions.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 import { EntityType } from "../src/types.ts";
@@ -37,7 +37,7 @@ function emptySpawnRegion() {
   const region = getRegion(WorldType.Overworld, RegionType.Field, 0, 0)!;
   clearInterval(region.ticker);
   for (const entity of [...region.entities]) {
-    region.removeEntity(entity);
+    region.remove(entity);
   }
   let now = 0;
   region.clock = () => now;
@@ -159,7 +159,7 @@ describe("Region as an EntityHost", () => {
   });
 
   describe("broadcast", () => {
-    it("reaches both trees, but not whoever said it", () => {
+    it("reaches everyone but whoever said it", () => {
       const { region, place } = world;
       const { player } = join();
       const speaker = place(new Sheep(region), 40, 50);
@@ -182,12 +182,8 @@ describe("Region as an EntityHost", () => {
       const walker = join();
       const watcher = join();
       const sheep = place(new Sheep(region), 40, 50);
-      const placeholder = new VirtualEntity(EntityType.soldier, region);
-      region.addEntity(placeholder);
-      const ignored = [
-        mock.method(sheep, "receive"),
-        mock.method(placeholder, "onEvent"),
-      ];
+      const chest = place(new Chest(region), 60, 50);
+      const ignored = [sheep, chest].map((e) => mock.method(e, "receive"));
 
       walker.goTo(51, 52);
       sheep.broadcastLocation();
@@ -202,7 +198,7 @@ describe("Region as an EntityHost", () => {
     });
   });
 
-  it("delivers to one entity of either tree, and shrugs at strangers", () => {
+  it("delivers to one entity, and shrugs at strangers", () => {
     const { region, place } = world;
     const { player } = join();
     const sheep = place(new Sheep(region), 40, 50);
@@ -239,10 +235,10 @@ describe("Region as an EntityHost", () => {
     }
   });
 
-  it("spawns the real thing for every type but the player", () => {
+  it("spawns every type but the player", () => {
     const { region } = world;
     const spawned = (type: EntityType) =>
-      region.getEntity(region.spawn(type, 30, 40))!;
+      region.getEntity(region.spawn(type, 30, 40)!)!;
     for (const [type, Class] of [
       [EntityType.sheep, Sheep],
       [EntityType.item, Item],
@@ -256,12 +252,21 @@ describe("Region as an EntityHost", () => {
       [EntityType.child, Child],
       [EntityType.bully, Bully],
       [EntityType.soldier, Soldier],
-      [EntityType.player, VirtualEntity],
     ] as const) {
       const entity = spawned(type);
       assert.ok(entity instanceof Class, type);
       assert.deepStrictEqual([entity.x, entity.y], [30, 40]);
     }
+  });
+
+  it("logs and refuses a type it cannot spawn", () => {
+    const { region } = world;
+    const logged = mock.method(logger, "error", () => {});
+    for (const type of [EntityType.player, "dragon" as EntityType]) {
+      assert.strictEqual(region.spawn(type, 30, 40), null);
+    }
+    assert.strictEqual(region.entities.size, 0);
+    assert.strictEqual(logged.mock.callCount(), 2);
   });
 });
 

@@ -23,7 +23,7 @@ certificate on its own a minute or two after the first deploy.
 | -------------------- | --------------------------------------------------------------- |
 | `Dockerfile`         | builds the client bundle, then a runtime image without dev deps |
 | `docker-compose.yml` | the service Coolify runs: environment, port, healthcheck        |
-| `.dockerignore`      | keeps `legacy/`, tests and docs out of the build context        |
+| `.dockerignore`      | keeps tests and docs out of the build context                   |
 
 ## Coolify settings
 
@@ -75,8 +75,8 @@ outside the tailnet.
 
 All game state is in memory. A deploy disconnects everyone (close code 1001) and
 resets inventories and the entities in each region. Terrain is generated from
-fixed seeds, so the world itself stays the same. The client does not reconnect
-by itself; players have to reload the page.
+fixed seeds, so the world itself stays the same. The client reconnects by itself
+within a few seconds, as a new player in the spawn region.
 
 ## Running the container locally
 

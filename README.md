@@ -70,19 +70,16 @@ These environment variables are optional:
 | `www/`                | static files: page, styles, images, sounds and music  |
 | `test/`               | tests, terrain snapshots and a manual smoke checklist |
 | `resources/tilesets/` | tileset data used by world generation                 |
-| `resources/entities/` | NPC scripts from the Go version, for reference only   |
-| `legacy/`             | Go source, for reference only                         |
 
 ## Status
 
-The game was first written in Python in 2011, then ported to Go, and is now
-being finished in TypeScript. The world, items, chat and client are ported.
-Combat and most NPCs are not, so many creatures and townspeople currently stand
-still.
+The game was first written in Python in 2011, then ported to Go, and then to
+TypeScript. All of it runs on the TypeScript version: the world, items, chat,
+combat, and every creature and townsperson.
 
 - [docs/entity-system.md](docs/entity-system.md) is the design for entities and
   NPC behavior.
-- [PLAN.md](PLAN.md) covers the remaining work and known issues.
+- [PLAN.md](PLAN.md) covers known issues and ideas for later.
 - [docs/deployment.md](docs/deployment.md) covers the Docker image and deployment.
 - The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1)
   project tracks progress. The project is private.
