@@ -47,6 +47,8 @@ Run before landing each phase. Start the server with `npm run dev` (set `PORT` i
       one item per blow, then breaks
 - [ ] Turn to face a direction and drop an item (Q): it lands a tile away, and
       comes back when you walk onto it, but not in the first two seconds
+- [ ] The dropped item is seen to fly there from you, and meat from the animal
+      that left it. Leave the region and come back, or reload: it just lies there
 - [ ] Drop one facing a wall: it lands at your feet, not in the wall, and comes
       back after two seconds if you stay. Another player can take it at once
 

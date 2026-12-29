@@ -195,6 +195,61 @@ class Pinata extends Animat {
   }
 }
 
+describe("where an item came from", () => {
+  /** What somebody who walks in now is told about it. */
+  const introduced = (item: Item) => JSON.parse(String(item));
+
+  it("is the middle of whoever tossed it", () => {
+    const region = new FakeRegion();
+    const owner = { x: 50, y: 50, width: 1, height: 1 };
+    Item.toss(region, "f5", owner, 1, 0);
+
+    const [{ x, y, from }] = announced(region);
+    assert.deepStrictEqual([x, y], [51, 50]);
+    // An item there has its middle at 50.5, 49.5.
+    assert.deepStrictEqual(from, {
+      x: 50.5 - ITEM_SIZE / 2,
+      y: 49.5 + ITEM_SIZE / 2,
+    });
+  });
+
+  it("does not change where a wall makes it land", () => {
+    const region = new FakeRegion();
+    region.hitmap.set(51, 49);
+    const owner = { x: 50, y: 50, width: 1, height: 1 };
+    Item.toss(region, "f5", owner, 1, 0);
+
+    const [{ x, y }] = announced(region);
+    assert.deepStrictEqual([x, y], [51 - ITEM_SIZE, 50]);
+  });
+
+  it("is said once, and not to whoever comes in later", () => {
+    const region = new FakeRegion();
+    const owner = { x: 50, y: 50, width: 1, height: 1 };
+    const item = Item.toss(region, "f5", owner, 1, 0);
+
+    const [{ from, ...rest }] = announced(region);
+    assert.ok(from);
+    assert.deepStrictEqual(introduced(item), rest);
+  });
+
+  it("goes unsaid when nobody says", () => {
+    const region = new FakeRegion();
+    Item.drop(region, "f5", 50, 50);
+    assert.ok(!("from" in announced(region)[0]));
+  });
+
+  it("is the body, for everything scattered by a death", () => {
+    const region = new FakeRegion();
+    region.place(new Wolf(region), 50, 50).die();
+    const [{ from }] = announced(region);
+    assert.deepStrictEqual(from, {
+      x: 50.5 - ITEM_SIZE / 2,
+      y: 49.5 + ITEM_SIZE / 2,
+    });
+  });
+});
+
 describe("death drops", () => {
   const kill = (region: FakeRegion) => {
     region.broadcast(
