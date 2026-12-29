@@ -172,12 +172,14 @@ describe("a soldier who sees an attack", () => {
   it("does the same however the blow turned out", () => {
     const region = new FakeRegion();
     const sheep = region.place(new Sheep(region), 60, 50);
-    sheep.vitals.invulnerable = true;
+    // Nothing left to lose, and still on its feet.
+    sheep.vitals.immortal = true;
+    sheep.vitals.set(0);
     const soldier = makeSoldier(region);
     const player = addPlayer(region, 61, 50);
     region.strike(player.eid, sheep);
     region.tick();
-    assert.strictEqual(sheep.vitals.health, sheep.vitals.max);
+    assert.ok(!sheep.gone);
     assertBroughtDownOn(region, soldier, player);
 
     // Nor does it have to land on anyone at all.

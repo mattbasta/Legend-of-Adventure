@@ -15,8 +15,11 @@ export class Vitals {
   readonly max: number;
   private current: number;
 
-  /** Set by cheats, for now; nothing else should touch it. */
-  invulnerable = false;
+  /**
+   * Whether running out of health is survivable. Damage lands all the same.
+   * God mode, in other words; nothing else should touch it.
+   */
+  immortal = false;
 
   constructor(max: number, initial: number = max) {
     this.max = max;
@@ -29,7 +32,7 @@ export class Vitals {
 
   // Every mutation clamps, so these can be exact comparisons.
   get dead(): boolean {
-    return this.current === 0;
+    return this.current === 0 && !this.immortal;
   }
 
   get full(): boolean {
@@ -38,16 +41,18 @@ export class Vitals {
 
   /** Returns the damage actually taken. */
   apply(blow: Blow): number {
-    if (this.invulnerable) {
-      return 0;
-    }
     const before = this.current;
-    this.current = clamp(this.current - blow.damage, 0, this.max);
+    this.set(before - blow.damage);
     return before - this.current;
   }
 
   heal(amount: number): void {
-    this.current = clamp(this.current + amount, 0, this.max);
+    this.set(this.current + amount);
+  }
+
+  /** Clamps to what is possible. The caller finds out whether that was fatal. */
+  set(health: number): void {
+    this.current = clamp(health, 0, this.max);
   }
 
   restore(): void {
