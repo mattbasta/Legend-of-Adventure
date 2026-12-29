@@ -1,6 +1,7 @@
 import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import * as entities from "./entities.ts";
+import { FixedStep } from "./fixedStep.ts";
 import * as images from "./images.ts";
 import * as level from "./level.ts";
 import * as particles from "./particles.ts";
@@ -10,7 +11,7 @@ var drawnTileSize = settings.tilesize;
 var terrainChunkSize = settings.terrainChunkSize;
 var tilesPerRow = settings.tilesPerRow;
 
-let lastDraw = Date.now();
+let lastDraw = performance.now();
 let drawing = false;
 var finishingDraw = false;
 let state: [number, number, number, number, number, number, number, number] = [
@@ -20,6 +21,14 @@ let state: [number, number, number, number, number, number, number, number] = [
 let terrainBuffers: Array<Array<HTMLCanvasElement>> = [];
 
 const activeParticles: Array<particles.Particle> = [];
+
+// Region particles have always moved once per frame, and look right at 60.
+const PARTICLE_STEP_MS = 1000 / 60;
+const particleClock = new FixedStep(
+  PARTICLE_STEP_MS,
+  settings.maxCatchUpMs,
+  performance.now(),
+);
 
 // Particles
 comm.messages.on("par", function (body) {
@@ -99,7 +108,7 @@ export function spawnMacro(
     7. The height of the rectangle to clip from the layer canvases
     */
 
-function draw() {
+function draw(now: number) {
   if (drawing) {
     requestAnimationFrame(draw);
   } else {
@@ -108,12 +117,9 @@ function draw() {
 
   if (!terrainBuffers.length || !terrainBuffers[0]!.length) return;
 
-  var output = canvases.getContext("output");
+  const output = canvases.getContext("output");
 
-  var i;
   if (state) {
-    var j;
-
     if (settings.effect === "drained") {
       output.globalCompositeOperation = "luminosity";
       output.fillStyle = "white";
@@ -123,12 +129,12 @@ function draw() {
     }
 
     // Draw the terrain
-    var topmostTB = Math.floor(state[1] / drawnTileSize / terrainChunkSize);
-    var leftmostTB = Math.floor(state[0] / drawnTileSize / terrainChunkSize);
-    var bottommostTB = Math.ceil(
+    let topmostTB = Math.floor(state[1] / drawnTileSize / terrainChunkSize);
+    let leftmostTB = Math.floor(state[0] / drawnTileSize / terrainChunkSize);
+    let bottommostTB = Math.ceil(
       (state[1] + state[3]) / drawnTileSize / terrainChunkSize,
     );
-    var rightmostTB = Math.ceil(
+    let rightmostTB = Math.ceil(
       (state[0] + state[2]) / drawnTileSize / terrainChunkSize,
     );
 
@@ -146,8 +152,8 @@ function draw() {
       0,
     );
 
-    for (i = topmostTB; i <= bottommostTB; i++) {
-      for (j = leftmostTB; j <= rightmostTB; j++) {
+    for (let i = topmostTB; i <= bottommostTB; i++) {
+      for (let j = leftmostTB; j <= rightmostTB; j++) {
         const terrainBuffer = terrainBuffers[i]![j]!;
         output.drawImage(
           terrainBuffer,
@@ -167,8 +173,8 @@ function draw() {
     entities.drawAll(output, state);
 
     // Draw the region particles
-    for (i = 0; i < activeParticles.length; i++) {
-      activeParticles[i]!.draw(output, -1 * state[0], -1 * state[1]);
+    for (const particle of activeParticles) {
+      particle.draw(output, -1 * state[0], -1 * state[1]);
     }
 
     if (settings.effect === "drained") {
@@ -179,7 +185,6 @@ function draw() {
     output.fillStyle = "white";
     output.fillRect(0, 0, 20, 20);
     output.fillStyle = "red";
-    var now = Date.now();
     output.fillText(String(Math.floor(1000 / (now - lastDraw))), 0, 10);
     lastDraw = now;
   }
@@ -188,9 +193,12 @@ function draw() {
   }
 
   // Update each region particle
-  for (i = activeParticles.length - 1; i >= 0; i--) {
-    if (activeParticles[i]!.tick()) {
-      activeParticles.splice(i, 1);
+  const { steps } = particleClock.advance(now);
+  for (let step = 0; step < steps; step++) {
+    for (let i = activeParticles.length - 1; i >= 0; i--) {
+      if (activeParticles[i]!.tick()) {
+        activeParticles.splice(i, 1);
+      }
     }
   }
 
@@ -324,7 +332,9 @@ export function start() {
   }
   if (drawing) return;
   drawing = true;
-  draw();
+  const now = performance.now();
+  particleClock.reset(now);
+  draw(now);
 }
 export function stop() {
   var output = canvases.getContext("output");

@@ -97,3 +97,12 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
 - [ ] Load the page while the server runs with `MAX_CONNECTED_PLAYERS=1` and
       another tab has the place: "The server is full. Trying again…". Close the
       other tab and you get in
+
+## Frame loop
+
+- [ ] Walking 15 tiles takes 2 seconds, and just as long with the display or the
+      browser at another refresh rate (`settings.show_fps` shows the rate)
+- [ ] Hold a direction and switch to another tab: in a second window you see the
+      first player stop at once. Come back a minute later: it has not moved, and
+      the animals and people around are where the second window shows them
+- [ ] Hold a direction into the next region: one new level, and no errors

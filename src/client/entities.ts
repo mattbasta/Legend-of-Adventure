@@ -18,6 +18,8 @@ type Sprite = {
 
 type Entity = {
   created: number;
+  /** When the server last told us about it, on the clock of frames. */
+  heardAt: number;
   eid: string;
 
   canvas: HTMLCanvasElement;
@@ -85,13 +87,14 @@ export function remove(eid: string): Entity | null {
 comm.messages.on("epu", function (body, origin) {
   if (!origin || !(origin in registry)) return;
 
-  var break_ = body.indexOf("\n");
+  const break_ = body.indexOf("\n");
   if (break_ !== -1) {
     body = body.slice(0, break_);
   }
 
-  var data = JSON.parse(body);
-  var entity = registry[origin]!;
+  const data = JSON.parse(body);
+  const entity = registry[origin]!;
+  entity.heardAt = performance.now();
   if ("x" in data) {
     entity.x = data.x;
     delete data.x;
@@ -108,13 +111,13 @@ comm.messages.on("epu", function (body, origin) {
   }
 
   if (data.velocity) {
-    var oldVX = entity.velocity[0];
-    var oldVY = entity.velocity[1];
+    const oldVX = entity.velocity[0];
+    const oldVY = entity.velocity[1];
 
     entity.velocity[0] = data.velocity[0] | 0;
     entity.velocity[1] = data.velocity[1] | 0;
 
-    var sp_dir = getSpriteDirection(entity.direction[0], entity.direction[1]);
+    const sp_dir = getSpriteDirection(entity.direction[0], entity.direction[1]);
     if (!entity.velocity[0] && !entity.velocity[1] && (oldVX || oldVY)) {
       entity.position = sp_dir[0].position;
     } else {
@@ -163,6 +166,7 @@ export function register(
 ) {
   const entity: Entity = {
     created: Date.now(),
+    heardAt: performance.now(),
 
     nametag: null,
     speed: 0,
@@ -289,30 +293,47 @@ level.on("unload", function () {
 
 export const getLocal = () => registry["local"]!;
 
+/** Moves an entity the way it is going. */
+function move(entity: Entity, ms: number) {
+  let [velX, velY] = entity.velocity;
+  if (velX && velY) {
+    velX *= Math.SQRT1_2;
+    velY *= Math.SQRT1_2;
+  }
+  entity.x += velX * entity.speed * ms;
+  entity.y += velY * entity.speed * ms;
+}
+
+/**
+ * Makes up for time that will get no ticks. The server says where an entity is
+ * only when it turns or stops, so one that kept walking has to be moved to
+ * where it must be by now.
+ */
+export function catchUp(ms: number) {
+  const now = performance.now();
+  for (const [eid, entity] of Object.entries(registry)) {
+    if (eid === LOCAL_EID) continue;
+    // The ticks still to come cover the last stretch.
+    const unaccounted = now - entity.heardAt - settings.maxCatchUpMs;
+    move(entity, Math.max(Math.min(ms, unaccounted), 0));
+  }
+}
+
 export function tick(ms: number) {
   for (const entity in registry) {
     const a = registry[entity]!;
 
     if (a.particles.length) {
-      for (var i = a.particles.length - 1; i >= 0; i--) {
+      for (let i = a.particles.length - 1; i >= 0; i--) {
         if (a.particles[i]!.tick()) {
           a.particles.splice(i, 1);
         }
       }
     }
 
-    let a_x = a.velocity[0];
-    let a_y = a.velocity[1];
-    if (!a_x && !a_y) continue;
+    if (!a.velocity[0] && !a.velocity[1]) continue;
 
-    if (entity !== "local") {
-      if (a_x && a_y) {
-        a_x *= Math.SQRT1_2;
-        a_y *= Math.SQRT1_2;
-      }
-      a.x += a_x * a.speed * ms;
-      a.y += a_y * a.speed * ms;
-    }
+    if (entity !== LOCAL_EID) move(a, ms);
 
     const spriteDirection = getSpriteDirection(a.direction[0], a.direction[1]);
     if (a.sprite_cycle++ === spriteDirection[a.cycle_position]!.duration) {
