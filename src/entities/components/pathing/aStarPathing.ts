@@ -9,7 +9,7 @@ import {
   VectorFieldPathing,
 } from "./vectorFieldPathing.ts";
 
-// The first five are the ASTAR_* block in legacy/entities/constants.go.
+// The first five are the Go version's.
 
 /** How many random routes to weigh up when fleeing. */
 const FLEE_PATH_SAMPLE = 6;

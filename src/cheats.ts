@@ -6,7 +6,7 @@ import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import { EntityType } from "./types.ts";
 
 /**
- * Slash commands typed into chat, ported from legacy/cheats.go.
+ * Slash commands typed into chat.
  *
  * Commands only ever see a `CheatTarget`, never the player class, so whatever
  * represents a connected player just has to implement that interface.

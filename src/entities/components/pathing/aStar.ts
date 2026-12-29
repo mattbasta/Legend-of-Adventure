@@ -147,9 +147,9 @@ function trace(end: Node): readonly Point[] {
  * The shortest walkable route between two whole-tile positions, both ends
  * included, or null if there is none or the budget ran out looking.
  *
- * Ported from `PathAStar` in legacy/entities/astar.go. Besides the estimate
- * above, one bug is not carried over: on finding a cheaper way to a tile the
- * original changed the tile's parent but left its old cost in place.
+ * Ported from `PathAStar` in the Go version. Besides the estimate above, one
+ * bug is not carried over: on finding a cheaper way to a tile the original
+ * changed the tile's parent but left its old cost in place.
  */
 export function findPath(
   { hitmap, width, height }: PathingContext,

@@ -23,7 +23,7 @@ certificate on its own a minute or two after the first deploy.
 | -------------------- | --------------------------------------------------------------- |
 | `Dockerfile`         | builds the client bundle, then a runtime image without dev deps |
 | `docker-compose.yml` | the service Coolify runs: environment, port, healthcheck        |
-| `.dockerignore`      | keeps `legacy/`, tests and docs out of the build context        |
+| `.dockerignore`      | keeps tests and docs out of the build context                   |
 
 ## Coolify settings
 
