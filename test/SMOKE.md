@@ -7,6 +7,8 @@ Run the sections a change touches. Start the server with `npm run dev` (set
 
 - [ ] Page loads, level renders (town plaza at spawn), no console errors
 - [ ] WASD/arrow movement works; camera follows
+- [ ] Stand against a wall, facing along it, and tap towards it: the player turns
+      to face it. Try all four sides; a second player sees each turn
 - [ ] Region slide: walk off the edge of the field → adjacent field loads
 - [ ] Portal: enter a town house/shop → interior loads; exit returns to town
 - [ ] Chest: attack (Space/L) a shop chest → items drop; walk over item → picked up
@@ -46,6 +48,8 @@ Run the sections a change touches. Start the server with `npm run dev` (set
       one item per blow, and breaks with the seventh
 - [ ] Turn to face a direction and drop an item (Q): it lands a tile away, and
       comes back when you walk onto it, but not in the first two seconds
+- [ ] The dropped item is seen to fly there from you, and meat from the animal
+      that left it. Leave the region and come back, or reload: it just lies there
 - [ ] Drop one facing a wall: it lands at your feet, not in the wall, and comes
       back after two seconds if you stay. Another player can take it at once
 

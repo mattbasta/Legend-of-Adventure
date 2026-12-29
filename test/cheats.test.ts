@@ -23,7 +23,7 @@ class FakeTarget implements CheatTarget {
   fits: (x: number, y: number) => boolean = () => true;
 
   region = {
-    id: "overworld,field:0:0",
+    id: "overworld,field:0,0",
     terrain: {
       hitmap: { fits: (x: number, y: number) => this.fits(x, y) },
     },
@@ -115,6 +115,14 @@ describe("slash commands", () => {
     assert.deepStrictEqual(run("/giv f5", { freeSlot: null }).replies, [
       "Item could not be given",
     ]);
+  });
+
+  it("/loc names the region, and does nothing else", () => {
+    for (const message of ["/loc", "/loc f5"]) {
+      const target = run(message);
+      assert.deepStrictEqual(target.replies, [target.region.id]);
+      assert.deepStrictEqual(target.calls, []);
+    }
   });
 
   it("/tel teleports within the region or to another", () => {

@@ -219,6 +219,14 @@ export class AStarPathing extends VectorFieldPathing {
     return due !== null && due[0] === step[0] && due[1] === step[1];
   }
 
+  /**
+   * A route is walked freely. It keeps clear of walls by itself, but for the
+   * odd corner that it brushes, and being held up there would strand it.
+   */
+  override confine(self: PathingContext, to: Point): Point {
+    return this.route ? to : super.confine(self, to);
+  }
+
   override forget(): void {
     this.route = null;
     this.deadEnd = null;

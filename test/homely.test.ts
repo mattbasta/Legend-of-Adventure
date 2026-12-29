@@ -36,8 +36,8 @@ describe("Homely", () => {
     const homely = makeHomely(new FakeRegion());
     const { image, nametag, ...rest } = homely.describe();
     assert.deepStrictEqual(rest, { proto: "avatar", speed: 0.00075 });
-    assert.ok(SPRITES.includes(image!), image);
-    assert.ok(NAMES.includes(nametag!), nametag);
+    assert.ok(SPRITES.includes(image!), String(image));
+    assert.ok(NAMES.includes(nametag!), String(nametag));
   });
 
   it("comes in every sprite and goes by every name", () => {
@@ -73,7 +73,7 @@ describe("Homely", () => {
     const [remark] = region.eventsOfType(EventType.CHAT);
     assert.ok(
       remark?.body.includes(`<span class="nametag">${homely.nametag}:</span> `),
-      remark?.body,
+      String(remark?.body),
     );
   });
 

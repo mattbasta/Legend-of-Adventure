@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { type Body, middleOf } from "../geometry.ts";
 import { EntityType } from "../types.ts";
 import { WEAPONS, WEAPON_PREFIXES } from "./constants.ts";
 import { Entity } from "./entity.ts";
@@ -90,6 +91,11 @@ export function checkItemCode(code: string): SpriteCell {
   return parsed.data;
 }
 
+export interface ItemDescription extends EntityDescription {
+  /** Where it came from. Only said of an item that is landing right now. */
+  readonly from?: Point;
+}
+
 /**
  * Something lying on the ground, waiting to be picked up.
  *
@@ -103,35 +109,54 @@ export class Item extends Entity {
   private readonly sprite: Readonly<SpriteCell>;
   /** Who cannot pick this up for now, though everyone else can. */
   private thrower: EntityId | null = null;
+  /** Set only while we are being announced; see `drop`. */
+  private from: Point | null = null;
 
   /**
    * Leaves an item on the ground. The one way items enter the world: position
    * has to be settled before `add`, which is what announces it to clients.
    *
    * Lands exactly where it is told to, walls or no walls; see `toss`.
+   *
+   * Clients draw it flying in from `from`, if that is given. Whoever hears of
+   * it later, on entering the region, finds it already lying there.
    */
-  static drop(host: EntityHost, code: string, x: number, y: number): Item {
+  static drop(
+    host: EntityHost,
+    code: string,
+    x: number,
+    y: number,
+    from: Point | null = null,
+  ): Item {
     const item = new Item(host, code);
     item.x = x;
     item.y = y;
+    item.from = from;
     host.add(item);
+    item.from = null;
     return item;
   }
 
   /**
-   * Leaves an item `dx` and `dy` tiles from a spot, or as far that way as the
-   * walls allow, since nobody could get at it inside one.
+   * Leaves an item `dx` and `dy` tiles from whoever had it, or as far that way
+   * as the walls allow, since nobody could get at it inside one.
    */
   static toss(
     host: EntityHost,
     code: string,
-    { x, y }: Point,
+    owner: Body,
     dx: number,
     dy: number,
   ): Item {
+    const { x, y } = owner;
     const body = { x, y, width: ITEM_SIZE, height: ITEM_SIZE };
     const landed = host.hitmap.push(body, dx, dy);
-    return Item.drop(host, code, landed.x, landed.y);
+    // It is seen to leave from their middle, rather than from a corner.
+    const middle = middleOf(owner);
+    return Item.drop(host, code, landed.x, landed.y, {
+      x: middle.x - ITEM_SIZE / 2,
+      y: middle.y + ITEM_SIZE / 2,
+    });
   }
 
   /** Throws if `code` is not a real item; see `checkItemCode`. */
@@ -174,8 +199,9 @@ export class Item extends Entity {
     }
   }
 
-  override describe(): EntityDescription {
+  override describe(): ItemDescription {
     return {
+      ...(this.from && { from: this.from }),
       proto: "item",
       code: this.code,
       clip: {
