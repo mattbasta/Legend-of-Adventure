@@ -427,6 +427,12 @@ Fights between allies stay accidents because of how a blow works:
 - It lands on a **spot**, not on a target: the middle of whatever a creature is
   attacking, or the middle of the player who swings. Every creature whose body
   comes within half a tile of that spot (`ATTACK_WIGGLE_ROOM`) is hit.
+- Except by its own pack. Hunters crowd around their prey, so with that much
+  leeway every bite would catch all the others. `packLeeway` says how close a
+  blow from one of its own kind has to come instead: a quarter of a tile for a
+  wolf, and nothing for a zombie, which has to be standing on the spot. It
+  applies to nobody else. Prey can be most of a tile further on by the time it
+  looks at what hit it, and needs the full half tile to be hit at all.
 - A creature strikes from up to a tile away (`HURT_DISTANCE`), which is also as
   far as a player's swing reaches. What can bite you, you can hit.
 - It then needs a second and a half (`ATTACK_COOLDOWN_MS`) before the next one,

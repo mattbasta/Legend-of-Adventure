@@ -59,13 +59,15 @@ second and a half. For open ground with nothing else about, use
 - [ ] `/spn wolf`, then `/tel` 30 tiles off: within half a minute it howls, and
       stands still for 4 seconds
 - [ ] `/spn wolf` twice, then `/tel` 30 tiles off: they leave each other alone.
-      Come back and let both at you: one soon bites the other, and they fight.
-      `/tel` away again: within ten seconds they have made up, both alive
+      Come back and let both at you: now and then one bites the other, and they
+      fight. `/tel` away again: within ten seconds they have made up, both alive
 - [ ] `/spn zombie`: no nametag, faster than a wolf, and groans aloud and in
       chat every 5 to 8 seconds
 - [ ] Hit it: a squish rather than blood. It takes eight hits and drops nothing
-- [ ] `/spn zombie` twice: the same truce as wolves, and the same accidents. They
-      never run, and are quicker to forget
+- [ ] `/spn zombie` twice, from different spots: the same truce as wolves, and the
+      same accidents. They never run, and are quicker to forget
+- [ ] `/spn zombie`, then pace back and forth next to it: it still hits you every
+      second and a half
 - [ ] `/tel 14 14 overworld,field:0:0,dungeon:1:1`: the zombies come for you
       and pay no attention to the death waker
 - [ ] Hold a direction through a house door and out again: you keep walking on
