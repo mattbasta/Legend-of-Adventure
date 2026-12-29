@@ -1,10 +1,13 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
+import { CLAWS, FANGS, SOLDIER_WEAPON } from "../src/entities/constants.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
+import { Zombie } from "../src/entities/species/zombie.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
 import { EventType } from "../src/events.ts";
+import { middleOf } from "../src/geometry.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
@@ -18,13 +21,6 @@ const distance = (
  * attackers has to be made of sterner stuff.
  */
 class HardySheep extends Sheep {
-  protected override getTraits(): SpeciesTraits {
-    return { ...super.getTraits(), health: 100 };
-  }
-}
-
-/** Tough enough not to run from a fight before it is over. */
-class HardyWolf extends Wolf {
   protected override getTraits(): SpeciesTraits {
     return { ...super.getTraits(), health: 100 };
   }
@@ -158,62 +154,109 @@ describe("wolves", () => {
     assert.ok(wolves.every(({ eid }) => region.has(eid)));
   });
 
-  it("can catch a bystander on any side of what they bite", () => {
-    for (const [dx, dy] of [
-      [0.9, 0],
-      [-0.9, 0],
-      [0, 0.9],
-      [0, -0.9],
-    ] as const) {
-      const region = new FakeRegion();
-      const wolf = region.place(new Wolf(region), 50, 50);
-      region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
-      const bystander = region.place(new HardyWolf(region), 50 + dx, 50 + dy);
-      // Too far gone to bite anyone itself.
-      bystander.tick = () => {};
-      region.tick();
+  it("have it out when one bites the other, but not to the death", () => {
+    const region = new FakeRegion();
+    const wolves = [50, 51].map((x) => region.place(new Wolf(region), x, 50));
+    const bites = () => region.eventsOfType(EventType.DIRECT_ATTACK).length;
+    region.strike(wolves[1]!.eid, wolves[0]!, FANGS);
 
-      const [bite] = region.eventsOfType(EventType.DIRECT_ATTACK);
-      assert.strictEqual(bite?.origin?.eid, wolf.eid);
-      const [x, y] = bite.body.split(" ").map(Number);
-      const blow = { damage: 10, weapon: null };
-      assert.ok(
-        bystander.hitsMe({ source: wolf.eid, x: x!, y: y!, blow }),
-        `missed one at ${dx},${dy}`,
-      );
+    region.advance(20_000);
+    const fought = bites();
+    assert.ok(fought > 1, "expected the other to bite back");
+    region.advance(60_000);
+    assert.strictEqual(bites(), fought, "expected them to have made up");
+    assert.ok(wolves.every(({ eid }) => region.has(eid)));
+  });
+});
+
+describe("a blow", () => {
+  /** Whether one aimed at (50, 50) hurts a bystander this far from there. */
+  const catches = (
+    Bystander: typeof Wolf | typeof Zombie | typeof HardySheep,
+    weapon: string,
+    dx: number,
+    dy: number,
+  ): boolean => {
+    const region = new FakeRegion();
+    const bystander = region.place(new Bystander(region), 50 + dx, 50 + dy);
+    const aimedAt = middleOf({ x: 50, y: 50, width: 1, height: 1 });
+    region.strike("somebody", aimedAt, weapon);
+    region.tick();
+    return !bystander.vitals.full;
+  };
+
+  for (const [who, Bystander, what, weapon, leeway] of [
+    ["a wolf", Wolf, "fangs", FANGS, 0.25],
+    ["a wolf", Wolf, "claws", CLAWS, 0.5],
+    ["a wolf", Wolf, "a sword", "wsw.plain.3", 0.5],
+    ["a zombie", Zombie, "claws", CLAWS, 0],
+    ["a zombie", Zombie, "a soldier's weapon", SOLDIER_WEAPON, 0.5],
+    ["a zombie", Zombie, "bare hands", "null", 0.5],
+    ["a sheep", HardySheep, "fangs", FANGS, 0.5],
+    ["a sheep", HardySheep, "claws", CLAWS, 0.5],
+  ] as const) {
+    it(`from ${what} catches ${who} up to ${leeway} tiles away`, () => {
+      // Its own edge is half a tile from its middle.
+      const near = 0.5 + leeway - 0.05;
+      const far = 0.5 + leeway + 0.05;
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const where = `${dx},${dy}`;
+        assert.ok(catches(Bystander, weapon, dx * near, dy * near), where);
+        assert.ok(!catches(Bystander, weapon, dx * far, dy * far), where);
+      }
+    });
+  }
+
+  it("lands on prey that is running, whichever of the two moves first", () => {
+    /** Runs back and forth as fast as a player does, and lives through it. */
+    class Runner extends HardySheep {
+      protected override getTraits(): SpeciesTraits {
+        const traits = super.getTraits();
+        return { ...traits, health: 10_000, speed: 0.0075 };
+      }
+    }
+    for (const Hunter of [Wolf, Zombie]) {
+      for (const preyFirst of [true, false]) {
+        const region = new FakeRegion();
+        const placeHunter = () => region.place(new Hunter(region), 55, 50);
+        if (!preyFirst) {
+          placeHunter();
+        }
+        const prey = region.place(new Runner(region), 50, 50);
+        prey.behavior.decide = () => {};
+        if (preyFirst) {
+          placeHunter();
+        }
+        for (let i = 0; i < 300; i++) {
+          prey.movement.start(i % 4 < 2 ? 1 : -1, 0);
+          region.tick();
+        }
+        const bites = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+        const landed = (prey.vitals.max - prey.vitals.health) / 10;
+        assert.ok(bites >= 15, `only ${bites} bites`);
+        assert.ok(landed >= bites - 1, `${landed} of ${bites} landed`);
+      }
     }
   });
 
-  it("fight over prey when one catches the other, but not to the death", () => {
-    const region = new FakeRegion();
-    const wolves = [44, 56].map((x) =>
-      region.place(new HardyWolf(region), x, 50),
-    );
-    const prey = region.addDummy({
-      eid: "p1",
-      type: EntityType.player,
-      x: 50,
-      y: 50,
-    });
-
-    // Neither was after the other, so the first wound was an accident.
-    while (wolves.every(({ vitals }) => vitals.health === 100)) {
-      region.tick();
-      assert.ok(region.now < 30_000, "expected a bite to go astray");
+  it("from one side does not catch the hunter on the other", () => {
+    // Two on either side of their prey, as close as they get.
+    for (const Hunter of [Wolf, Zombie]) {
+      for (let seed = 0; seed < 20; seed++) {
+        const region = new FakeRegion({ seed });
+        const pack = [44, 56].map((x) =>
+          region.place(new Hunter(region), x, 50),
+        );
+        region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
+        region.advance(30_000);
+        assert.ok(region.eventsOfType(EventType.DIRECT_ATTACK).length > 20);
+        assert.ok(pack.every(({ vitals }) => vitals.full));
+      }
     }
-
-    // With nothing else left to bite, what follows is on purpose.
-    region.removeDummy(prey.eid);
-    const accidents = region.eventsOfType(EventType.DIRECT_ATTACK).length;
-    region.advance(20_000);
-    const blows = region.eventsOfType(EventType.DIRECT_ATTACK).length;
-    assert.ok(blows > accidents, "expected them to have it out");
-    region.advance(60_000);
-    assert.strictEqual(
-      region.eventsOfType(EventType.DIRECT_ATTACK).length,
-      blows,
-      "expected them to have made up",
-    );
-    assert.ok(wolves.every(({ eid }) => region.has(eid)));
   });
 });

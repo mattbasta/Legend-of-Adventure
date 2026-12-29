@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
+import { CLAWS } from "../src/entities/constants.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import { EventType } from "../src/events.ts";
 import { EntityType, INANIMATE_TYPES, UNDEAD_TYPES } from "../src/types.ts";
@@ -92,7 +93,7 @@ describe("Zombie", () => {
       if (spared) {
         assert.strictEqual(strikes(region).length, 0);
       } else {
-        assert.strictEqual(strikes(region)[0]?.body, "60.5 49.5 null");
+        assert.strictEqual(strikes(region)[0]?.body, `60.5 49.5 ${CLAWS}`);
         assert.strictEqual(strikes(region)[0]?.origin?.eid, zombie.eid);
       }
     });
@@ -161,20 +162,14 @@ describe("Zombie", () => {
     }
   });
 
-  it("gets over being hit by another over the same prey", () => {
+  it("gets over being hit by another", () => {
     const region = new FakeRegion();
-    const zombies = [44, 56].map((x) => makeZombie(region, x));
-    region.addDummy({ eid: "p1", type: EntityType.player, x: 50, y: 50 });
+    const zombies = [50, 51].map((x) => makeZombie(region, x));
+    region.strike(zombies[1]!.eid, zombies[0]!, CLAWS);
 
-    while (zombies.every((zombie) => wounds(region, zombie) === 0)) {
-      region.tick();
-      assert.ok(region.now < 30_000, "expected a swing to go astray");
-    }
-
-    // With nobody else left to hit, any fighting after this is their own.
-    region.removeDummy("p1");
     region.advance(10_000);
     const blows = strikes(region).length;
+    assert.ok(blows > 1, "expected it to hit back first");
     region.advance(60_000);
     assert.strictEqual(strikes(region).length, blows);
     assert.ok(zombies.every(({ eid }) => region.has(eid)));

@@ -174,6 +174,13 @@ export interface SpeciesTraits {
    * never lets go.
    */
   readonly grudgeMs?: number;
+  /**
+   * How far outside its body, in tiles, a blow from one of its own kind still
+   * catches it, going by the weapon. A pack crowds around its prey, so with the
+   * usual `ATTACK_WIGGLE_ROOM` every bite would catch the whole pack. Omit it
+   * for no special treatment.
+   */
+  readonly packLeeway?: number;
   readonly hurtParticle: string;
   readonly disposition: Disposition;
 }

@@ -3,6 +3,7 @@ import * as assert from "assert";
 
 import {
   ATTACK_COOLDOWN_MS,
+  FANGS,
   HURT_DISTANCE,
 } from "../src/entities/constants.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
@@ -75,7 +76,7 @@ describe("Wolf", () => {
       }
 
       assert.strictEqual(strikes()[0]!.origin?.eid, wolf.eid);
-      assert.strictEqual(strikes()[0]!.body, `${x + 0.5} ${y - 0.5} null`);
+      assert.strictEqual(strikes()[0]!.body, `${x + 0.5} ${y - 0.5} ${FANGS}`);
     }
   });
 
