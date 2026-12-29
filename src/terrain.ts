@@ -278,7 +278,7 @@ export class Terrain {
       region.type === RegionType.House ||
       region.type === RegionType.Shop
     ) {
-      generateBuildings(this, region.type, region.parentID);
+      generateBuildings(this, region.type, region.parentID, region.instance);
     }
   }
 
