@@ -1,4 +1,4 @@
-import type { Entity } from "../types.ts";
+import type { Body } from "../geometry.ts";
 
 export class Portal {
   x: number;
@@ -40,7 +40,7 @@ export class Portal {
     );
   }
 
-  collidingWithEntity({ x, y, width, height }: Entity) {
+  collidingWithEntity({ x, y, width, height }: Body) {
     return (
       x + width >= this.x &&
       this.x + this.width >= x &&

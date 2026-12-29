@@ -5,7 +5,7 @@ import type { WebSocket } from "ws";
 import { WebSocketServer } from "ws";
 
 import { logger } from "../logger.ts";
-import { Player } from "../player.ts";
+import { Player } from "../entities/player.ts";
 import { disposeAllRegions } from "../regions.ts";
 import { createApp } from "./app.ts";
 

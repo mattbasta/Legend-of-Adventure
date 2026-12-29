@@ -89,7 +89,7 @@ export abstract class Animat extends Entity {
     }
   }
 
-  /** Split out so the player can skip it: its position is client-driven. */
+  /** Split out for the player, whose client may take it where others cannot go. */
   protected integrate(now: number): void {
     const moved = this.movement.integrate(now, this, this.host);
     this.x = moved.x;
@@ -141,7 +141,17 @@ export abstract class Animat extends Entity {
     }
     this.log.debug("died");
     this.emit(EventType.DEATH, "");
-    for (const code of this.drops()) {
+    this.dropItems(this.drops());
+    this.remove();
+  }
+
+  /** Item codes scattered on death. */
+  protected drops(): readonly string[] {
+    return [];
+  }
+
+  protected dropItems(codes: readonly string[]): void {
+    for (const code of codes) {
       // A bad item code costs us that item. It must not keep us from leaving,
       // or the region would be ticking a corpse.
       try {
@@ -150,12 +160,6 @@ export abstract class Animat extends Entity {
         this.log.error({ err, code }, "could not drop item");
       }
     }
-    this.remove();
-  }
-
-  /** Item codes scattered on death. */
-  protected drops(): readonly string[] {
-    return [];
   }
 
   /** Lands somewhere nearby, so several drops do not stack on one spot. */

@@ -6,7 +6,7 @@ import { WebSocket } from "ws";
 
 import { getRegion } from "../src/regions.ts";
 import { type ServerHandle, startServer } from "../src/server/index.ts";
-import { EntityType } from "../src/types.ts";
+import { Player } from "../src/entities/player.ts";
 
 /** Commands typed over a real socket, against the real player class. */
 describe("slash commands in a running server", () => {
@@ -57,7 +57,7 @@ describe("slash commands in a running server", () => {
 
   const spawnRegion = () => getRegion("overworld", "field", 0, 0)!;
   const onlyPlayer = () =>
-    [...spawnRegion().entities].find(({ type }) => type === EntityType.player)!;
+    [...spawnRegion().entities].find((entity) => entity instanceof Player)!;
 
   it("answers where the player is, not at the origin", async () => {
     const { cheat } = await join();
@@ -124,7 +124,7 @@ describe("slash commands in a running server", () => {
   it("/giv leaves the inventory alone when the code is bad", async () => {
     const { cheat } = await join();
     const contents = () => {
-      const { slots, counts } = onlyPlayer().inventory!;
+      const { slots, counts } = onlyPlayer().inventory;
       return { slots: [...slots], counts: [...counts] };
     };
     const before = contents();
@@ -181,7 +181,7 @@ describe("slash commands in a running server", () => {
     const [exit] = getRegion("overworld,field:0:0", "house", 1, 1)!.terrain
       .portals;
 
-    // Every exit pops one saved position, and the player starts with one.
+    // Every exit wants a saved position, and teleporting in left none.
     for (let i = 0; i < 2; i++) {
       await cheat(`/tel ${exit!.x} ${exit!.y} ${house}`);
       const deadline = Date.now() + 2_000;
@@ -209,7 +209,7 @@ describe("slash commands in a running server", () => {
     const { frames, cheat, send, waitFor } = await join();
     await cheat("/spn sheep");
     const sheep = [...spawnRegion().entities].at(-1)!;
-    assert.strictEqual(sheep.type, EntityType.sheep);
+    assert.strictEqual(sheep.type, "sheep");
 
     // Within reach of the sword in slot 0, which takes two swings.
     [sheep.x, sheep.y] = [onlyPlayer().x, onlyPlayer().y];

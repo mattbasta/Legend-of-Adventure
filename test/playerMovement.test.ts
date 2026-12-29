@@ -4,7 +4,7 @@ import * as assert from "assert";
 
 import type { WebSocket } from "ws";
 
-import { Player, PLAYER_SPEED } from "../src/player.ts";
+import { Player, PLAYER_SPEED } from "../src/entities/player.ts";
 import { disposeAllRegions, getRegion } from "../src/regions.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 
@@ -44,7 +44,7 @@ describe("a player between location reports", () => {
   const tick = (times: number) => {
     for (let i = 0; i < times; i++) {
       now += TICK_MS;
-      player.tick();
+      player.tick(now, player.region.view());
     }
   };
 

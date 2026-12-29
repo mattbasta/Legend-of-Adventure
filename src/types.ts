@@ -1,5 +1,4 @@
 import type { Event } from "./events.ts";
-import type { Inventory } from "./inventory.ts";
 import type { Region } from "./regions.ts";
 
 export const EntityType = {
@@ -35,6 +34,7 @@ export const UNDEAD_TYPES: ReadonlySet<EntityType> = new Set([
   EntityType.deathWaker,
 ]);
 
+/** An entity of the old tree, of which only the placeholders are left. */
 export type Entity = {
   // Entity ID
   eid: string;
@@ -52,13 +52,8 @@ export type Entity = {
 
   region: Region;
 
-  inventory?: Inventory;
-  updateInventory(): void;
-
   tick: () => void;
   onEvent: (event: Event) => void;
-
-  setEffect(effect: string, ttl: number): void;
 
   getMetadata(): Record<string, any>;
 };
