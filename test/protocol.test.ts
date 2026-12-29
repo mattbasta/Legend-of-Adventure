@@ -5,12 +5,11 @@ import { parseEvent } from "../src/eventParsing.ts";
 import { Event, EventType } from "../src/events.ts";
 import { parseClientCommand, parseClientMessage } from "../src/protocol.ts";
 import { getRegionData } from "../src/regions.ts";
-import type { Entity } from "../src/types.ts";
 import { entityUpdateBody } from "../src/wire.ts";
 
 describe("Event framing", () => {
   it("frames events as <type>evt:<origin eid>\\n<body>", () => {
-    const origin = { eid: "e5" } as Entity;
+    const origin = { eid: "e5" };
     const event = new Event(EventType.SOUND, "pot_smash:1:2", origin);
     assert.strictEqual(event.toString(), "sndevt:e5\npot_smash:1:2");
   });

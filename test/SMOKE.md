@@ -1,7 +1,7 @@
 # Manual smoke checklist
 
-Run before landing each phase. Start the server with `npm run dev` (set `PORT` if
-8080 is taken), then open http://localhost:8080/.
+Run the sections a change touches. Start the server with `npm run dev` (set
+`PORT` if 8080 is taken), then open http://localhost:8080/.
 
 ## Baseline (Phase 0)
 
@@ -41,10 +41,11 @@ Run before landing each phase. Start the server with `npm run dev` (set `PORT` i
       meat, which goes into the inventory when you walk onto it
 - [ ] `/spn chest`, `/spn pot`: both are empty, and break with a smash at the
       first blow
-- [ ] `/tel 31 42 overworld,field:0:0,shop:1:1`: the pot you stand on breaks
-      and what was in it goes into the inventory
-- [ ] `/tel 37 26 overworld,field:0:0,house:3:1`: the chest above you gives up
-      one item per blow, then breaks
+- [ ] `/tel 31 43 overworld,field:0:0,shop:0:0:0`: the pot you stand on breaks
+      and what was in it goes into the inventory. The soldier in there minds, as
+      does the one in the house below, so `/god on` first
+- [ ] `/tel 37 26 overworld,field:0:0,house:0:0:5`: the chest above you gives up
+      one item per blow, and breaks with the seventh
 - [ ] Turn to face a direction and drop an item (Q): it lands a tile away, and
       comes back when you walk onto it, but not in the first two seconds
 - [ ] The dropped item is seen to fly there from you, and meat from the animal
@@ -104,6 +105,7 @@ Same open ground, and `/god on` for anything to do with guards or zombies.
       sprite, also after you leave and come back; they drift about, and say
       something every few seconds
 - [ ] Hit one: blood, a grunt, and it runs. The homely is slow about it
+- [ ] Swing a few tiles from a child, hitting nothing: it runs all the same
 - [ ] `/spn soldier`: stands where it is and says nothing, however long you wait
 - [ ] Hit anybody within 50 tiles of a soldier, or just swing at nothing: it
       runs you down, hits you every second and a half, and shouts a threat every

@@ -27,13 +27,10 @@ import type {
 let nextEid = 0;
 
 /**
- * Names a new entity, uniquely for the life of the process.
- *
- * Every entity has to come here for its eid, the old tree's included: both
- * kinds share regions, and an eid is how a region, its view and the client all
- * tell them apart.
+ * Names a new entity, uniquely for the life of the process: an eid is how a
+ * region, its view and the client all tell entities apart.
  */
-export const allocateEid = (): EntityId => `e${nextEid++}`;
+const allocateEid = (): EntityId => `e${nextEid++}`;
 
 /**
  * The source of an event that names no origin. Never a real eid, so tracking
@@ -183,9 +180,8 @@ export abstract class Entity {
       return;
     }
     const source = event.origin?.eid ?? NOBODY;
-    // We already know what we did. The old tree never had to say so, because
-    // Region.broadcast skips an event's origin; checking here as well means
-    // the rule holds however the event reached us.
+    // We already know what we did. Region.broadcast skips an event's origin,
+    // and checking here as well means the rule holds however it reached us.
     if (source === this.eid) {
       return;
     }

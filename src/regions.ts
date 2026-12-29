@@ -1,16 +1,14 @@
 import { WEAPON_RAW_PREFIXES } from "./entities/constants.ts";
-import { Entity } from "./entities/entity.ts";
+import type { Entity } from "./entities/entity.ts";
 import { Chest } from "./entities/props/chest.ts";
 import { Pot } from "./entities/props/pot.ts";
 import { createEntity } from "./entities/registry.ts";
 import type {
   EntityHost,
   EntityId,
-  Faction,
   RegionView,
   Sighting,
 } from "./entities/types.ts";
-import { VirtualEntity } from "./entity.ts";
 import { Event, EventType } from "./events.ts";
 import { type Body, distanceBetween, middleOf } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
@@ -23,7 +21,7 @@ import {
   Terrain,
 } from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
-import { type Entity as LegacyEntity, EntityType } from "./types.ts";
+import { EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
 
 export type RegionData = [
@@ -66,41 +64,19 @@ export const TICK_INTERVAL = 100;
 
 const regionCache: Record<string, Region> = {};
 
-/**
- * Anything that can live in a region, from either entity tree. Tell them apart
- * with `instanceof Entity`.
- */
-export type Resident = LegacyEntity | Entity;
-
-/**
- * What the view needs to know about an entity. Both entity trees satisfy it
- * structurally; only the new one (src/entities/entity.ts) has a `faction`, so
- * old entities are seen as belonging to none.
- */
-export interface Visible extends Body {
-  readonly eid: EntityId;
-  readonly type: EntityType;
-  readonly faction?: Faction | null;
-}
+/** What the view needs to know about an entity. */
+export type Visible = Omit<Sighting, "distance">;
 
 /**
  * Where everything stood at one instant. Positions are copied out, so the
  * answers hold still while the entities themselves carry on moving.
  */
 export class RegionSnapshot implements RegionView {
-  private readonly seen = new Map<EntityId, Omit<Sighting, "distance">>();
+  private readonly seen = new Map<EntityId, Visible>();
 
   constructor(entities: Iterable<Visible>) {
     for (const { eid, type, x, y, width, height, faction } of entities) {
-      this.seen.set(eid, {
-        eid,
-        type,
-        x,
-        y,
-        width,
-        height,
-        faction: faction ?? null,
-      });
+      this.seen.set(eid, { eid, type, x, y, width, height, faction });
     }
   }
 
@@ -137,8 +113,8 @@ export class Region implements EntityHost {
   cleanup: null | ReturnType<typeof setTimeout> = null;
 
   terrain: Terrain;
-  entities: Set<Resident> = new Set();
-  entityMap: Map<EntityId, Resident> = new Map();
+  entities: Set<Entity> = new Set();
+  entityMap: Map<EntityId, Entity> = new Map();
 
   ticker: ReturnType<typeof setInterval>;
 
@@ -200,10 +176,6 @@ export class Region implements EntityHost {
     for (const entity of [...this.entities]) {
       if (!this.entities.has(entity)) {
         // Something that went earlier removed it.
-        continue;
-      }
-      if (!(entity instanceof Entity)) {
-        entity.tick();
         continue;
       }
       try {
@@ -279,24 +251,38 @@ export class Region implements EntityHost {
       if (forPlayersOnly && entity.type !== EntityType.player) {
         continue;
       }
-      hear(entity, event);
+      entity.receive(event);
     }
   }
 
   deliver(eid: EntityId, event: Event) {
-    const entity = this.getEntity(eid);
-    if (entity) {
-      hear(entity, event);
-    }
+    this.getEntity(eid)?.receive(event);
   }
 
   offerItem(eid: EntityId, code: string): boolean {
-    const entity = this.getEntity(eid);
-    return entity instanceof Entity && entity.pickUp(code);
+    return this.getEntity(eid)?.pickUp(code) ?? false;
   }
 
   add(entity: Entity) {
-    this.addEntity(entity);
+    this.entities.add(entity);
+    this.entityMap.set(entity.eid, entity);
+
+    this.broadcast(
+      new Event(
+        EventType.REGION_ENTRANCE,
+        `${entity}\n${entity.x} ${entity.y}`,
+        entity,
+      ),
+    );
+
+    if (entity.type !== EntityType.player) {
+      return;
+    }
+    this.introduce(entity);
+    if (this.cleanup) {
+      clearTimeout(this.cleanup);
+      this.cleanup = null;
+    }
   }
 
   /**
@@ -304,7 +290,26 @@ export class Region implements EntityHost {
    * Players changing regions call it themselves.
    */
   remove(entity: Entity) {
-    this.removeEntity(entity);
+    this.entities.delete(entity);
+    this.entityMap.delete(entity.eid);
+    this.broadcast(new Event(EventType.REGION_EXIT, entity.eid, entity));
+  }
+
+  /**
+   * Refuses a type that is not in the registry, and says so in the log. The
+   * callers are mostly entities taking their turn, and theirs should not end
+   * over it.
+   */
+  spawn(entType: EntityType, x: number, y: number): EntityId | null {
+    const ent = createEntity(entType, this);
+    if (!ent) {
+      logger.error({ regionID: this.id, type: entType }, "cannot spawn type");
+      return null;
+    }
+    ent.x = x;
+    ent.y = y;
+    this.add(ent);
+    return ent.eid;
   }
 
   // ----- population -------------------------------------------------------
@@ -481,39 +486,16 @@ export class Region implements EntityHost {
     }
   }
 
-  addEntity(entity: Resident) {
-    this.entities.add(entity);
-    this.entityMap.set(entity.eid, entity);
-
-    this.broadcast(
-      new Event(
-        EventType.REGION_ENTRANCE,
-        `${entity}\n${entity.x} ${entity.y}`,
-        entity,
-      ),
-    );
-
-    if (entity.type !== EntityType.player) {
-      return;
-    }
-    this.introduce(entity);
-    if (this.cleanup) {
-      clearTimeout(this.cleanup);
-      this.cleanup = null;
-    }
-  }
-
   /**
    * Tells a newcomer about everyone who was here first. Only players need it,
    * for their clients to draw; the rest look around for themselves.
    */
-  introduce(newcomer: Resident) {
+  introduce(newcomer: Entity) {
     for (const entity of this.entities) {
       if (entity === newcomer) {
         continue;
       }
-      hear(
-        newcomer,
+      newcomer.receive(
         new Event(
           EventType.REGION_ENTRANCE,
           `${entity}\n${entity.x} ${entity.y}`,
@@ -522,23 +504,8 @@ export class Region implements EntityHost {
     }
   }
 
-  removeEntity(entity: Resident) {
-    this.entities.delete(entity);
-    this.entityMap.delete(entity.eid);
-    this.broadcast(new Event(EventType.REGION_EXIT, entity.eid, entity));
-  }
-
   getEntity(eid: string) {
     return this.entityMap.get(eid) || null;
-  }
-
-  spawn(entType: EntityType, x: number, y: number): EntityId {
-    // A type with no species of its own gets an inert placeholder.
-    const ent = createEntity(entType, this) ?? new VirtualEntity(entType, this);
-    ent.x = x;
-    ent.y = y;
-    this.addEntity(ent);
-    return ent.eid;
   }
 
   getRoot() {
@@ -564,15 +531,6 @@ export class Region implements EntityHost {
       x: this.terrain.x,
       y: this.terrain.y,
     });
-  }
-}
-
-/** Hands an event to an entity in whichever way its tree expects. */
-function hear(entity: Resident, event: Event) {
-  if (entity instanceof Entity) {
-    entity.receive(event);
-  } else {
-    entity.onEvent(event);
   }
 }
 
