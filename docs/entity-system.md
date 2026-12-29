@@ -1,35 +1,12 @@
 # Entity system design
 
-**Status: directional.** This records the shape phases 5 and 6 should be built
-to, and the reasoning behind it. It supersedes the hook-chain framework that
-landed in phase 4 (`c76423f`). It is not a finished spec — open questions are
-listed at the end, and details are expected to move during implementation.
+How the entities in `src/entities/` are put together, and why.
 
-## Why this is being redesigned
-
-The lineage matters, because the current code is a port of a workaround.
-
-The **Python** original used plain classes with real multiple inheritance:
-`class SentientAnimat(Harmable, Animat)`, `class Zombie(EvilDoer,
-HostileAnimat)`, `class NPC(AnimatSprite, SentientAnimat, MarkovBot)`. Real
-methods, real `super()`, Python's MRO resolving the diamonds.
-
-The **Go + otto** port could not do multiple inheritance in the embedded JS
-interpreter, so `resources/entities/framework.js` reimplemented Python's MRO
-by hand: a global registry of method chains keyed by string, with `sup()`
-standing in for `super()`.
-
-**Phase 4** ported that faithfully — including its accidents. The result is
-30 string-keyed hooks in `src/entities/npc/hooks.ts` dispatched through
-`trigger(name, ...)`, of which a census found 7 declared-and-called with zero
-implementations, 1 implemented but never called (`getPreferredBehavior`, dead
-in the otto original too), and roughly 12 that are static species data rather
-than behavior. `bloodspatter` is a hook whose entire job is choosing a
-particle name. `say()` reads a `nametag` hook that nothing implements while
-species keep their nametag somewhere else — a latent bug that would surface
-the moment town NPCs start talking.
-
-TypeScript does not have otto's constraint. The workaround can go.
+The game had two earlier versions, and some choices only make sense next to
+them. The **Python** one used classes with real multiple inheritance. The **Go**
+one ran NPC behavior as JavaScript in an embedded interpreter (otto), where a
+small framework of string-keyed method chains stood in for inheritance. Script
+names such as `npc.js` refer to the latter, which is on the `golang` branch.
 
 ## What the architecture is actually for
 
@@ -44,19 +21,17 @@ Two previous implementations died of performance, in different ways:
 
 The Node design has three goals in response, stated when the port began:
 
-1. Events can be handled **in batches**, so redundant ones collapse. (Never
-   implemented.)
+1. Events are handled **in batches**, so redundant ones collapse. The inbox
+   (`src/entities/inbox.ts`) hands them over once per tick.
 2. **Explicit game ticks**, so no entity runs at its own speed and one fast
-   entity cannot flood the rest.
-3. Avoid the overhead of crossing into and out of a scripting environment.
-
-(3) is done — behaviors are TypeScript. (2) is done — `Region` ticks every
-100ms. (1) is the outstanding one and drives much of what follows.
+   entity cannot flood the rest. `Region` ticks every 100ms.
+3. No overhead of crossing into and out of a scripting environment. Behaviors
+   are TypeScript.
 
 ## Principles
 
 - **Single inheritance in the entity tree.** Capabilities live in components,
-  so no diamond forms, so `super.onAttacked(events)` is ordinary typed method
+  so no diamond forms, so `super.onAttack(events)` is ordinary typed method
   interception. That is the Koa-middleware property, for free, with
   go-to-definition.
 - **No string-keyed dispatch.** Handlers are real methods. Event payloads are
@@ -78,8 +53,14 @@ Entity                     eid, position, size, region membership, schedule()
     └─ Sentient            perceives, attends, decides
         ├─ Animal          Sheep, Wolf
         ├─ Undead          Zombie, DeathWaker
-        └─ Person          Child, Bully, Homely, Trader, Soldier
+        └─ Person          Child, Homely, Trader, Soldier
+            └─ Child       Bully
 ```
+
+`src/entities/registry.ts` maps each type to its class. `Region.spawn` builds
+from it, and for a type that is not in there it logs an error, builds nothing
+and returns null, so that whoever asked can finish its turn. The player is the
+only type left out: `/spn` refuses it, and nothing else asks.
 
 `Animat` is the seam where movement stops and cognition starts, mirroring the
 Python lineage where `Animat` and `SentientAnimat` were distinct. Nothing sits
@@ -239,6 +220,10 @@ Two more traits say how a species fights, since not all of them do it alike:
 Both are read by `SentientBehavior`, because dispositions are stateless and
 neither a clock nor health is theirs to know.
 
+Children and the bully share a `ChildBehavior`, which runs from every blow
+struck close by and not just from those that land on them. It also turns them
+back towards the middle of the region when they drift too far from it.
+
 `Skittish` and `Bullying` are both a dozen lines extending `Peaceful`, and
 differ only in which `Reaction` they return. What makes the bully a bully
 rather than a hostile is the half it does _not_ override: `threatened` still
@@ -287,41 +272,41 @@ delivered **as a batch, once per tick**, with the entity deciding what to do
 with the whole set:
 
 ```ts
-abstract class Sentient extends Animat {
+abstract class Entity {
   protected onDeparted(events: readonly DepartedEvent[]): void {}
-  protected onAttacked(events: readonly AttackedEvent[]): void {}
-  protected onWitnessedAttack(events: readonly WitnessedAttackEvent[]): void {}
+  protected onAttack(events: readonly AttackEvent[]): void {}
   protected onHeard(events: readonly HeardEvent[]): void {}
-  protected onDecide(now: number, view: RegionView): void {}
 
-  override tick(now: number, view: RegionView) {
-    const batch = this.inbox.drain();
+  protected dispatch(batch: EventBatch) {
     if (batch.departed.length) this.onDeparted(batch.departed);
-    if (batch.attacked.length) this.onAttacked(batch.attacked);
-    if (batch.witnessed.length) this.onWitnessedAttack(batch.witnessed);
+    if (batch.attacks.length) this.onAttack(batch.attacks);
     if (batch.heard.length) this.onHeard(batch.heard);
-    this.onDecide(now, view);
   }
 }
 ```
 
-Dispatch is a hand-written switch, not a lookup table, so there are no
+There is no separate event for a blow that hit somebody else. Every blow in the
+region goes to everyone, and `hitsMe(event)` says whether it landed on us.
+
+Dispatch is written out by hand, not a lookup table, so there are no
 strings anywhere and the ordering is explicit and reviewable.
 
 **Order is deliberate.** Departures first, so nothing downstream acts on an
 entity that has already left. Attacks next, because being hit is the most
-urgent stimulus and should clobber whatever the entity was attending to.
-Witnessed attacks, then speech, in descending urgency. The decision runs last,
-with all state settled.
+urgent stimulus and should clobber whatever the entity was attending to. Speech
+is the least urgent. Scheduled tasks and movement follow, and
+`behavior.decide()` runs last, with all state settled.
 
 **Why batching is the point, not a nicety.** It is the only shape that lets a
 handler be exhaustive about consequences and selective about attention in the
 same breath:
 
 ```ts
-protected override onAttacked(events: readonly AttackedEvent[]) {
-  for (const e of events) this.vitals.apply(e.blow);      // all of them hurt
-  this.attention.focus(nearestOf(events).attacker);        // one gets noticed
+protected override onAttack(events: readonly AttackEvent[]) {
+  for (const event of events) {
+    if (this.hitsMe(event)) this.vitals.apply(event.blow); // all of them hurt
+  }
+  this.behavior.threatened(events); // which picks who to react to
 }
 ```
 
@@ -331,13 +316,11 @@ handler stays overridable:
 
 ```ts
 protected override onHeard(events: readonly HeardEvent[]) {
-  for (const e of this.behavior.filterAttention(events)) {
-    this.speech.hear(e);
-  }
+  this.speech.hear(this.behavior.filterAttention(events));
 }
 
 // on Behavior:
-filterAttention<E extends { source: EntityId }>(events: readonly E[]): readonly E[];
+filterAttention<E extends Sourced & Point>(events: readonly E[]): readonly E[];
 ```
 
 **Collapse policy is per type**, and lives in the inbox:
@@ -345,10 +328,9 @@ filterAttention<E extends { source: EntityId }>(events: readonly E[]): readonly 
 | Type      | Policy                                       |
 | --------- | -------------------------------------------- |
 | sightings | not events at all — pulled from `RegionView` |
-| attacked  | keep every one; each does damage             |
-| witnessed | keep, capped                                 |
-| heard     | keep nearest speaker(s), capped              |
-| departed  | dedupe by eid                                |
+| attacks   | keep every one, capped; each may do damage   |
+| heard     | keep, capped                                 |
+| departed  | dedupe by eid, capped                        |
 
 The inbox caps itself per type and drops oldest beyond the cap, so a
 pathological broadcaster cannot grow memory without bound. That is the
@@ -396,8 +378,7 @@ their shape but not their values: nothing stops `health: -5`, `size: [0, 0]`,
 or an empty `image: []` — which resolves to `undefined` through the
 per-instance picker and spawns an entity with no sprite, silently. A schema
 validated **once at module load** catches that at startup rather than in-game,
-costs roughly ten parses at boot and nothing per event, and matters more as
-the species count goes from one to ten.
+costs roughly ten parses at boot and nothing per event. Nothing does this yet.
 
 ## Damage is unconditional; targeting is a policy
 
@@ -411,7 +392,7 @@ GUID-prefix faction shared by zombies and death wakers) overrode `_attacked`
 to _decline damage_ from its own faction, and otto inherited that as an
 inline `getType(from) === 'zombie'` check.
 
-Going forward: **damage always lands.** A zombie caught by another zombie's
+Here, **damage always lands.** A zombie caught by another zombie's
 swing takes it, and may well swing back. Dispositions constrain only
 _targeting_ — a zombie never chooses another zombie as a target, nor a wolf
 another wolf. Fights between allies become possible again, which is the
@@ -446,18 +427,6 @@ class's `_attacked` implementation harms the entity."_ An informal contract
 enforced by nothing. Under this design damage application lives in `Vitals`
 and is not an override point at all.
 
-## What survives from phase 4
-
-Roughly half the existing code carries over:
-
-- **Survives**: `pathing.ts` (the vector field, the 8-direction table) becomes
-  `VectorFieldPathing`; the host API on `NpcEntity` (`say`, `die`, `schedule`,
-  `spawnNearby`, `sendEvent`, `distanceTo`) redistributes onto the entity tree
-  and components; the event inbox concept; the Zod parsing layer in
-  `eventParsing.ts`; the `FakeRegion` harness in `test/npc.test.ts`.
-- **Deleted**: `hooks.ts`, `behavior.ts` (C3 `linearize`), `trigger()`,
-  `BehaviorHooks`, and `behaviors/` in its current form.
-
 ## Deliberately punted
 
 **Multi-attacker avoidance.** When two entities attack a third, the ideal is
@@ -476,9 +445,8 @@ TODO. No ping-ponging for animals, and no restructuring needed later.
 **Conversational NPCs.** Python's NPCs actually held up their end of a
 conversation: `NPC` inherited `MarkovBot`, and `on_chat` fed what a player
 said into a markov chain to generate a reply. The otto port dropped this for
-ten canned phrases, and the TypeScript port inherits that reduction. It is
-**not** planned for phase 6 — `ConversationalSpeech` exists as the seam, with
-nothing behind it.
+ten canned phrases, and so does this version. `ConversationalSpeech` exists as
+the seam, with nothing behind it.
 
 Worth saying why it is worth revisiting rather than deleting: when the project
 started ~20 years ago a markov chain was about the only way to generate NPC

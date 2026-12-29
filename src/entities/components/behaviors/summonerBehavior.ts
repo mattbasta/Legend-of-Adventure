@@ -90,7 +90,10 @@ export class SummonerBehavior extends SentientBehavior {
       this.self.log.debug("found no space to summon into");
       return;
     }
-    this.brood.add(this.self.host.spawn(EntityType.zombie, spot.x, spot.y));
+    const eid = this.self.host.spawn(EntityType.zombie, spot.x, spot.y);
+    if (eid !== null) {
+      this.brood.add(eid);
+    }
   }
 
   /**

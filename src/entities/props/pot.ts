@@ -76,6 +76,9 @@ export class Pot extends Prop {
    */
   private spring(type: EntityType, { source, x, y, blow }: AttackEvent): void {
     const eid = this.host.spawn(type, this.x, this.y - BELOW_TILE);
+    if (eid === null) {
+      return;
+    }
     this.host.deliver(
       eid,
       new Event(EventType.DIRECT_ATTACK, `${x} ${y} ${blow.weapon ?? "null"}`, {

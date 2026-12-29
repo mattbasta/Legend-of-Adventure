@@ -12,7 +12,7 @@ import { createApp } from "./app.ts";
 const PORT = Number(process.env["PORT"]) || 8080;
 const isProduction = process.env["NODE_ENV"] === "production";
 
-/** Ported from legacy/constants.go; overridable for tests. */
+/** Connections past this are refused. Overridable for tests. */
 const MAX_CONNECTED_PLAYERS =
   Number(process.env["MAX_CONNECTED_PLAYERS"]) || 256;
 

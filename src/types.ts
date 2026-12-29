@@ -1,6 +1,3 @@
-import type { Event } from "./events.ts";
-import type { Region } from "./regions.ts";
-
 export const EntityType = {
   player: "player",
   item: "item",
@@ -43,27 +40,3 @@ export const everyoneBut = (
       (type) => !INANIMATE_TYPES.has(type) && !spared.has(type),
     ),
   );
-
-/** An entity of the old tree, of which only the placeholders are left. */
-export type Entity = {
-  // Entity ID
-  eid: string;
-  type: EntityType;
-
-  // Position
-  x: number;
-  y: number;
-  // Size
-  height: number;
-  width: number;
-  // Facing direction
-  dirX: number;
-  dirY: number;
-
-  region: Region;
-
-  tick: () => void;
-  onEvent: (event: Event) => void;
-
-  getMetadata(): Record<string, any>;
-};
