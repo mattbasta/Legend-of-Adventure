@@ -106,3 +106,14 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
       first player stop at once. Come back a minute later: it has not moved, and
       the animals and people around are where the second window shows them
 - [ ] Hold a direction into the next region: one new level, and no errors
+
+## Sound
+
+- [ ] Load the page and press nothing: silence, and no errors or warnings about
+      audio in the console
+- [ ] Press a movement key, or reload and click: quiet music fades in within a
+      second or so. Leave it for two and a half minutes: it starts over
+- [ ] `/hea 50`: a grunt over the music. `/spn sheep` and stay near: it bleats,
+      and fainter the further off you are, down to nothing at 25 tiles
+- [ ] Press a movement key right after a restart of the server: the music has
+      kept playing, and there is still only one of it
