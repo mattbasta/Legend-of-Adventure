@@ -17,15 +17,16 @@ import type { EntityHost } from "./types.ts";
 /** An item has to be *something*, and meat is what most of them are. */
 const DEFAULT_ITEM = "f5";
 
+type Create = (host: EntityHost) => Entity;
+
 /**
  * What to build for each type. That is all of them but the player, who comes
- * in over a socket. A type missing here would still spawn, but as an inert
- * placeholder (see Region.spawn).
+ * in over a socket. Leaving out any other type does not compile.
  *
  * These are the bare versions, with nothing but a type to go on: a chest is
  * empty and a pot hides nothing. Whoever wants more constructs one directly.
  */
-const CREATE: Partial<Record<EntityType, (host: EntityHost) => Entity>> = {
+const CREATE: Partial<Record<EntityType, Create>> = {
   [EntityType.item]: (host) => new Item(host, DEFAULT_ITEM),
   [EntityType.chest]: (host) => new Chest(host),
   [EntityType.pot]: (host) => new Pot(host, 0),
@@ -38,9 +39,9 @@ const CREATE: Partial<Record<EntityType, (host: EntityHost) => Entity>> = {
   [EntityType.child]: (host) => new Child(host),
   [EntityType.bully]: (host) => new Bully(host),
   [EntityType.soldier]: (host) => new Soldier(host),
-};
+} satisfies Record<Exclude<EntityType, typeof EntityType.player>, Create>;
 
-/** Builds an entity, unplaced, or returns null if its type is not ready. */
+/** Builds an entity, unplaced, or returns null if its type is not in here. */
 export function createEntity(
   type: EntityType,
   host: EntityHost,

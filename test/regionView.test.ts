@@ -1,17 +1,38 @@
 import { after, before, beforeEach, describe, it } from "node:test";
 import * as assert from "assert";
 
-import type { Entity } from "../src/entities/entity.ts";
-import { Faction, type RegionView } from "../src/entities/types.ts";
+import { Entity } from "../src/entities/entity.ts";
+import {
+  type EntityHost,
+  Faction,
+  type RegionView,
+} from "../src/entities/types.ts";
 import { Item, ITEM_SIZE } from "../src/entities/item.ts";
 import type { Body } from "../src/geometry.ts";
-import { VirtualEntity } from "../src/entity.ts";
 import { Region, RegionSnapshot, type Visible } from "../src/regions.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 import { EntityType } from "../src/types.ts";
 
 /** Somebody to do the looking. */
 const at = (x: number, y: number): Body => ({ x, y, width: 1, height: 1 });
+
+/** Passes for any type, and stays exactly where it is put. */
+class Statue extends Entity {
+  private readonly likeness: EntityType;
+
+  constructor(host: EntityHost, likeness: EntityType) {
+    super(host);
+    this.likeness = likeness;
+  }
+
+  override get type(): EntityType {
+    return this.likeness;
+  }
+
+  override describe() {
+    return {};
+  }
+}
 
 const eids = (refs: ReturnType<RegionView["entitiesWithin"]>) =>
   refs.map((ref) => ref.eid);
@@ -30,21 +51,21 @@ describe("Region.view", () => {
   });
   beforeEach(() => {
     for (const entity of [...region.entities]) {
-      region.removeEntity(entity);
+      region.remove(entity);
     }
   });
   after(() => region.dispose());
 
-  /** An old-tree placeholder, which stays exactly where it is put. */
   const place = (
     x: number,
     y: number,
     type: EntityType = EntityType.homely,
   ) => {
-    const entity = new VirtualEntity(type, region);
-    entity.setPosition(x, y);
-    region.addEntity(entity);
-    return entity;
+    const statue = new Statue(region, type);
+    statue.x = x;
+    statue.y = y;
+    region.add(statue);
+    return statue;
   };
 
   /** What everyone sees on their next turn. */
@@ -153,14 +174,15 @@ describe("Region.view", () => {
       const from = at(0, 0);
       const mover = place(3, 4);
       const leaver = place(6, 8);
-      let arrival: VirtualEntity | null = null;
+      let arrival: Statue | null = null;
 
       // Ticks first (Set order), so everything it does happens before the
       // observer's turn.
       mover.tick = () => {
         region.view();
-        mover.setPosition(30, 40);
-        region.removeEntity(leaver);
+        mover.x = 30;
+        mover.y = 40;
+        region.remove(leaver);
         arrival ??= place(1, 1);
       };
       const observed: RegionView[] = [];
@@ -203,9 +225,6 @@ describe("Region.view", () => {
 });
 
 describe("RegionSnapshot", () => {
-  // Checked by the compiler: the redesigned Entity can be passed straight in.
-  const fromNewTree = (entity: Entity): Visible => entity;
-
   it("reports the faction an entity declares", () => {
     // Getters on the prototype, as `type` and `faction` are on an Entity.
     class Shambler {
@@ -221,7 +240,7 @@ describe("RegionSnapshot", () => {
         return Faction.undead;
       }
     }
-    const zombie: ReturnType<typeof fromNewTree> = new Shambler();
+    const zombie: Visible = new Shambler();
 
     assert.deepStrictEqual(new RegionSnapshot([zombie]).find("z", at(0, 0)), {
       eid: "z",

@@ -33,7 +33,7 @@ function quieten(region: Region) {
   clearInterval(region.ticker);
   region.clock = () => now;
   for (const entity of [...region.entities]) {
-    region.removeEntity(entity);
+    region.remove(entity);
   }
 }
 
