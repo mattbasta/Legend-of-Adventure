@@ -102,23 +102,46 @@ export function settle(ground: Ground, tileset: Tileset) {
     return true;
   });
 
+  /**
+   * Gives a cell another level. Where that makes two patches touch at a corner
+   * that there is no tile for, one of the cells there goes along. Leaves all as
+   * it was, and returns false, if there would still be a spot without a tile.
+   */
+  const join = (cell: number, other: number): boolean => {
+    const level = levels[cell]!;
+    const joined: number[] = [];
+    const tryJoin = (cell: number): boolean => {
+      const before = joined.length;
+      levels[cell] = other;
+      joined.push(cell);
+      const x = cell % width;
+      const y = Math.floor(cell / width);
+      for (const corners of tilesAround(x, y, ground)) {
+        const fits =
+          hasTile(corners) ||
+          corners.some((corner) => levels[corner] === level && tryJoin(corner));
+        if (!fits) {
+          for (const undone of joined.splice(before)) {
+            levels[undone] = level;
+          }
+          return false;
+        }
+      }
+      return true;
+    };
+    return tryJoin(cell);
+  };
+
   // Ends because no two levels are each other's rim, not even in a roundabout
   // way: a cell can only change so many times.
   eachCell((x, y) => {
     const cell = y * width + x;
-    const level = levels[cell]!;
     const around = tilesAround(x, y, ground);
-    for (const other of tileset.rims[level] ?? []) {
-      if (!around.every((corners) => levelsAt(corners).includes(other))) {
-        continue;
-      }
-      levels[cell] = other;
-      if (around.every(hasTile)) {
-        return true;
-      }
-      levels[cell] = level;
-    }
-    return false;
+    return (tileset.rims[levels[cell]!] ?? []).some(
+      (other) =>
+        around.every((corners) => levelsAt(corners).includes(other)) &&
+        join(cell, other),
+    );
   });
 }
 

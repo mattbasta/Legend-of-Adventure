@@ -62,8 +62,8 @@ const FIELD_TILES: Record<number, number> = {
   [pairing.pairTileset(6, 5, 6, 6)]: 25,
   [pairing.pairTileset(5, 5, 6, 6)]: 26,
   [pairing.pairTileset(5, 6, 6, 6)]: 27,
-  [pairing.pairTileset(5, 6, 6, 5)]: 28,
-  [pairing.pairTileset(6, 5, 5, 6)]: 29,
+  // Tiles 28 and 29, for two patches that touch at a corner, only show dark
+  // grass.
 
   // Dark grass to grass
   [pairing.pairTileset(7, 7, 7, 6)]: 30,

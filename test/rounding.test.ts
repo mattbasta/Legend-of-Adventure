@@ -181,6 +181,27 @@ describe("settling the ground", () => {
     );
   });
 
+  it("removes slivers that have patches touching at their ends", () => {
+    // Without the grass in the middle, the patches of grass around it would
+    // touch the ones of dark grass at a corner, and there is no tile for that.
+    const rows = [
+      "66665566",
+      "66665566",
+      "66656666",
+      "66566666",
+      "55666666",
+      "55666666",
+    ];
+    assert.deepStrictEqual(settled(...rows), [
+      "66665566",
+      "66665566",
+      "66666666",
+      "66666666",
+      "55666666",
+      "55666666",
+    ]);
+  });
+
   it("keeps strips that show as ground of their own", () => {
     for (const [level, around] of [
       [3, 4],
@@ -208,6 +229,19 @@ describe("settling the ground", () => {
       "4433",
       "3333",
       "3333",
+    ]);
+    // The rim is the lower level here, so that is what makes way.
+    assert.deepStrictEqual(settled("6655", "6655", "5566", "5566"), [
+      "6655",
+      "6666",
+      "5566",
+      "5566",
+    ]);
+    assert.deepStrictEqual(settled("8877", "8877", "7788", "7788"), [
+      "8877",
+      "8888",
+      "7788",
+      "7788",
     ]);
     // Dirt and grass do have one.
     const grass = ["5544", "5544", "4455", "4455"];
