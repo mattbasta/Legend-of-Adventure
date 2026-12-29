@@ -166,6 +166,7 @@ describe("region IDs", () => {
       "field",
       3,
       4,
+      null,
     ]);
   });
 
@@ -175,6 +176,7 @@ describe("region IDs", () => {
       "dungeon",
       2,
       3,
+      null,
     ]);
   });
 
@@ -184,6 +186,7 @@ describe("region IDs", () => {
       "field",
       0,
       0,
+      null,
     ]);
   });
 });

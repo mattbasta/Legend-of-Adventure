@@ -196,13 +196,13 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   /** Walks off the edge of one region and into the one beside it. */
   private slideTo({ x, y }: Point): void {
-    const { parentID, type } = this.region;
+    const { parentID, type, instance } = this.region;
     const dx = Math.abs(this.region.x - x);
     const dy = Math.abs(this.region.y - y);
     if (dx > 1 || dy > 1 || (dx && dy)) {
       return;
     }
-    this.sendToLocation(parentID, type, x, y, this);
+    this.sendToLocation(parentID, type, x, y, instance, this);
   }
 
   // ----- to the client ----------------------------------------------------
@@ -312,9 +312,10 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     type: RegionType,
     x: number,
     y: number,
+    instance: number | null,
     destination: Point,
   ): void {
-    const region = getRegion(parentID, type, x, y);
+    const region = getRegion(parentID, type, x, y, instance);
     if (region) {
       this.enter(region, destination);
       return;

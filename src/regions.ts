@@ -31,6 +31,7 @@ export type RegionData = [
   regionType: RegionType,
   x: number,
   y: number,
+  instance: number | null,
 ];
 
 const DEFAULT_REGION_DATA: RegionData = [
@@ -38,6 +39,7 @@ const DEFAULT_REGION_DATA: RegionData = [
   RegionType.Field,
   0,
   0,
+  null,
 ];
 const ODDS_DUNGEON = 14;
 const ODDS_TOWN = 9;
@@ -130,6 +132,7 @@ export class Region implements EntityHost {
   parentID: string | WorldType;
   x: number;
   y: number;
+  instance: number | null;
 
   cleanup: null | ReturnType<typeof setTimeout> = null;
 
@@ -146,13 +149,15 @@ export class Region implements EntityHost {
     type: RegionType,
     x: number,
     y: number,
+    instance: number | null = null,
   ) {
     this.parentID = parent;
     this.type = type;
     this.x = x;
     this.y = y;
+    this.instance = instance;
 
-    this.id = getRegionID(parent, type, x, y);
+    this.id = getRegionID(parent, type, x, y, instance);
     regionCache[this.id] = this;
 
     this.terrain = new Terrain(this);
@@ -326,7 +331,7 @@ export class Region implements EntityHost {
     return isTownPos(this.x, this.y);
   }
   populateEntities() {
-    const rng = getCoordRNG(this.x, this.y);
+    const rng = getCoordRNG(this.x, this.y, this.instance);
 
     const placeEntity = (entType: EntityType) => {
       let entW = 1;
@@ -571,8 +576,16 @@ function hear(entity: Resident, event: Event) {
   }
 }
 
-function getRegionID(parent: string, type: string, x: number, y: number) {
-  return `${parent},${type}:${x}:${y}`;
+function getRegionID(
+  parent: string,
+  type: string,
+  x: number,
+  y: number,
+  instance: number | null = null,
+) {
+  return (
+    `${parent},${type}:${x}:${y}` + (instance != null ? `:${instance}` : "")
+  );
 }
 
 /** Disposes every cached region; used when shutting the server down. */
@@ -587,8 +600,9 @@ export function getRegion(
   type: RegionType,
   x: number,
   y: number,
+  instance: number | null = null,
 ) {
-  const regionID = getRegionID(parent, type, x, y);
+  const regionID = getRegionID(parent, type, x, y, instance);
 
   if (!isValidRegionID(regionID)) {
     logger.warn({ regionID }, "invalid region ID requested");
@@ -602,7 +616,7 @@ export function getRegion(
     return regionCache[regionID]!;
   }
 
-  return new Region(parent, type, x, y);
+  return new Region(parent, type, x, y, instance);
 }
 
 export function getRegionData(id: string): RegionData {
@@ -612,14 +626,16 @@ export function getRegionData(id: string): RegionData {
   }
 
   const regSplit = split[split.length - 1]!.split(":");
-  if (regSplit.length !== 3) {
+  if (regSplit.length < 3) {
     return DEFAULT_REGION_DATA;
   }
 
   const parent = split.slice(0, -1).join(",") as RegionData[0];
   const x = parseFloat(regSplit[1]!);
   const y = parseFloat(regSplit[2]!);
-  return [parent, regSplit[0] as RegionData[1], x, y];
+  const instance: number | null =
+    regSplit.length === 4 ? parseFloat(regSplit[3]!) : null;
+  return [parent, regSplit[0] as RegionData[1], x, y, instance];
 }
 
 function isDungeonPos(x: number, y: number): boolean {

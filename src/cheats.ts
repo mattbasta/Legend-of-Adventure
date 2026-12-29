@@ -115,7 +115,7 @@ const regionID = z
   .regex(
     new RegExp(
       `^(${Object.values(WorldType).join("|")})` +
-        `(,(${Object.values(RegionType).join("|")}):-?\\d+:-?\\d+)+$`,
+        `(,(${Object.values(RegionType).join("|")}):-?\\d+:-?\\d+(:\\d+)?)+$`,
     ),
     { error: "Invalid region" },
   );

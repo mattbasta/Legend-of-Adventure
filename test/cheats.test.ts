@@ -82,7 +82,7 @@ describe("slash commands", () => {
   it("/help lists every other command", () => {
     assert.deepStrictEqual(run("/help").replies, [
       "Commands: /get #health, /hea HEALTH, /giv ITEM_CODE, " +
-        "/tel X Y [REGION_ID], /nam NAME, /epu KEY VALUE, /god on|off, " +
+        "/loc, /tel X Y [REGION_ID], /nam NAME, /epu KEY VALUE, /god on|off, " +
         "/efx EFFECT, /efc, /spn TYPE",
     ]);
   });

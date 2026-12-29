@@ -25,8 +25,17 @@ export const DUNGEON_STATUE_ODDS = 6; // out of 10
 
 export const getCoordOption = (x: number, y: number, odds: number) =>
   pairing.getCoordInt(x, y) % odds === 0;
-export const getCoordRNG = (x: number, y: number) =>
-  new rng.MT(pairing.getCoordInt(x, y));
+export const getCoordRNG = (
+  x: number,
+  y: number,
+  instance: number | null = null,
+) => {
+  if (instance != null) {
+    return new rng.MT(pairing.getCoordInt(pairing.getCoordInt(x, y), instance));
+  } else {
+    return new rng.MT(pairing.getCoordInt(x, y));
+  }
+};
 
 export const getNameRNG = (name: string) =>
   new rng.MT(pairing.getNameInt(name));

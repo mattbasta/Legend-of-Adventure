@@ -52,7 +52,14 @@ export class FeatureTiles {
     this.hitmap.apply(terrain.hitmap, x, y);
 
     for (let portal of this.portals.values()) {
-      terrain.portals.add(portal.offset(x, y));
+      const constructedPortal = portal.offset(x, y);
+      if (constructedPortal.target.endsWith(":I")) {
+        constructedPortal.target = constructedPortal.target.replace(
+          /:I$/,
+          ":" + terrain.portals.size.toString(),
+        );
+      }
+      terrain.portals.add(constructedPortal);
     }
   }
 }
