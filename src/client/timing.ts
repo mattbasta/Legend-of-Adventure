@@ -1,13 +1,13 @@
 import * as comm from "./comm.ts";
+import * as drawing from "./drawing.ts";
 import * as entities from "./entities.ts";
 import { FixedStep } from "./fixedStep.ts";
+import { FrameLoop } from "./frameLoop.ts";
 import * as hitmapping from "./hitmapping.ts";
 import * as keys from "./keys.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
 
-let running = false;
-let frame = 0;
 const clock = new FixedStep(
   settings.stepMs,
   settings.maxCatchUpMs,
@@ -207,27 +207,28 @@ function tick(ms: number) {
   if (doSetCenter) level.setCenterPosition();
 }
 
-function onFrame(now: number) {
-  frame = requestAnimationFrame(onFrame);
-
-  const { steps, skippedMs } = clock.advance(now);
-  if (skippedMs) entities.catchUp(skippedMs);
-  // A step can walk off the edge of the level, which stops the loop.
-  for (let i = 0; i < steps && running; i++) {
-    tick(settings.stepMs);
-  }
-}
+const loop = new FrameLoop({
+  requestFrame: (callback) => requestAnimationFrame(callback),
+  cancelFrame: (frame) => cancelAnimationFrame(frame),
+  update(now) {
+    const { steps, skippedMs } = clock.advance(now);
+    if (skippedMs) entities.catchUp(skippedMs);
+    // A step can walk off the edge of the level, which stops the loop.
+    for (let i = 0; i < steps && loop.running; i++) {
+      tick(settings.stepMs);
+    }
+  },
+  draw: drawing.draw,
+});
 
 export function start() {
-  if (running) return;
-  running = true;
+  if (loop.running) return;
   clock.reset(performance.now());
-  frame = requestAnimationFrame(onFrame);
+  loop.start();
   tick(settings.stepMs);
 }
 export function stop() {
-  running = false;
-  cancelAnimationFrame(frame);
+  loop.stop();
 }
 
 level.on("pause", stop);
@@ -238,5 +239,5 @@ level.on("unpause", start);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   keys.releaseArrows();
-  if (running) tick(settings.stepMs);
+  if (loop.running) tick(settings.stepMs);
 });
