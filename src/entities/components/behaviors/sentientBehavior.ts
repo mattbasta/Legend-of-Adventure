@@ -121,7 +121,8 @@ export class SentientBehavior extends BaseBehavior {
   /** Drops everything to go after one entity. */
   protected chase(eid: EntityId): void {
     // Being hit again by the same one does not start the clock over, or two
-    // that keep hitting each other would never be done with it.
+    // that keep hitting each other would go on until one lost its nerve, or
+    // its life if it is the kind that never runs.
     if (this.mood.kind !== "chasing" || this.mood.target !== eid) {
       this.chasingSince = this.self.clock();
     }

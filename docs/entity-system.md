@@ -232,7 +232,8 @@ Two more traits say how a species fights, since not all of them do it alike:
   its old self, wounds and all.
 - **`grudgeMs`** is how long it chases something it would not hunt on sight,
   counted from the first blow. More blows from the same one do not extend it, or
-  two that keep hitting each other would never stop. It never applies to prey.
+  two that keep hitting each other would go on until one ran or died. It never
+  applies to prey.
 
 Both are read by `SentientBehavior`, because dispositions are stateless and
 neither a clock nor health is theirs to know.
