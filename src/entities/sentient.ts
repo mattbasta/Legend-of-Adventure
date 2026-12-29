@@ -48,6 +48,20 @@ export abstract class Sentient extends Animat {
     };
   }
 
+  /** Somebody drifting goes right up to walls, and must be stopped by them. */
+  protected override integrate(now: number): void {
+    const at = { x: this.x, y: this.y };
+    super.integrate(now);
+    if (this.behavior.drifting) {
+      const { x, y } = this.pathing.confine(
+        { ...this.pathingContext, at },
+        this,
+      );
+      this.x = x;
+      this.y = y;
+    }
+  }
+
   /**
    * Throws a blow at whatever we have cornered, unless it is too soon after
    * the last one. Changing targets does not make us any quicker.

@@ -202,8 +202,14 @@ describe("Summoning", () => {
       ]);
       assert.ok(region.spawned.length > 0);
 
-      region.advance(1_000);
-      assert.ok(distance(waker, { x, y }) > 0, "expected it to move on");
+      // At any point, and not just at the end of it: the pen is small enough
+      // to have turned it back to the very same spot by then.
+      let strayed = 0;
+      for (const until = region.now + 1_000; region.now < until;) {
+        region.tick();
+        strayed = Math.max(strayed, distance(waker, { x, y }));
+      }
+      assert.ok(strayed > 0, "expected it to move on");
     }
     assert.ok(
       interrupted > 0 && interrupted < RUNS,

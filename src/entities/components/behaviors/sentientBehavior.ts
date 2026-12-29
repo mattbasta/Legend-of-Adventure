@@ -33,6 +33,12 @@ export class SentientBehavior extends BaseBehavior {
   private chasingSince = 0;
   /** What ends the current drift, or the current rest. */
   private wanderTimer: TaskId | null = null;
+  /**
+   * Whether the course we are on was set by a drift. Outlasts the mood by up
+   * to a tick: a blow makes us flee at once, but we keep drifting until
+   * `decide` picks a way to run.
+   */
+  private adrift = false;
 
   constructor(self: Sentient) {
     super(self);
@@ -42,10 +48,18 @@ export class SentientBehavior extends BaseBehavior {
     return this.mood;
   }
 
+  get drifting(): boolean {
+    return this.adrift;
+  }
+
   override decide(_now: number, view: RegionView): void {
     this.reconcile(view);
     this.lookForTrouble(view);
+    this.act(view);
+    this.adrift = this.mood.kind === "wandering";
+  }
 
+  private act(view: RegionView): void {
     switch (this.mood.kind) {
       case "idle":
         this.self.movement.stop();
@@ -207,12 +221,17 @@ export class SentientBehavior extends BaseBehavior {
       this.rest();
       return;
     }
-    this.mood = wandering(step);
-    this.self.movement.start(step[0], step[1]);
+    this.drift(step);
     this.setWanderTimer(
       () => this.rest(),
       WANDER_MIN_MS + this.self.rng.uniform() * WANDER_SPAN_MS,
     );
+  }
+
+  private drift(step: Step): void {
+    this.mood = wandering(step);
+    this.adrift = true;
+    this.self.movement.start(step[0], step[1]);
   }
 
   /** Stands still for this long before drifting on, unless something comes up. */
@@ -352,8 +371,7 @@ export class SentientBehavior extends BaseBehavior {
       this.self.movement.stop();
       return;
     }
-    this.mood = wandering(step);
-    this.self.movement.start(step[0], step[1]);
+    this.drift(step);
   }
 
   private pursue(target: EntityId, view: RegionView): void {
