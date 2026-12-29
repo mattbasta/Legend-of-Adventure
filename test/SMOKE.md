@@ -41,11 +41,12 @@ Run the sections a change touches. Start the server with `npm run dev` (set
       meat, which goes into the inventory when you walk onto it
 - [ ] `/spn chest`, `/spn pot`: both are empty, and break with a smash at the
       first blow
-- [ ] `/tel 31 43 overworld,field:0:0,shop:0:0:0`: the pot you stand on breaks
-      and what was in it goes into the inventory. The soldier in there minds, as
-      does the one in the house below, so `/god on` first
-- [ ] `/tel 37 26 overworld,field:0:0,house:0:0:5`: the chest above you gives up
-      one item per blow, and breaks with the seventh
+- [ ] `/tel 31 45 overworld,field:0:0,shop:0:0:0`: the pot you stand on breaks
+      and what was in it goes into the inventory
+- [ ] `/tel 9 44 overworld,field:0:0,house:0:0:5`: the chest above you gives up
+      one item per blow, and breaks with the sixth
+- [ ] Go into a few shops and houses in the town: no two have the same rooms and
+      contents
 - [ ] Turn to face a direction and drop an item (Q): it lands a tile away, and
       comes back when you walk onto it, but not in the first two seconds
 - [ ] The dropped item is seen to fly there from you, and meat from the animal
