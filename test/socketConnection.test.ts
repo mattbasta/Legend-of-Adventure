@@ -59,10 +59,31 @@ describe("a player's socket", () => {
     assert.deepStrictEqual(received, [chat]);
   });
 
-  it("says things in JSON", () => {
+  it("says in one frame what is said in one go", async () => {
     const { connection, frames } = open();
-    connection.send({ type: "health", health: 40 });
-    assert.deepStrictEqual(frames, ['{"type":"health","health":40}']);
+    const health = (health: number) =>
+      connection.send({ type: "health", health });
+    health(40);
+    health(30);
+    assert.deepStrictEqual(frames, []);
+    await Promise.resolve();
+    health(20);
+    await Promise.resolve();
+    assert.deepStrictEqual(frames, [
+      '[{"type":"health","health":40},{"type":"health","health":30}]',
+      '[{"type":"health","health":20}]',
+    ]);
+  });
+
+  it("says how things were at the time", async () => {
+    const { connection, frames } = open();
+    const slots = [{ code: "f5", count: 2 }, null];
+    connection.send({ type: "inventory", slots });
+    slots[0] = null;
+    await Promise.resolve();
+    assert.deepStrictEqual(JSON.parse(frames[0]!), [
+      { type: "inventory", slots: [{ code: "f5", count: 2 }, null] },
+    ]);
   });
 
   it("has no use for binary frames", () => {

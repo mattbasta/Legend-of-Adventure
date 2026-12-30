@@ -51,9 +51,15 @@ conn.open();
 
 function receive(data: string) {
   // The server is ours, so its messages are not checked.
-  const message = JSON.parse(data) as ServerMessage;
-  // The type and the message do belong together, but TypeScript cannot tell.
-  commMessages.fire(message.type, message as never);
+  for (const message of JSON.parse(data) as ServerMessage[]) {
+    try {
+      // The type and the message do belong together, but TypeScript cannot tell.
+      commMessages.fire(message.type, message as never);
+    } catch (error) {
+      // The rest of them have nothing to do with it.
+      reportError(error);
+    }
+  }
 }
 
 /** Returns whether the message was sent; without a connection it is lost. */

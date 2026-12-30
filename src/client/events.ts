@@ -37,12 +37,6 @@ export default class EventTarget<
     this.oneListeners[name]!.push(listener);
   }
 
-  waitFor<L extends keyof M>(name: L): Promise<M[L]> {
-    return new Promise<M[L]>((resolve) => {
-      this.one(name, (...args) => resolve(args));
-    });
-  }
-
   endpoint(): Listenable<M> {
     return {
       on: this.on.bind(this),

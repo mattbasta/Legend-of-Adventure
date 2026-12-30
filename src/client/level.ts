@@ -103,32 +103,24 @@ export function setCenterPosition() {
   );
 }
 
-let alreadyListening = false;
-async function registerLevel(destination?: { x: number; y: number }) {
-  if (alreadyListening) {
-    return;
-  }
+let betweenLevels = false;
+
+/** Puts everything on hold until the server sends the next level. */
+function leaveLevel() {
+  betweenLevels = true;
   unload();
-  alreadyListening = true;
-  await comm.ready;
-  if (destination) {
-    comm.send({ type: "slide", ...destination });
-  }
-  const [message] = await comm.messages.waitFor("level");
-  alreadyListening = false;
-  prepare(message.level);
 }
 
-comm.messages.on("leavingLevel", function () {
-  registerLevel();
-  unload();
-});
+comm.messages.on("leavingLevel", leaveLevel);
 
-// The next connection puts us in the spawn region. If we were between levels
-// already, whoever is waiting for the old one gets the new one instead.
-comm.connection.on("disconnected", function () {
-  registerLevel();
-  unload();
+// The next connection puts us in the spawn region.
+comm.connection.on("disconnected", leaveLevel);
+
+// Not to be put off until later: the messages that follow are about this level,
+// and may be in the same frame.
+comm.messages.on("level", ({ level }) => {
+  betweenLevels = false;
+  prepare(level);
 });
 
 function prepare(data: LevelData) {
@@ -155,11 +147,12 @@ function unload() {
   levelEvents.fire("unload");
 }
 
-// Bind initial startup handlers.
-registerLevel();
+leaveLevel();
 
 export const load = (x: number, y: number) => {
-  registerLevel({ x, y });
+  if (betweenLevels) return;
+  leaveLevel();
+  comm.send({ type: "slide", x, y });
 };
 export const canSlide = () => levelData.can_slide;
 export const getTileset = () => levelData.tileset as GameImages;

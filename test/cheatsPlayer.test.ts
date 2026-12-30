@@ -27,7 +27,7 @@ describe("slash commands in a running server", () => {
   async function join() {
     const ws = new WebSocket(`ws://localhost:${handle.port}/socket`);
     const messages: ServerMessage[] = [];
-    ws.on("message", (data) => messages.push(JSON.parse(data.toString())));
+    ws.on("message", (data) => messages.push(...JSON.parse(data.toString())));
     await once(ws, "open");
 
     const send = (message: ClientMessage) => ws.send(JSON.stringify(message));

@@ -19,13 +19,30 @@ const clientFrame = json.pipe(clientMessage);
 /** The only place where messages are strings: one player's websocket. */
 export class SocketConnection implements ClientConnection {
   private readonly ws: WebSocket;
+  /** What to say in the next frame, as JSON. */
+  private unsent: string[] = [];
 
   constructor(ws: WebSocket) {
     this.ws = ws;
   }
 
+  /**
+   * Whatever is said in one go gets across in one frame: all of what happens in
+   * a tick, or everything that a message from a client leads to. That one does
+   * not wait for the next tick, or everybody would see each other move late.
+   */
   send(message: ServerMessage): void {
-    this.ws.send(JSON.stringify(message));
+    if (!this.unsent.length) {
+      queueMicrotask(() => this.flush());
+    }
+    // Right away, since what the message is about may go on to change.
+    this.unsent.push(JSON.stringify(message));
+  }
+
+  private flush(): void {
+    const frame = `[${this.unsent.join(",")}]`;
+    this.unsent = [];
+    this.ws.send(frame);
   }
 
   listen({ message, rejected, close }: ClientHandlers): void {

@@ -4,7 +4,11 @@ What the server and its clients say to each other. Every message is a plain
 object with a `type`. The Zod schemas in `src/shared/messages.ts` define them
 all, once, and the TypeScript types on both sides are inferred from those.
 
-- **On the wire** a message is JSON.
+- **On the wire** a message is JSON. The server puts everything it has to say to
+  a client in one go into one frame, which is an array of messages: all of what
+  happens in a tick, or everything that a client's message leads to. The latter
+  goes out right away rather than with the next tick, so that players do not see
+  each other move late. A client sends its messages one by one.
 - **Inside the server** the same objects travel from whoever makes them to
   whoever hears them. Nothing becomes a string before it gets to a socket, and
   nothing the server made itself is parsed or validated.
