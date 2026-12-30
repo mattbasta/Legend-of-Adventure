@@ -14,7 +14,8 @@ all, once, and the TypeScript types on both sides are inferred from those.
   nothing the server made itself is parsed or validated.
 - **What a client sends** goes through its schema at the socket
   (`src/server/socketConnection.ts`). A message that does not fit is logged and
-  dropped, and nobody else notices.
+  dropped, and nobody else notices. A client that sends more than 16 KB at once
+  is disconnected (`src/server/index.ts`).
 
 The "Was" columns give the three-letter codes and string bodies these messages
 had before, for anyone reading older code or its history.
@@ -67,7 +68,8 @@ About that client's own player or its connection, so there is no `origin`.
 - `hello` comes first. Its `version` is the server's `PROTOCOL_VERSION`
   (`src/shared/protocolVersion.ts`), which goes up with every change to the
   messages. A page with another one is running the bundle from before a deploy,
-  so it reloads itself, or if that did not help, asks the player to.
+  so it reloads itself. If that did not help, or the browser blocks the storage
+  it needs to know whether it already has, it asks the player to.
 - `level` keeps the fields it had: `level` (tiles), `hitmap`, `tileset`,
   `portals`, `can_slide`, `w`, `h`, `x` and `y`.
 - `slots` has an entry for every slot: `{ code, count }`, or `null` if it is

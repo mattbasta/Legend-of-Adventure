@@ -14,7 +14,7 @@ const connectionEvents = new EventTarget<{
   disconnected: [];
   /** There is no connection; the text says why, for the player to read. */
   waiting: [outage: string];
-  /** The server has moved on, and reloading did not get us the new client. */
+  /** The server has moved on, and reloading did not or might not help. */
   outdated: [];
 }>();
 /** What the server says, by the type of the message. */
@@ -71,7 +71,7 @@ function receive(data: string) {
 }
 
 function checkVersion(version: number) {
-  const verdict = judge(version, sessionStorage);
+  const verdict = judge(version, () => sessionStorage);
   outdated = verdict !== "current";
   if (verdict === "reload") location.reload();
   if (verdict === "stuck") connectionEvents.fire("outdated");

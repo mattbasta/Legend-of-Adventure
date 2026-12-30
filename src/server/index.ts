@@ -17,6 +17,13 @@ const isProduction = process.env["NODE_ENV"] === "production";
 const MAX_CONNECTED_PLAYERS =
   Number(process.env["MAX_CONNECTED_PLAYERS"]) || 256;
 
+/**
+ * The most bytes a client may send at once; it gets disconnected for more. The
+ * default is 100 MB, which takes long enough to parse to freeze the game. The
+ * longest thing a client has to say is chat, which `www/index.html` limits.
+ */
+const MAX_MESSAGE_BYTES = 16 * 1024;
+
 /** How often to ping clients to find half-open sockets. */
 const HEARTBEAT_INTERVAL = 30_000;
 
@@ -49,7 +56,11 @@ export async function startServer(
 
   const app = createApp();
   const server = http.createServer(app.callback());
-  const wsServer = new WebSocketServer({ server, path: "/socket" });
+  const wsServer = new WebSocketServer({
+    server,
+    path: "/socket",
+    maxPayload: MAX_MESSAGE_BYTES,
+  });
 
   // A client that vanishes without sending a close frame leaves a half-open
   // socket that `ws` never reports. Ping every interval and drop anything
@@ -57,6 +68,10 @@ export async function startServer(
   const responsive = new WeakSet<WebSocket>();
 
   wsServer.on("connection", (ws) => {
+    // First, since without a listener a bad frame would take the server down,
+    // and those we refuse can send one too.
+    ws.on("error", (err) => logger.warn({ err }, "websocket error"));
+
     if (wsServer.clients.size > maxPlayers) {
       logger.warn(
         { connected: wsServer.clients.size, limit: maxPlayers },
@@ -69,7 +84,6 @@ export async function startServer(
 
     responsive.add(ws);
     ws.on("pong", () => responsive.add(ws));
-    ws.on("error", (err) => logger.warn({ err }, "websocket error"));
 
     logger.info({ connected: wsServer.clients.size }, "websocket connected");
     new Player(new SocketConnection(ws));

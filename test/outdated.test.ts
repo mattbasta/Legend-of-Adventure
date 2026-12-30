@@ -6,11 +6,12 @@ import { PROTOCOL_VERSION } from "../src/shared/protocolVersion.ts";
 
 function makeStorage() {
   const items = new Map<string, string>();
-  return {
+  const storage = {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => void items.set(key, value),
     removeItem: (key: string) => void items.delete(key),
   };
+  return () => storage;
 }
 
 const NEXT = PROTOCOL_VERSION + 1;
@@ -40,5 +41,23 @@ describe("a page and the version of the server", () => {
     judge(NEXT, storage);
     judge(PROTOCOL_VERSION, storage);
     assert.equal(judge(NEXT, storage), "reload");
+  });
+
+  it("does without storage where the browser blocks it", () => {
+    const blocked = () => {
+      throw new Error("Access is denied for this document.");
+    };
+    assert.equal(judge(PROTOCOL_VERSION, blocked), "current");
+    assert.equal(judge(NEXT, blocked), "stuck");
+  });
+
+  it("does not reload if it cannot remember that it did", () => {
+    const full = () => ({
+      ...makeStorage()(),
+      setItem() {
+        throw new Error("The quota has been exceeded.");
+      },
+    });
+    assert.equal(judge(NEXT, full), "stuck");
   });
 });

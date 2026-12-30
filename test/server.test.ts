@@ -63,6 +63,38 @@ describe("server lifecycle", () => {
     });
   });
 
+  it("disconnects a client that sends too much at once", async () => {
+    await withServer(2, async (url) => {
+      const other = await connect(url);
+      const client = await connect(url);
+
+      // As long as chat gets, with characters that take the most bytes.
+      const text = "\u0001".repeat(2000);
+      client.send(JSON.stringify({ type: "chat", text }));
+      client.ping();
+      await once(client, "pong");
+
+      client.send("x".repeat(17 * 1024));
+      const [code] = (await once(client, "close")) as [number, Buffer];
+      // 1009 "Message Too Big".
+      assert.strictEqual(code, 1009);
+      assert.strictEqual(other.readyState, WebSocket.OPEN);
+    });
+  });
+
+  it("survives a bad frame from a client it refused", async () => {
+    await withServer(1, async (url) => {
+      const player = await connect(url);
+
+      const overflow = new WebSocket(url);
+      overflow.on("open", () => overflow.send("x".repeat(17 * 1024)));
+      await once(overflow, "close");
+
+      player.ping();
+      await once(player, "pong");
+    });
+  });
+
   it("closes live connections with 'going away' on shutdown", async () => {
     await withServer(10, async (url, shutdown) => {
       const client = await connect(url);
