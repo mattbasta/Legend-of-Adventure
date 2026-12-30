@@ -56,7 +56,7 @@ About that client's own player or its connection, so there is no `origin`.
 
 | `type`         | Other fields | Was                                 | Sent by                            | Read by                                 |
 | -------------- | ------------ | ----------------------------------- | ---------------------------------- | --------------------------------------- |
-| `hello`        |              | `haldo`                             | `Player`, on connecting            | `comm.ts`                               |
+| `hello`        | `version`    | `haldo`                             | `Player`, on connecting            | `comm.ts`                               |
 | `leavingLevel` |              | `flv`                               | `Player.enter`                     | `level.ts`                              |
 | `level`        | `level`      | `lev<level json>`                   | `Player`, on arriving              | `level.ts`                              |
 | `inventory`    | `slots`      | `inv` `<slot>:<code>:<count>[\n…]`  | `Player.updateInventory`           | `inventory.ts`, `playerStatsOverlay.ts` |
@@ -64,6 +64,10 @@ About that client's own player or its connection, so there is no `origin`.
 | `youDied`      |              | `dea`                               | `Player.die`                       | `deaths.ts`                             |
 | `effect`       | `effect`     | `efx` `<effect>`, `efc` to clear it | `Player.showEffect`, `clearEffect` | `effects.ts`                            |
 
+- `hello` comes first. Its `version` is the server's `PROTOCOL_VERSION`
+  (`src/shared/protocolVersion.ts`), which goes up with every change to the
+  messages. A page with another one is running the bundle from before a deploy,
+  so it reloads itself, or if that did not help, asks the player to.
 - `level` keeps the fields it had: `level` (tiles), `hitmap`, `tileset`,
   `portals`, `can_slide`, `w`, `h`, `x` and `y`.
 - `slots` has an entry for every slot: `{ code, count }`, or `null` if it is

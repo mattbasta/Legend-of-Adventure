@@ -151,6 +151,8 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
 - [ ] Stop the server for half a minute: the browser's network panel shows tries
       further and further apart, never more than 15 seconds, and no messages.
       Start it again and you come back without a reload
+- [ ] Raise `PROTOCOL_VERSION` in `src/shared/protocolVersion.ts` with the page
+      open: once the server is back, the page reloads itself, once
 - [ ] Load the page while the server runs with `MAX_CONNECTED_PLAYERS=1` and
       another tab has the place: "The server is full. Trying again…". Close the
       other tab and you get in

@@ -188,7 +188,8 @@ export type RegionMessage = z.infer<typeof regionMessage>;
 
 export const serverMessage = z.discriminatedUnion("type", [
   regionMessage,
-  z.object({ type: z.literal("hello") }),
+  /** Always the first. The version is PROTOCOL_VERSION. */
+  z.object({ type: z.literal("hello"), version: z.number() }),
   /** Forget every entity, and wait for a `level`. */
   z.object({ type: z.literal("leavingLevel") }),
   z.object({ type: z.literal("level"), level: levelData }),

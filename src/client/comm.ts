@@ -2,6 +2,7 @@ import type { ClientMessage, ServerMessage } from "../shared/messages.ts";
 import { Connection } from "./connection.ts";
 import Deferred from "./deferred.ts";
 import EventTarget from "./events.ts";
+import { judge } from "./outdated.ts";
 
 const connectionEvents = new EventTarget<{
   /** The server has greeted us. Its other messages follow. */
@@ -13,6 +14,8 @@ const connectionEvents = new EventTarget<{
   disconnected: [];
   /** There is no connection; the text says why, for the player to read. */
   waiting: [outage: string];
+  /** The server has moved on, and reloading did not get us the new client. */
+  outdated: [];
 }>();
 /** What the server says, by the type of the message. */
 const commMessages = new EventTarget<{
@@ -49,9 +52,14 @@ const conn = new Connection({
 });
 conn.open();
 
+/** Whether we and the server cannot make sense of each other. */
+let outdated = false;
+
 function receive(data: string) {
   // The server is ours, so its messages are not checked.
   for (const message of JSON.parse(data) as ServerMessage[]) {
+    if (message.type === "hello") checkVersion(message.version);
+    if (outdated) return;
     try {
       // The type and the message do belong together, but TypeScript cannot tell.
       commMessages.fire(message.type, message as never);
@@ -60,6 +68,13 @@ function receive(data: string) {
       reportError(error);
     }
   }
+}
+
+function checkVersion(version: number) {
+  const verdict = judge(version, sessionStorage);
+  outdated = verdict !== "current";
+  if (verdict === "reload") location.reload();
+  if (verdict === "stuck") connectionEvents.fire("outdated");
 }
 
 /** Returns whether the message was sent; without a connection it is lost. */

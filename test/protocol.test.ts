@@ -1,7 +1,11 @@
+import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
+import { z } from "zod";
+
 import { clientMessage, serverMessage } from "../src/shared/messages.ts";
+import { PROTOCOL_VERSION } from "../src/shared/protocolVersion.ts";
 import type { ClientMessage } from "../src/shared/messages.ts";
 import { disposeAllRegions } from "../src/regions.ts";
 import { Player } from "../src/entities/player.ts";
@@ -77,6 +81,28 @@ const CLIENT_MESSAGES: {
     bad: [{ type: "Drop" }],
   },
 };
+
+/** The version, and what the messages looked like when it became that. */
+const RECORDED = { version: 1, digest: "3fd6620bb2a24fde" };
+
+describe("the protocol version", () => {
+  it("goes up when the messages change", () => {
+    const schemas = [serverMessage, clientMessage].map((schema) =>
+      z.toJSONSchema(schema),
+    );
+    const digest = createHash("sha256")
+      .update(JSON.stringify(schemas))
+      .digest("hex")
+      .slice(0, 16);
+    assert.deepStrictEqual(
+      { version: PROTOCOL_VERSION, digest },
+      RECORDED,
+      "The messages are not what they were. Raise PROTOCOL_VERSION, so that " +
+        "open pages reload, and record it here along with the new digest " +
+        `(${digest}). If only Zod changed, the digest will do.`,
+    );
+  });
+});
 
 describe("messages from a client", () => {
   for (const [type, { good, bad }] of Object.entries(CLIENT_MESSAGES)) {

@@ -14,6 +14,7 @@ import type {
   OfType,
   ServerMessage,
 } from "../shared/messages.ts";
+import { PROTOCOL_VERSION } from "../shared/protocolVersion.ts";
 import { RegionType, WorldType } from "../terrainGen/constants.ts";
 import { EntityType } from "../types.ts";
 import { absurd, clamp } from "../util.ts";
@@ -110,7 +111,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       close: () => this.remove(),
     });
 
-    this.send({ type: "hello" });
+    this.send({ type: "hello", version: PROTOCOL_VERSION });
     for (const code of STARTING_ITEMS) {
       this.inventory.give(code);
     }

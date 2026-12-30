@@ -21,3 +21,6 @@ comm.connection.on("waiting", (outage) => {
 comm.connection.on("connected", () => {
   banner.textContent = "";
 });
+comm.connection.on("outdated", () => {
+  banner.textContent = "There is a new version. Please reload the page.";
+});

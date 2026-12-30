@@ -54,8 +54,9 @@ Beyond what Prettier, oxlint and the compiler enforce:
   to each other has a Zod schema in `src/shared/messages.ts`, and so a type.
   Only `src/server/socketConnection.ts` turns them into text and back, and only
   what comes from a client is validated. [docs/protocol.md](docs/protocol.md)
-  lists them; keep it up to date. The client may only `import type` from
-  `messages.ts`, or Zod ends up in its bundle.
+  lists them; keep it up to date, and raise `PROTOCOL_VERSION` with every
+  change, which makes open pages reload after the deploy. The client may only
+  `import type` from `messages.ts`, or Zod ends up in its bundle.
 - Everything is ESM with explicit `.ts` import extensions, and enums are
   `as const` objects (`erasableSyntaxOnly` forbids real enums, which type
   stripping cannot erase).
