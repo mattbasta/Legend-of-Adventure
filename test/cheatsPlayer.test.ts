@@ -74,9 +74,11 @@ describe("slash commands in a running server", () => {
     );
   const has = (messages: ServerMessage[], type: ServerMessage["type"]) =>
     ofType(messages, type).length > 0;
-  /** What the server said in reply. */
+  /** What the server said in reply, as opposed to the villagers' chatter. */
+  const replies = (messages: ServerMessage[]) =>
+    ofType(messages, "chat").filter(({ origin }) => origin === null);
   const texts = (messages: ServerMessage[]) =>
-    ofType(messages, "chat").map(({ text }) => text);
+    replies(messages).map(({ text }) => text);
   const healths = (messages: ServerMessage[]) =>
     ofType(messages, "health").map(({ health }) => health);
 
@@ -86,7 +88,7 @@ describe("slash commands in a running server", () => {
 
   it("answers where the player is, not at the origin", async () => {
     const { cheat } = await join();
-    assert.deepStrictEqual(ofType(await cheat("/get #health"), "chat"), [
+    assert.deepStrictEqual(replies(await cheat("/get #health")), [
       { type: "chat", origin: null, x: 50, y: 50, text: "100" },
     ]);
   });
@@ -98,11 +100,17 @@ describe("slash commands in a running server", () => {
     await alice.cheat("/hea nonsense");
     await alice.cheat("/get #health");
     await alice.cheat("/nam Alice");
-    await bob.waitFor("entityUpdated");
-    assert.ok(!has(bob.messages, "chat"));
-    const [update] = ofType(bob.messages, "entityUpdated");
-    assert.match(update!.origin, /^e\d+$/);
-    assert.deepStrictEqual(update!.changes, { nametag: "Alice" });
+    // The town goes about its business meanwhile, so look for Alice's only.
+    const [{ eid }] = [...spawnRegion().entities].filter(
+      (entity) => entity instanceof Player,
+    ) as [Player];
+    await bob.waitFor("entityUpdated", eid);
+    assert.deepStrictEqual(
+      bob.messages.filter(
+        (message) => "origin" in message && message.origin === eid,
+      ),
+      [{ type: "entityUpdated", origin: eid, changes: { nametag: "Alice" } }],
+    );
   });
 
   it("/hea and /god change what kills the player", async () => {
