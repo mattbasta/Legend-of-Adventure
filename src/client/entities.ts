@@ -55,7 +55,7 @@ let follow: string = LOCAL_EID;
 
 // Add entity
 comm.messages.on("add", function (body) {
-  var break_ = body.indexOf("\n");
+  const break_ = body.indexOf("\n");
   if (break_ !== -1) {
     body = body.slice(0, break_);
   }
@@ -201,8 +201,8 @@ export function register(
 }
 
 export async function draw(id: string) {
-  var entity = registry[id]!;
-  var context = entity.canvas.getContext("2d")!;
+  const entity = registry[id]!;
+  const context = entity.canvas.getContext("2d")!;
   canvases.prepareContext(context);
 
   const [img] = await images.waitFor(entity.image);
@@ -286,7 +286,7 @@ comm.connection.on("disconnected", function () {
 });
 
 level.on("unload", function () {
-  for (var entity in registry) {
+  for (const entity in registry) {
     if (entity === "local") continue;
     delete registry[entity];
   }
@@ -351,13 +351,12 @@ export function drawAll(
   context: CanvasRenderingContext2D,
   state: [number, number, number, number, number, number, number, number],
 ) {
-  var now = Date.now();
-  var entities = [];
+  const now = Date.now();
+  const entities = [];
 
   // Ignore entities that are not onscreen.
-  var entity;
-  for (entity in registry) {
-    var a = registry[entity]!;
+  for (const entity in registry) {
+    const a = registry[entity]!;
     if (
       (state[0] > 0 &&
         (a.x < (state[0] - 1) / settings.tilesize ||
@@ -460,7 +459,7 @@ export function drawAll(
     }
 
     if (entity.particles.length) {
-      for (var j = 0; j < entity.particles.length; j++) {
+      for (let j = 0; j < entity.particles.length; j++) {
         entity.particles[j]!.draw(
           context,
           entity.x * settings.tilesize - state[0],

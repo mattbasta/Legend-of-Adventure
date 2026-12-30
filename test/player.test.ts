@@ -29,7 +29,7 @@ function emptyRegion(x = 0, y = 0): Region {
 function quieten(region: Region) {
   clearInterval(region.ticker);
   region.clock = () => now;
-  for (const entity of [...region.entities]) {
+  for (const entity of region.entities) {
     region.remove(entity);
   }
 }

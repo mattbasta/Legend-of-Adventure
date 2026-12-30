@@ -8,14 +8,13 @@ import * as level from "./level.ts";
 import * as particles from "./particles.ts";
 import settings from "./settings.ts";
 
-var drawnTileSize = settings.tilesize;
-var terrainChunkSize = settings.terrainChunkSize;
-var tilesPerRow = settings.tilesPerRow;
+const drawnTileSize = settings.tilesize;
+const terrainChunkSize = settings.terrainChunkSize;
+const tilesPerRow = settings.tilesPerRow;
 
 let lastDraw = performance.now();
-let state: [number, number, number, number, number, number, number, number] = [
-  0, 0, 0, 0, 0, 0, 0, 0,
-];
+const state: [number, number, number, number, number, number, number, number] =
+  [0, 0, 0, 0, 0, 0, 0, 0];
 
 let terrainBuffers: Array<Array<HTMLCanvasElement>> = [];
 
@@ -35,8 +34,8 @@ comm.messages.on("par", function (body) {
     if (!particle) {
       return;
     }
-    var data = particle.split(" ");
-    var parInst = new particles.RawParticle(
+    const data = particle.split(" ");
+    const parInst = new particles.RawParticle(
       parseFloat(data[4]!),
       parseFloat(data[3]!),
       data[2]!, // Color is not an integer
@@ -223,7 +222,7 @@ async function redrawTerrain() {
   const terrainW = terrain[0]!.length;
 
   for (let y = 0; y < Math.ceil(terrainH / terrainChunkSize); y++) {
-    const buf = new Array(Math.ceil(terrainW / terrainChunkSize));
+    const buf: Array<HTMLCanvasElement> = [];
     for (let x = 0; x < Math.ceil(terrainW / terrainChunkSize); x++) {
       const buffer = document.createElement("canvas");
       buf[x] = buffer;

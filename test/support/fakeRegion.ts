@@ -255,6 +255,7 @@ export class FakeRegion implements EntityHost {
   tick(): void {
     this.now += TICK_MS;
     const view = this.view();
+    // oxlint-disable-next-line no-useless-spread -- a turn can add entities, and a live Set would visit them
     for (const entity of [...this.entities]) {
       entity.tick(this.now, view);
     }

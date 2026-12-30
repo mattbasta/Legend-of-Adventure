@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.client.json",
     "test": "LOG_LEVEL=silent node --test \"test/*.test.ts\"",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "lint": "oxlint"
   },
   "repository": {
     "type": "git",
@@ -41,6 +42,7 @@
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
+    "oxlint": "^1.100.0",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.10.3",
     "typescript": "^7.1.2"

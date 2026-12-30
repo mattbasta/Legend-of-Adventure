@@ -302,7 +302,7 @@ export class SentientBehavior extends BaseBehavior {
 
   /** Drop attention on anything no longer in view. */
   private reconcile(view: RegionView): void {
-    for (const eid of [...this.self.attention.focused]) {
+    for (const eid of this.self.attention.focused) {
       if (!view.find(eid, this.self)) {
         this.forget(eid);
       }

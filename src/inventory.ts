@@ -49,12 +49,8 @@ export class Inventory {
     this.owner = owner;
     this.capacity = capacity;
 
-    this.slots = new Array(capacity);
-    this.counts = new Array(capacity);
-    for (let i = 0; i < capacity; i++) {
-      this.slots[i] = null;
-      this.counts[i] = 0;
-    }
+    this.slots = Array.from({ length: capacity }, () => null);
+    this.counts = Array.from({ length: capacity }, () => 0);
   }
 
   numItems() {

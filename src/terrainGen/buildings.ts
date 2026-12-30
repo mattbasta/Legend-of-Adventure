@@ -55,8 +55,8 @@ export function generateBuildings(
   const r = new rng.MT(pairing.getNameInt(name));
   const hasStairs = r.range(0, 10) > stairOdds;
 
-  const layout: Array<RoomType> = new Array(9);
-  const connections = new Array(9);
+  const layout: Array<RoomType> = [];
+  const connections: Array<[right: boolean, bottom: boolean]> = [];
   const availableRooms: Array<RoomType> = [];
 
   function filled(x: number, y: number) {
@@ -243,7 +243,7 @@ export function generateBuildings(
       const rx = x * (ROOMSIZE_WIDTH + HORIZ_HALLWAYSIZE_WIDTH);
       const ry = y * (ROOMSIZE_HEIGHT + VERT_HALLWAYSIZE_HEIGHT);
 
-      if (connections[y * 3 + x][0]) {
+      if (connections[y * 3 + x]![0]) {
         // right
         terrain.tiles[
           ((ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2) | 0) *
@@ -338,7 +338,7 @@ export function generateBuildings(
           HORIZ_HALLWAYSIZE_HEIGHT - 5,
         );
       }
-      if (connections[y * 3 + x][1]) {
+      if (connections[y * 3 + x]![1]) {
         // bottom
         terrain.tiles[
           (ry + ROOMSIZE_HEIGHT - 1) * terrain.width +

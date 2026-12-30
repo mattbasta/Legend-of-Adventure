@@ -35,7 +35,7 @@ const TICK_MS = 100;
 function emptySpawnRegion() {
   const region = getRegion(WorldType.Overworld, RegionType.Field, 0, 0)!;
   clearInterval(region.ticker);
-  for (const entity of [...region.entities]) {
+  for (const entity of region.entities) {
     region.remove(entity);
   }
   let now = 0;

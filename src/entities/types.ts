@@ -4,7 +4,7 @@
  * See docs/entity-system.md.
  */
 import type { RegionEvent } from "../events.ts";
-import type { Body, Point } from "../geometry.ts";
+import type { Body } from "../geometry.ts";
 import type { RNG } from "../rng.ts";
 import type { EntityChanges, ParticleMacro } from "../shared/messages.ts";
 import type { Hitmap } from "../terrain.ts";

@@ -192,7 +192,7 @@ class Pinata extends Animat {
     return PINATA;
   }
   protected override drops(): readonly string[] {
-    return new Array(200).fill("f5");
+    return Array.from({ length: 200 }, () => "f5");
   }
 }
 

@@ -39,6 +39,7 @@ export function sanitizeToFragment(markup: string): DocumentFragment {
       continue;
     }
     const allowedForTag = ALLOWED_ATTRIBUTES[element.tagName] ?? {};
+    // oxlint-disable-next-line no-useless-spread -- `attributes` is live, and removing one would skip the next
     for (const attribute of [...element.attributes]) {
       const permittedValues = allowedForTag[attribute.name];
       if (!permittedValues?.has(attribute.value)) {

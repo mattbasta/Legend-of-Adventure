@@ -12,7 +12,6 @@ import type {
   ClientMessage,
   EntityChanges,
   OfType,
-  RegionMessage,
   ServerMessage,
 } from "../shared/messages.ts";
 import { RegionType, WorldType } from "../terrainGen/constants.ts";

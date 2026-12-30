@@ -50,7 +50,7 @@ describe("Region.view", () => {
     clearInterval(region.ticker);
   });
   beforeEach(() => {
-    for (const entity of [...region.entities]) {
+    for (const entity of region.entities) {
       region.remove(entity);
     }
   });

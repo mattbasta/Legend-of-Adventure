@@ -47,7 +47,7 @@ describe("Child", () => {
 
   it("keeps the same name and sprite for life", () => {
     const region = new FakeRegion();
-    const child = makeChild(region);
+    makeChild(region);
     region.advance(30_000);
 
     const frames = [

@@ -55,10 +55,9 @@ export class NoiseGenerator {
 
     this.permutations = seededPermutation(r, TERRAIN_PERLIN_PERIOD);
 
-    this.rgradients = new Array(TERRAIN_PERLIN_PERIOD);
-    for (let i = 0; i < TERRAIN_PERLIN_PERIOD; i++) {
-      this.rgradients[i] = randomGradient(r);
-    }
+    this.rgradients = Array.from({ length: TERRAIN_PERLIN_PERIOD }, () =>
+      randomGradient(r),
+    );
   }
 
   getGradient(x: number, y: number) {
