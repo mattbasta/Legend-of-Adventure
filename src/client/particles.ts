@@ -1,3 +1,5 @@
+import type { ParticleMacro } from "../shared/messages.ts";
+
 const movements: Record<string, (self: ParticleBase) => void> = {
   spiralUp: (self) => {
     const cone = Math.max(self.y - self.origY + 15, 0);
@@ -62,8 +64,6 @@ class ParticleBase {
   }
 }
 
-export class RawParticle extends ParticleBase {}
-
 class BloodSpatter extends ParticleBase {
   constructor() {
     super(25, 5, "red");
@@ -110,7 +110,7 @@ class DeathFlake extends ParticleBase {
   }
 }
 
-export function macro(command: string) {
+export function macro(command: ParticleMacro) {
   switch (command) {
     case "bloodspatter":
       return new BloodSpatter();
@@ -124,8 +124,6 @@ export function macro(command: string) {
       return new GodMode();
     case "deathflake":
       return new DeathFlake();
-    default:
-      throw new Error(`Unrecognized macro ${command}`);
   }
 }
 

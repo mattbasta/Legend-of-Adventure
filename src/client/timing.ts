@@ -1,3 +1,4 @@
+import type { Heading } from "../shared/messages.ts";
 import * as comm from "./comm.ts";
 import * as drawing from "./drawing.ts";
 import * as entities from "./entities.ts";
@@ -7,7 +8,7 @@ import * as hitmapping from "./hitmapping.ts";
 import * as keys from "./keys.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
-import { type Heading, steer, walk } from "./steering.ts";
+import { steer, walk } from "./steering.ts";
 
 const clock = new FixedStep(
   settings.stepMs,
@@ -15,28 +16,24 @@ const clock = new FixedStep(
   performance.now(),
 );
 
+/** Two decimals are plenty, and a lot shorter. */
+const rounded = (coordinate: number) => Number(coordinate.toFixed(2));
+
 function updateLocation() {
-  const avatar = entities.getLocal();
-  comm.send(
-    "loc",
-    avatar.x.toFixed(2) +
-      ":" +
-      avatar.y.toFixed(2) +
-      ":" +
-      avatar.velocity[0] +
-      ":" +
-      avatar.velocity[1] +
-      ":" +
-      avatar.direction[0] +
-      ":" +
-      avatar.direction[1],
-  );
+  const { x, y, velocity, direction } = entities.getLocal();
+  comm.send({
+    type: "move",
+    x: rounded(x),
+    y: rounded(y),
+    velocity,
+    direction,
+  });
 }
 
 function tick(ms: number) {
   // Move Avatar
-  let _x = 0;
-  let _y = 0;
+  let _x: Heading[0] = 0;
+  let _y: Heading[1] = 0;
   if (keys.keys.leftArrow) _x = -1;
   else if (keys.keys.rightArrow) _x = 1;
   if (keys.keys.upArrow) _y = -1;

@@ -1,3 +1,4 @@
+import type { LevelData } from "../shared/messages.ts";
 import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import * as entities from "./entities.ts";
@@ -11,26 +12,6 @@ let offsetW = document.body.offsetWidth;
 let offsetH = document.body.offsetHeight;
 
 const tilesize = settings.tilesize;
-
-export type LevelData = {
-  h: number;
-  w: number;
-  x: number;
-  y: number;
-
-  can_slide: boolean;
-
-  tileset: GameImages;
-  level: Array<Array<number>>;
-  hitmap: Array<Array<0 | 1>>;
-  portals: Array<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    target: string;
-  }>;
-};
 
 const levelEvents = new EventTarget<{
   pause: [];
@@ -123,24 +104,23 @@ export function setCenterPosition() {
 }
 
 let alreadyListening = false;
-async function registerLevel(position?: string) {
+async function registerLevel(destination?: { x: number; y: number }) {
   if (alreadyListening) {
     return;
   }
   unload();
   alreadyListening = true;
   await comm.ready;
-  if (position) {
-    comm.send("lev", position);
+  if (destination) {
+    comm.send({ type: "slide", ...destination });
   }
-  const [body] = await comm.messages.waitFor("lev");
+  const [message] = await comm.messages.waitFor("level");
   alreadyListening = false;
-  prepare(JSON.parse(body));
+  prepare(message.level);
 }
 
-// Location change notification
-comm.messages.on("flv", function () {
-  registerLevel(); // We want to strip the args.
+comm.messages.on("leavingLevel", function () {
+  registerLevel();
   unload();
 });
 
@@ -179,10 +159,10 @@ function unload() {
 registerLevel();
 
 export const load = (x: number, y: number) => {
-  registerLevel(`${x}:${y}`);
+  registerLevel({ x, y });
 };
 export const canSlide = () => levelData.can_slide;
-export const getTileset = () => levelData.tileset;
+export const getTileset = () => levelData.tileset as GameImages;
 export const getHitmap = () => levelData.hitmap;
 export const getTerrain = () => levelData.level;
 export const getX = () => levelData.x;

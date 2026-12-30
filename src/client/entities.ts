@@ -1,7 +1,13 @@
+import { LOCAL_EID } from "../shared/localEid.ts";
+import type {
+  EntityChanges,
+  EntityRecord,
+  Heading,
+} from "../shared/messages.ts";
 import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import entitymovement from "./entitymovement.ts";
-import { LOCAL_EID, removeEntity } from "./entityRemoval.ts";
+import { removeEntity } from "./entityRemoval.ts";
 import { flightOffset } from "./flight.ts";
 import * as hitmapping from "./hitmapping.ts";
 import * as images from "./images.ts";
@@ -30,15 +36,15 @@ type Entity = {
 
   clip: false | { x: number; y: number; width: number; height: number };
   sprite?: Sprite;
-  movement?: keyof typeof entitymovement;
+  movement?: keyof typeof entitymovement | null;
   composite: null | GlobalCompositeOperation;
   xOffset: number;
   cycle_position: number;
   sprite_cycle: number;
   nametag: string | null;
   position: number;
-  direction: [number, number];
-  velocity: [number, number];
+  direction: Heading;
+  velocity: Heading;
   hitmap: [number, number, number, number];
   x: number;
   y: number;
@@ -53,24 +59,12 @@ type Entity = {
 const registry: Record<string, Entity> = {};
 let follow: string = LOCAL_EID;
 
-// Add entity
-comm.messages.on("add", function (body) {
-  const break_ = body.indexOf("\n");
-  if (break_ !== -1) {
-    body = body.slice(0, break_);
-  }
-
-  const parsed = JSON.parse(body);
-  const proto = parsed.proto;
-  if (proto) {
-    delete parsed.proto;
-  }
-  register(parsed, proto);
+comm.messages.on("entityAdded", ({ entity: { proto, ...props } }) => {
+  register(props, proto);
 });
 
-// Remove entity
-comm.messages.on("del", (body) => {
-  remove(body);
+comm.messages.on("entityRemoved", ({ origin }) => {
+  remove(origin);
 });
 
 /**
@@ -86,36 +80,30 @@ export function remove(eid: string): Entity | null {
   return result.removed;
 }
 
-// Change entity properties
-comm.messages.on("epu", function (body, origin) {
-  if (!origin || !(origin in registry)) return;
+comm.messages.on("entityUpdated", ({ origin, changes }) => {
+  update(origin, changes);
+});
 
-  const break_ = body.indexOf("\n");
-  if (break_ !== -1) {
-    body = body.slice(0, break_);
-  }
+// This one sets anything at all, whether it makes sense or not.
+comm.messages.on("entityOverridden", ({ origin, key, value }) => {
+  update(origin, { [key]: value } as EntityChanges);
+});
 
-  const data = JSON.parse(body);
-  const entity = registry[origin]!;
+/** `/epu` has only strings, which would pass for headings that are not zero. */
+const wholeHeading = ([x, y]: Heading) => [x | 0, y | 0] as Heading;
+
+function update(eid: string, changes: EntityChanges) {
+  const entity = registry[eid];
+  if (!entity) return;
   entity.heardAt = performance.now();
-  if ("x" in data) {
-    entity.x = data.x;
-    delete data.x;
-  }
-  if ("y" in data) {
-    entity.y = data.y;
-    delete data.y;
+
+  const { direction, velocity, width, height, ...rest } = changes;
+  if (direction) {
+    entity.direction = wholeHeading(direction);
   }
 
-  if (data.direction) {
-    entity.direction[0] = data.direction[0] | 0;
-    entity.direction[1] = data.direction[1] | 0;
-    delete data.direction;
-  }
-
-  if (data.velocity) {
-    entity.velocity[0] = data.velocity[0] | 0;
-    entity.velocity[1] = data.velocity[1] | 0;
+  if (velocity) {
+    entity.velocity = wholeHeading(velocity);
 
     const sp_dir = getSpriteDirection(entity.direction[0], entity.direction[1]);
     if (!entity.velocity[0] && !entity.velocity[1]) {
@@ -125,44 +113,24 @@ comm.messages.on("epu", function (body, origin) {
     }
     entity.cycle_position = 0;
     entity.sprite_cycle = 0;
-    delete data.velocity;
   }
 
-  if ("nametag" in data) {
-    entity.nametag = data.nametag;
-    delete data.nametag;
-  }
+  if (width !== undefined) entity.width = width * settings.tilesize;
+  if (height !== undefined) entity.height = height * settings.tilesize;
 
-  if ("width" in data) {
-    data.width *= settings.tilesize;
-  }
+  // Everything else is the same here as it is there.
+  Object.assign(entity, rest);
 
-  if ("height" in data) {
-    data.height *= settings.tilesize;
-  }
-
-  // Copy any remaining updated properties onto the entity.
-  for (const [key, value] of Object.entries(data)) {
-    (entity as unknown as Record<string, unknown>)[key] = value;
-  }
-
-  if (follow === origin) {
+  if (follow === eid) {
     level.setCenterPosition();
   }
 
-  draw(origin);
-});
+  draw(eid);
+}
 
 export function register(
-  props: Partial<Entity> & {
-    eid: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    image: images.GameImages;
-  },
-  proto?: keyof typeof settings.entityPrototypes,
+  props: Omit<EntityRecord, "type" | "proto">,
+  proto?: EntityRecord["proto"],
 ) {
   const direction = props.direction ?? [0, 1];
   const entity: Entity = {
@@ -185,7 +153,8 @@ export function register(
     particles: [],
     // Only defaults: a villager is an avatar too, but has its own image.
     ...(proto && settings.entityPrototypes[proto]),
-    ...props,
+    // The server only names images that there are.
+    ...(props as typeof props & { image: images.GameImages }),
 
     canvas: document.createElement("canvas"),
   };

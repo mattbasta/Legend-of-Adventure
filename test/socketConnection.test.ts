@@ -34,15 +34,19 @@ describe("a player's socket", () => {
   it("rejects malformed and unknown frames, and carries on", () => {
     const { arrive, received, rejected } = open();
     const bad = [
-      "loc\nhere:there:0:0:0:1",
-      "loc\n40:40:5:0:1:0",
-      "loc\n1:2:0:0",
-      "use\n-1",
-      "use\nabc",
-      "cyc\nsideways",
-      "lev\nnowhere",
-      "xyz\n",
       "",
+      "drop",
+      '{"type":"drop"',
+      "null",
+      "[]",
+      "{}",
+      '{"type":"attack"}',
+      '{"type":"move","x":40,"y":40,"velocity":[5,0],"direction":[1,0]}',
+      '{"type":"move","x":null,"y":40,"velocity":[1,0],"direction":[1,0]}',
+      '{"type":"slide","x":"nowhere"}',
+      '{"type":"chat"}',
+      '{"type":"cycle","to":"sideways"}',
+      '{"type":"use","slot":-1}',
     ];
     for (const frame of bad) {
       arrive(frame);
@@ -50,15 +54,20 @@ describe("a player's socket", () => {
     assert.strictEqual(rejected(), bad.length);
     assert.deepStrictEqual(received, []);
 
-    arrive("cha\nline one\nline two");
-    assert.deepStrictEqual(received, [
-      { type: "chat", text: "line one\nline two" },
-    ]);
+    const chat = { type: "chat", text: "line one\nline two" };
+    arrive(JSON.stringify(chat));
+    assert.deepStrictEqual(received, [chat]);
+  });
+
+  it("says things in JSON", () => {
+    const { connection, frames } = open();
+    connection.send({ type: "health", health: 40 });
+    assert.deepStrictEqual(frames, ['{"type":"health","health":40}']);
   });
 
   it("has no use for binary frames", () => {
     const { arrive, received, rejected } = open();
-    arrive("dro\n0", true);
+    arrive('{"type":"drop"}', true);
     assert.deepStrictEqual([received, rejected()], [[], 0]);
   });
 });

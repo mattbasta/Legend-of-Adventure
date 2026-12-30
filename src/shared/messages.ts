@@ -14,7 +14,9 @@ import { EntityType } from "./entityType.ts";
 
 /** Everything walks in eight directions, at one speed. */
 const axis = z.literal([-1, 0, 1]);
-const step = z.tuple([axis, axis]);
+const heading = z.tuple([axis, axis]);
+/** One of the eight directions, or neither way at all. */
+export type Heading = z.infer<typeof heading>;
 
 const eid = z.string();
 /** Whoever a message comes from. Null is nobody, whom everyone hears. */
@@ -31,9 +33,9 @@ const entityChanges = z.object({
   width: z.number().exactOptional(),
   height: z.number().exactOptional(),
   /** The way it is going, which is `[0, 0]` when it stands still. */
-  velocity: step.exactOptional(),
+  velocity: heading.exactOptional(),
   /** The way it is looking. */
-  direction: step.exactOptional(),
+  direction: heading.exactOptional(),
 
   /** Which of the client's sets of defaults to start from. */
   proto: z.enum(["avatar", "animal", "item", "chest"]).exactOptional(),
@@ -214,8 +216,8 @@ export const clientMessage = z.discriminatedUnion("type", [
     type: z.literal("move"),
     x: z.number(),
     y: z.number(),
-    velocity: step,
-    direction: step,
+    velocity: heading,
+    direction: heading,
   }),
   /** Walks off the edge, into the region at these coordinates. */
   z.object({ type: z.literal("slide"), x: z.number(), y: z.number() }),

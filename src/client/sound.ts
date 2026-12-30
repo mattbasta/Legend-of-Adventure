@@ -41,13 +41,9 @@ for (const name of LOOPS) {
   }, console.error);
 }
 
-// Play sound
-comm.messages.on("snd", function (body) {
-  const data = body.split(":");
-  const sX = parseFloat(data[1]!);
-  const sY = parseFloat(data[2]!);
+comm.messages.on("sound", function ({ sound, x, y }) {
   const following = entities.getFollowing();
-  playSound(data[0]!, Math.hypot(sX - following.x, sY - following.y));
+  playSound(sound, Math.hypot(x - following.x, y - following.y));
 });
 
 /** Plays a sound `distance` tiles away. */

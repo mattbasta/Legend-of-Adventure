@@ -1,3 +1,4 @@
+import type { LevelData } from "../shared/messages.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
 
@@ -13,7 +14,7 @@ type Avatar = {
 
 export function updateAvatarX(
   avatar: Avatar,
-  hitmap: level.LevelData["hitmap"] = level.getHitmap(),
+  hitmap: LevelData["hitmap"] = level.getHitmap(),
 ) {
   const y = (avatar.y - (avatar.height * 0.5) / settings.tilesize) | 0;
   const xLeft = (avatar.x + HITMAP_BUFFER) | 0;
@@ -43,7 +44,7 @@ export function updateAvatarX(
 
 export function updateAvatarY(
   avatar: Avatar,
-  hitmap: level.LevelData["hitmap"] = level.getHitmap(),
+  hitmap: LevelData["hitmap"] = level.getHitmap(),
 ) {
   const yBottom = (avatar.y - HITMAP_BUFFER) | 0;
   const yTop =

@@ -23,19 +23,12 @@ export function showMessage(message: string) {
   chatbox.appendChild(p);
 }
 
-comm.messages.on("cha", function (body) {
-  const breakIdx = body.indexOf("\n");
-
+comm.messages.on("chat", function ({ x, y, text }) {
   // Ignore chat messages that come from too far away.
-  const coords = body.slice(0, breakIdx).split(" ") as [string, string];
   const local = entities.getLocal();
-  const dist = Math.hypot(
-    local.x - parseFloat(coords[0]),
-    local.y - parseFloat(coords[1]),
-  );
-  if (dist > CHAT_DISTANCE) return;
+  if (Math.hypot(local.x - x, local.y - y) > CHAT_DISTANCE) return;
 
-  showMessage(body.slice(breakIdx + 1));
+  showMessage(text);
 });
 
 export function stopChat() {
@@ -56,8 +49,8 @@ export function startChat() {
     e.stopPropagation();
     switch (e.code) {
       case "Enter": {
-        const m = textbox.value;
-        if (m && comm.send("cha", m)) showMessage(m);
+        const text = textbox.value;
+        if (text && comm.send({ type: "chat", text })) showMessage(text);
         stopChat();
         break;
       }

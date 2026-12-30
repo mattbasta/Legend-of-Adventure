@@ -34,7 +34,7 @@ canvas.addEventListener("mousemove", function (e) {
   redraw();
 });
 
-comm.messages.on("inv", function () {
+comm.messages.on("inventory", function () {
   redraw();
 });
 

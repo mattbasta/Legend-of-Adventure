@@ -1,7 +1,5 @@
+import type { Heading } from "../shared/messages.ts";
 import settings from "./settings.ts";
-
-/** One of the eight directions, or neither way at all. */
-export type Heading = [x: number, y: number];
 
 export interface Course {
   /** The way we are going. */

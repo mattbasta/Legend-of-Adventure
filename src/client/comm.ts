@@ -1,3 +1,4 @@
+import type { ClientMessage, ServerMessage } from "../shared/messages.ts";
 import { Connection } from "./connection.ts";
 import Deferred from "./deferred.ts";
 import EventTarget from "./events.ts";
@@ -13,24 +14,9 @@ const connectionEvents = new EventTarget<{
   /** There is no connection; the text says why, for the player to read. */
   waiting: [outage: string];
 }>();
+/** What the server says, by the type of the message. */
 const commMessages = new EventTarget<{
-  add: [string];
-  cha: [string];
-  dea: [string];
-  ded: [string, string];
-  del: [string];
-  efc: [string];
-  efx: [string];
-  epu: [string, string];
-  evt: [string, string];
-  err: [string];
-  flv: [string];
-  hea: [string];
-  inv: [string];
-  lev: [string];
-  par: [string];
-  pma: [string];
-  snd: [string];
+  [M in ServerMessage as M["type"]]: [message: M];
 }>();
 
 const readyPromise = new Deferred<void>();
@@ -64,29 +50,15 @@ const conn = new Connection({
 conn.open();
 
 function receive(data: string) {
-  // The header comes from the server; one nobody listens for is ignored.
-  const header = data.slice(0, 3) as any;
-  if (data.slice(3, 6) === "evt") {
-    const linebreak = data.indexOf("\n");
-    const origin = data.slice(7, linebreak);
-    commMessages.fire(header, data.slice(linebreak + 1), origin);
-  } else {
-    commMessages.fire(header, data.slice(3));
-  }
+  // The server is ours, so its messages are not checked.
+  const message = JSON.parse(data) as ServerMessage;
+  // The type and the message do belong together, but TypeScript cannot tell.
+  commMessages.fire(message.type, message as never);
 }
-
-// Error
-commMessages.on("err", (body) => {
-  console.error("Server error: " + body);
-});
 
 /** Returns whether the message was sent; without a connection it is lost. */
-export function send(header: string, body: string): boolean {
-  return conn.send(`${header}\n${body}`);
-}
-export async function register(position: string) {
-  send("lev", position);
-  return commMessages.waitFor("lev");
+export function send(message: ClientMessage): boolean {
+  return conn.send(JSON.stringify(message));
 }
 
 export const isConnected = () => conn.isConnected();
