@@ -18,6 +18,7 @@ import type {
   ServerMessage,
 } from "../shared/messages.ts";
 import { PROTOCOL_VERSION } from "../shared/protocolVersion.ts";
+import type { WorldSound } from "../shared/worldSounds.ts";
 import { RegionType, WorldType } from "../terrainGen/constants.ts";
 import { EntityType } from "../types.ts";
 import { absurd, clamp } from "../util.ts";
@@ -66,6 +67,12 @@ const PLAYER: SpeciesTraits = {
   hurtParticle: "bloodspatter",
   disposition: new Inert(),
 };
+
+/** What it sounds like to get from one type of region into another. */
+const passageSound = (...types: RegionType[]): WorldSound =>
+  types.some((type) => type === RegionType.House || type === RegionType.Shop)
+    ? "door"
+    : "portal";
 
 /** Always a valid ID, so there is always a region. */
 const spawnRegion = (): Region =>
@@ -219,7 +226,9 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   /** Swings at whatever is within reach, however often the client asks. */
   attack(weapon: string): void {
-    this.strike(middleOf(this), weapon);
+    if (this.strike(middleOf(this), weapon)) {
+      this.announceSound("weapon_swing");
+    }
   }
 
   /** Walks off the edge of one region and into the one beside it. */
@@ -359,6 +368,12 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.send({ type: "particles", origin: null, ...particles, on });
   }
 
+  announceSound(name: WorldSound): void {
+    // From nobody, or our own client would not be told.
+    const { x, y } = this;
+    this.host.broadcast({ type: "sound", origin: null, sound: name, x, y });
+  }
+
   // ----- each tick --------------------------------------------------------
 
   override tick(now: number, view: RegionView): void {
@@ -441,9 +456,16 @@ export class Player extends Animat implements CheatTarget, ItemUser {
         this.entrances.push(here);
       }
 
-      this.sendToLocation(...getRegionData(target), destination);
+      const region = getRegionData(target);
+      const sound = passageSound(this.region.type, region[1]);
+      this.announceSound(sound);
+      this.sendToLocation(...region, destination);
       this.arrivalCourse = [this.movement.velX, this.movement.velY];
       this.settleIn();
+      // For those at the other end. We have only just heard it, and so have
+      // our viewers, hence past our own `emit`.
+      const { x, y } = this;
+      super.emit({ type: "sound", sound, x, y });
       return;
     }
   }
@@ -603,7 +625,11 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   }
 
   override pickUp(itemCode: string): boolean {
-    return this.giveItem(itemCode) !== null;
+    const taken = this.giveItem(itemCode) !== null;
+    if (taken) {
+      this.announceSound("item_pickup");
+    }
+    return taken;
   }
 
   teleport(

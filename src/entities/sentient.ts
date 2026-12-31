@@ -61,6 +61,9 @@ export abstract class Sentient extends Animat {
 
   /** Throws a blow at whatever we have cornered. */
   attack(target: Sighting): void {
-    this.strike(middleOf(target), this.traits.weapon ?? null);
+    const { weapon, strikeSound } = this.traits;
+    if (this.strike(middleOf(target), weapon ?? null) && strikeSound) {
+      this.sound(strikeSound);
+    }
   }
 }

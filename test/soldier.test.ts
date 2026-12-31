@@ -352,6 +352,11 @@ describe("a soldier who is hit", () => {
     region.tick();
     assert.strictEqual(soldier.vitals.health, 115);
     assertBroughtDownOn(region, soldier, player);
+
+    const swings = region
+      .eventsOfType("sound")
+      .filter(({ sound }) => sound === "weapon_swing");
+    assert.strictEqual(swings.length, strikesBy(region, soldier).length);
   });
 
   it("takes the damage of a soldier's weapon, but lets it go", () => {

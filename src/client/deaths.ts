@@ -21,5 +21,5 @@ comm.messages.on("entityDied", ({ origin }) => {
 // point, so the particles go on the avatar rather than where it fell.
 comm.messages.on("youDied", () => {
   drawing.spawnMacro(0, 0, DEATH_MACRO, DEATH_PARTICLES, LOCAL_EID);
-  sound.playSound(`hit_grunt${(Math.random() * 4) | 0}`, 0);
+  sound.playSound("hit_grunt");
 });

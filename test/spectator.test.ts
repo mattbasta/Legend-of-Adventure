@@ -258,11 +258,11 @@ describe("a spectator", () => {
 
     spectator.forget();
     const sound = { type: "sound", origin: null, x: 1, y: 1 } as const;
-    from.broadcast({ ...sound, sound: "there" });
-    to.broadcast({ ...sound, sound: "here" });
+    from.broadcast({ ...sound, sound: "bleat" });
+    to.broadcast({ ...sound, sound: "wolf_howl" });
     assert.deepStrictEqual(
       spectator.ofType("sound").map(({ sound }) => sound),
-      ["here"],
+      ["wolf_howl"],
     );
   });
 
@@ -299,6 +299,42 @@ describe("a spectator", () => {
       [lastSeen(spectator)!.x, lastSeen(spectator)!.y],
       [player.x, player.y],
     );
+  });
+
+  it("hears what the player hears of itself, once and in the same place", () => {
+    const region = emptyRegion();
+    const alice = join();
+    const spectator = spectate(alice.player.eid);
+    const heard = ({ ofType }: FakeClient) =>
+      ofType("sound").map(({ sound, x, y }) => [sound, x, y]);
+    const portals = [...region.terrain.portals];
+    const door = portals.find(({ target }) => target.startsWith("house"))!;
+
+    alice.goTo(41, 42);
+    alice.player.setHealth(10);
+    alice.say({ type: "use", slot: 0 });
+    alice.say({ type: "use", slot: 1 });
+    alice.say({ type: "cycle", to: "forward" });
+    alice.say({ type: "drop" });
+    alice.goTo(door.x, door.y + 1.5);
+    tick(region);
+    const house = alice.player.region;
+    assert.notStrictEqual(house, region);
+    clearInterval(house.ticker);
+    house.clock = () => now;
+    const exit = [...house.terrain.portals].find((p) => p.target === "..")!;
+    alice.goTo(exit.x, exit.y + 0.5);
+    tick(house);
+    assert.strictEqual(alice.player.region, region);
+
+    assert.deepStrictEqual(heard(spectator), [
+      ["weapon_swing", 41, 42],
+      ["eat", 41, 42],
+      ["item_drop", 41, 42],
+      ["door", door.x, door.y + 1.5],
+      ["door", exit.x, exit.y + 0.5],
+    ]);
+    assert.deepStrictEqual(heard(alice), heard(spectator));
   });
 
   it("keeps watching when the player dies and wakes up", () => {
@@ -374,7 +410,7 @@ describe("a spectator", () => {
 
       // It sees no more either, even if its end stays open.
       spectator.forget();
-      alice.player.sound("grunt");
+      alice.player.sound("hit_grunt");
       assert.deepStrictEqual(spectator.messages, []);
     }
 

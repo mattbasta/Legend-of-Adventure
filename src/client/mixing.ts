@@ -1,25 +1,7 @@
-/** Every sound effect; each has an mp3 in `www/sounds/`. */
-export const SOUNDS = [
-  "bleat",
-  "chest_smash",
-  "hit_grunt0",
-  "hit_grunt1",
-  "hit_grunt2",
-  "hit_grunt3",
-  "pot_smash",
-  "potion0",
-  "potion1",
-  "wolf_howl",
-  "zombie_attack",
-  "zombie_groan",
-] as const;
-
 /** Background music; each has an ogg and an mp3 in `www/music/`. */
 export const LOOPS = ["daylight"] as const;
 
 export type LoopName = (typeof LOOPS)[number];
-
-export const soundUrls = (name: string) => [`/static/sounds/${name}.mp3`];
 
 /** The ogg comes first because it loops without a gap. */
 export const loopUrls = (name: string) => [

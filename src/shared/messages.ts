@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { EntityType } from "./entityType.ts";
+import { WORLD_SOUNDS } from "./worldSounds.ts";
 
 /**
  * Everything the server and its clients say to each other.
@@ -155,7 +156,8 @@ const chat = z.object({
 const sound = z.object({
   type: z.literal("sound"),
   origin,
-  sound: z.string(),
+  /** A sound with variants comes without a number: each client picks one. */
+  sound: z.enum(WORLD_SOUNDS),
   x: z.number(),
   y: z.number(),
 });

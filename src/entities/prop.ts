@@ -1,3 +1,4 @@
+import type { WorldSound } from "../shared/worldSounds.ts";
 import { Entity } from "./entity.ts";
 import type { AttackEvent, Point } from "./types.ts";
 
@@ -33,7 +34,7 @@ export abstract class Prop extends Entity {
    */
   protected abstract onStruck(event: AttackEvent): void;
 
-  protected shatter(sound: string): void {
+  protected shatter(sound: WorldSound): void {
     this.sound(sound);
     this.remove();
   }

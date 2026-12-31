@@ -1,3 +1,5 @@
+import { renderBeeps } from "./placeholder.ts";
+
 /** A sound that is playing. */
 export interface Voice {
   source: AudioBufferSourceNode;
@@ -21,6 +23,19 @@ export async function loadBuffer(urls: string[]): Promise<AudioBuffer> {
     }
   }
   throw new AggregateError(errors, `Could not load ${urls.join(" or ")}`);
+}
+
+const PLACEHOLDER_SAMPLE_RATE = 22_050;
+
+/** Beeps, for a sound that has no recording; see `renderBeeps`. */
+export function placeholderBuffer(notes: readonly number[]): AudioBuffer {
+  const samples = renderBeeps(notes, PLACEHOLDER_SAMPLE_RATE);
+  const buffer = new AudioBuffer({
+    length: samples.length,
+    sampleRate: PLACEHOLDER_SAMPLE_RATE,
+  });
+  buffer.copyToChannel(samples, 0);
+  return buffer;
 }
 
 let context: AudioContext | null = null;

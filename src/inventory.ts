@@ -7,6 +7,7 @@ import type {
   OfType,
   RegionMessage,
 } from "./shared/messages.ts";
+import type { WorldSound } from "./shared/worldSounds.ts";
 
 const FOOD_HEALTH_INCREASE = 75;
 const INV_MAX_STACK = 32;
@@ -35,6 +36,8 @@ export interface ItemUser extends Body {
   /** Puts us under an effect until it wears off or another replaces it. */
   setEffect(effect: string, ms: number): void;
   showParticles(particles: OwnParticles): void;
+  /** Plays a sound where we stand, for us as well as for everybody else. */
+  announceSound(name: WorldSound): void;
 }
 
 export class Inventory {
@@ -159,9 +162,6 @@ export class Inventory {
 
     logger.debug({ holder: holder.eid, item: this.slots[i] }, "using item");
 
-    const x = holder.x;
-    const y = holder.y;
-
     switch (contents[0]) {
       case "f":
         if (!holder.heal(FOOD_HEALTH_INCREASE)) {
@@ -169,6 +169,7 @@ export class Inventory {
         }
         this.remove(i);
         holder.showParticles({ macro: "eatfood", count: 10, x: 0.5, y: -0.5 });
+        holder.announceSound("eat");
         break;
 
       case "w":
@@ -195,14 +196,7 @@ export class Inventory {
             holder.setEffect("drained", effectDuration);
             break;
         }
-        // From nobody, so that the drinker hears it too.
-        holder.host.broadcast({
-          type: "sound",
-          origin: null,
-          sound: `potion${(Math.random() * 2) | 0}`,
-          x,
-          y,
-        });
+        holder.announceSound("potion");
         break;
     }
   }
@@ -248,5 +242,6 @@ export class Inventory {
     logger.debug({ dropper: dropper.eid, item }, "dropping item");
     const { dirX, dirY } = dropper.movement;
     Item.toss(dropper.host, item, dropper, dirX, dirY).thrownBy(dropper.eid);
+    dropper.announceSound("item_drop");
   }
 }

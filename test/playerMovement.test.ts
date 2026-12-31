@@ -173,6 +173,33 @@ describe("a player who walks through a portal", () => {
     assert.deepStrictEqual(crossings(20), [FIELD]);
   });
 
+  it("is heard once at both ends, and not when kept from going back", () => {
+    const [outside, inside] = [new FakeClient(), new FakeClient()];
+    for (const [bystander, place] of [
+      [outside, `30 77 ${FIELD}`],
+      [inside, `20 20 ${DUNGEON}`],
+    ] as const) {
+      new Player(bystander);
+      bystander.chat(`/tel ${place}`);
+    }
+    const heard = () =>
+      [client, outside, inside].map(
+        (who) =>
+          who.ofType("sound").filter(({ sound }) => sound === "portal").length,
+      );
+
+    client.chat(`/tel 37 77 ${FIELD}`);
+    head(UP);
+    // Long enough to walk all the way across the exit, still holding the key.
+    assert.deepStrictEqual(crossings(20), [DUNGEON]);
+    assert.deepStrictEqual(heard(), [1, 1, 1]);
+
+    head(STILL, { x: 13, y: 8 });
+    head(DOWN);
+    assert.deepStrictEqual(crossings(20), [FIELD]);
+    assert.deepStrictEqual(heard(), [2, 2, 2]);
+  });
+
   it("stays out when that is on the portal itself", () => {
     // In from the side, and so out at the height they went in at.
     enterDungeon(36, 72);

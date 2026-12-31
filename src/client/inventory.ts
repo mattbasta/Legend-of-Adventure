@@ -1,5 +1,6 @@
 import * as comm from "./comm.ts";
 import * as keys from "./keys.ts";
+import * as sound from "./sound.ts";
 
 type ItemSlot = string | null;
 const slots: [ItemSlot, ItemSlot, ItemSlot, ItemSlot, ItemSlot] = [
@@ -31,12 +32,14 @@ function incrSel(incr: number) {
   selected = (selected + incr + slots.length) % slots.length;
 }
 
-keys.up.on("KeyK", function () {
-  if (comm.send({ type: "cycle", to: "forward" })) incrSel(1);
-});
-keys.up.on("KeyJ", function () {
-  if (comm.send({ type: "cycle", to: "back" })) incrSel(-1);
-});
+function cycle(to: "forward" | "back") {
+  if (!comm.send({ type: "cycle", to })) return;
+  incrSel(to === "forward" ? 1 : -1);
+  // With fewer than two things in it, nothing moves.
+  if (slots.filter(Boolean).length > 1) sound.playSound(`inventory_${to}`);
+}
+keys.up.on("KeyK", () => cycle("forward"));
+keys.up.on("KeyJ", () => cycle("back"));
 
 function useSelected() {
   comm.send({ type: "use", slot: 0 });
