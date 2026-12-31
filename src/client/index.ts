@@ -6,6 +6,7 @@ import "./drawing";
 import "./effects";
 import "./keys";
 import "./level";
+import "./mute";
 import "./playerStatsOverlay";
 import "./sound";
 import "./timing";

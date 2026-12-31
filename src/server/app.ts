@@ -29,7 +29,9 @@ function createRouter() {
   // Whether there is such a player, the page finds out itself.
   router.get("/spectate/:eid", page("spectate.html"));
 
-  // Which sounds there are recordings of. The client has beeps for the others.
+  router.get("/editor/sounds", page("soundEditor.html"));
+
+  // Which recordings of sounds there are. The client makes the other sounds itself.
   router.get("/sounds.json", async (ctx) => {
     ctx.body = await fs.readdir(path.join(WWW, "sounds"));
   });

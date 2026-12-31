@@ -1,8 +1,8 @@
 # Production image for Legend of Adventure. See docs/deployment.md.
 #
 # The server runs TypeScript directly, so the only things to build are the
-# browser bundles (www/client.js and www/spectate.js). That happens in a stage
-# of its own, which keeps esbuild and the rest of the dev dependencies out of
+# browser bundles, which are listed in scripts/clientBuild.ts. That happens in a
+# stage of its own, which keeps esbuild and the rest of the dev dependencies out of
 # the runtime image.
 
 FROM node:26-slim AS base

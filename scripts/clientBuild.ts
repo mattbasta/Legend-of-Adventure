@@ -5,6 +5,8 @@ export const clientBuildOptions = {
     client: "src/client/index.ts",
     // The page at /spectate/EID.
     spectate: "src/client/spectate.ts",
+    // The page at /editor/sounds.
+    soundEditor: "src/client/editor/index.ts",
   },
   bundle: true,
   format: "iife",
@@ -16,5 +18,5 @@ export const clientBuildOptions = {
 
 if (import.meta.main) {
   await esbuild.build({ ...clientBuildOptions, minify: true });
-  console.log("Built www/client.js and www/spectate.js");
+  console.log("Built www/client.js, www/spectate.js and www/soundEditor.js");
 }

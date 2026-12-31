@@ -9,18 +9,42 @@ import {
   volumeAt,
 } from "./mixing.ts";
 import {
-  PLACEHOLDERS,
-  SOUND_NAMES,
+  isRecorded,
+  RECORDED_NAMES,
+  type RecordedSound,
   type SoundName,
   soundUrls,
+  SYNTHESIZED_NAMES,
+  type SynthesizedSound,
 } from "./soundTable.ts";
+import { loadPatches, onPatchesChanged } from "./synth/ownPatches.ts";
+import { chance, render } from "./synth/render.ts";
+import { Takes } from "./synth/takes.ts";
 
 const MUSIC_VOLUME = 0.1;
 const FADE_IN_SECONDS = 1;
 const FADE_OUT_SECONDS = 2;
 
+let patches = loadPatches();
+const takes = new Takes<SynthesizedSound, AudioBuffer>({
+  render(name) {
+    const patch = patches[name];
+    return audio.toBuffer(render(patch, chance(patch.vary), audio.SAMPLE_RATE));
+  },
+  whenIdle(callback) {
+    // Safari has no requestIdleCallback.
+    if ("requestIdleCallback" in window) window.requestIdleCallback(callback);
+    else setTimeout(callback, 50);
+  },
+});
+takes.prepare(SYNTHESIZED_NAMES);
+onPatchesChanged((changed) => {
+  patches = changed;
+  takes.prepare(SYNTHESIZED_NAMES);
+});
+
 /** One for each variant, once they have loaded. */
-const sounds = new Map<SoundName, AudioBuffer[]>();
+const recordings = new Map<RecordedSound, AudioBuffer[]>();
 const loops = new Map<LoopName, AudioBuffer>();
 
 const music = new LoopSwitch<LoopName, audio.Voice>({
@@ -43,12 +67,12 @@ async function listFiles(): Promise<string[]> {
     if (!response.ok) throw new Error(`/sounds.json: ${response.status}`);
     return await response.json();
   } catch (err) {
-    console.warn("Playing placeholders instead of sounds.", err);
+    console.warn("Doing without recorded sounds.", err);
     return [];
   }
 }
 
-async function load(name: SoundName, files: string[]) {
+async function load(name: RecordedSound, files: string[]) {
   const variants: AudioBuffer[] = [];
   for (const urls of soundUrls(name, files)) {
     try {
@@ -57,14 +81,11 @@ async function load(name: SoundName, files: string[]) {
       console.warn(`Doing without a broken "${name}" sound.`, err);
     }
   }
-  if (!variants.length) {
-    variants.push(audio.placeholderBuffer(PLACEHOLDERS[name]));
-  }
-  sounds.set(name, variants);
+  recordings.set(name, variants);
 }
 
 void listFiles().then((files) => {
-  for (const name of SOUND_NAMES) void load(name, files);
+  for (const name of RECORDED_NAMES) void load(name, files);
 });
 // Music that will not load is not worth stopping the game for.
 for (const name of LOOPS) {
@@ -79,13 +100,17 @@ comm.messages.on("sound", function ({ sound, x, y }) {
   playSound(sound, Math.hypot(x - following.x, y - following.y));
 });
 
+function pickRecording(name: RecordedSound): AudioBuffer | undefined {
+  const variants = recordings.get(name) ?? [];
+  return variants[Math.floor(Math.random() * variants.length)];
+}
+
 /** Plays a sound `distance` tiles away, or right here. */
 export function playSound(name: SoundName, distance = 0) {
-  const variants = sounds.get(name);
   const volume = volumeAt(distance);
-  if (!variants || volume <= 0) return;
-  const pick = Math.floor(Math.random() * variants.length);
-  audio.playOnce(variants[pick]!, volume);
+  if (volume <= 0) return;
+  const buffer = isRecorded(name) ? pickRecording(name) : takes.take(name);
+  if (buffer) audio.playOnce(buffer, volume);
 }
 
 audio.unlockOnGesture(() => music.update());

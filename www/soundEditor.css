@@ -1,0 +1,200 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+:root {
+  color-scheme: dark;
+  accent-color: #5d6;
+}
+body {
+  background: #222;
+  color: #eee;
+  display: grid;
+  font:
+    22px/1.2 VT323,
+    "Courier New",
+    monospace;
+  gap: 1rem 1.5rem;
+  grid-template: "header header" auto "nav editor" 1fr / 14rem minmax(0, 1fr);
+  margin: 0 auto;
+  max-width: 80rem;
+  padding: 1rem;
+}
+body > header {
+  grid-area: header;
+}
+nav {
+  grid-area: nav;
+}
+main {
+  grid-area: editor;
+}
+h1,
+h2,
+h3 {
+  font-weight: normal;
+}
+h1 {
+  font-size: 2.25rem;
+}
+h2 {
+  font-size: 2rem;
+}
+h3 {
+  font-size: 1.5rem;
+}
+a {
+  color: #5d6;
+}
+button,
+select {
+  background: #3a3a3a;
+  border: 2px solid #666;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: 2.25rem;
+  padding: 0.1rem 0.6rem;
+}
+button:hover:enabled,
+select:hover {
+  border-color: #eee;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+button.main {
+  background: #5d6;
+  border-color: #5d6;
+  color: #111;
+  padding-inline: 1.5rem;
+}
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+#status {
+  color: #fd6;
+  min-height: 1.2em;
+}
+nav ul {
+  list-style: none;
+}
+nav button {
+  background: none;
+  border-color: transparent;
+  display: flex;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+}
+nav button[aria-current] {
+  background: #3a3a3a;
+  border-color: #5d6;
+}
+nav em {
+  color: #fd6;
+  font-style: normal;
+}
+nav p {
+  color: #aaa;
+  margin-top: 0.5rem;
+}
+main > .tools {
+  background: #222;
+  padding: 0.5rem 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.wave {
+  background: #111;
+  margin-bottom: 1rem;
+  position: relative;
+}
+.wave canvas {
+  display: block;
+  height: 80px;
+  width: 100%;
+}
+.wave span {
+  bottom: 0;
+  color: #aaa;
+  position: absolute;
+  right: 0.4rem;
+}
+.layer {
+  background: #2d2d2d;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+}
+.layer > header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.layer > header h3 {
+  margin-right: auto;
+}
+#add {
+  margin-bottom: 1rem;
+}
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+legend {
+  color: #aaa;
+}
+.waves {
+  margin: 0.25rem 0 0.5rem;
+}
+.waves label {
+  cursor: pointer;
+  margin-right: 0.75rem;
+}
+.groups {
+  display: grid;
+  gap: 0.5rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+}
+.slider {
+  align-items: center;
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: 7rem minmax(0, 1fr) 5rem;
+  min-height: 2rem;
+}
+.slider.off {
+  opacity: 0.35;
+}
+.slider output {
+  text-align: right;
+}
+.slider input {
+  width: 100%;
+}
+
+@media (max-width: 45rem) {
+  body {
+    grid-template: "header" auto "nav" auto "editor" auto / minmax(0, 1fr);
+  }
+  nav ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  nav button {
+    gap: 0.4rem;
+  }
+}

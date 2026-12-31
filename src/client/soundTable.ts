@@ -1,81 +1,72 @@
 import type { WorldSound } from "../shared/worldSounds.ts";
 
 /**
- * Every sound there is, by name, and the beeps that stand in for each until
- * somebody records it: a list of notes, in hertz.
- *
- * To replace a placeholder, put a file with the sound's name in `www/sounds/`,
- * such as `eat.mp3`, and reload. Nothing here has to change. If there are
- * several, `eat0.mp3`, `eat1.mp3` and so on, each play picks one at random.
- * What the sounds should be like is in docs/sounds.md.
+ * Every sound there is, by name, and when it plays. Those the server announces
+ * are heard by everyone near enough, and are in `src/shared/worldSounds.ts` too.
  */
 
-type Notes = readonly number[];
+/** Voices, which the synthesizer cannot do yet. They are in `www/sounds/`. */
+export const RECORDED = {
+  bleat: "A sheep, every now and then.",
+  hit_grunt: "Anybody gets hurt, or our own player dies.",
+  wolf_howl: "A wolf, every now and then.",
+  zombie_attack: "A zombie strikes at somebody.",
+  zombie_groan: "A zombie, every now and then.",
+} satisfies { [name in WorldSound]?: string };
 
-/** Announced by the server, and heard by everyone near enough. */
-const WORLD: Record<WorldSound, Notes> = {
-  /** A sheep, every now and then. */
-  bleat: [392, 330, 392, 330],
-  /** A chest or a wooden pot breaks. */
-  chest_smash: [330, 165, 110],
-  /** A player goes into or out of a house or a shop. */
-  door: [220, 0, 294],
-  /** A player eats something. */
-  eat: [262, 0, 262, 0, 262],
-  /** Anybody gets hurt, or our own player dies. */
-  hit_grunt: [147, 110],
-  /** A player drops an item. */
-  item_drop: [587, 294],
-  /** A player picks an item up. */
-  item_pickup: [587, 880],
-  /** A player goes into, through or out of a dungeon. */
-  portal: [220, 330, 440, 660, 880],
-  /** A clay pot breaks. */
-  pot_smash: [988, 494, 247],
-  /** A player drinks a potion. */
-  potion: [330, 392, 330, 392, 494],
-  /** A player or a soldier swings a weapon, whether or not it hits. */
-  weapon_swing: [784, 523, 349],
-  /** A wolf, every now and then. */
-  wolf_howl: [294, 440, 440, 440, 294],
-  /** A zombie strikes at somebody. */
-  zombie_attack: [139, 185, 139],
-  /** A zombie, every now and then. */
-  zombie_groan: [110, 98, 87, 82],
-};
+export type RecordedSound = keyof typeof RECORDED;
+export const RECORDED_NAMES = Object.keys(RECORDED) as RecordedSound[];
 
 /** Played by the client itself, and heard by nobody else. */
-const PRIVATE = {
-  /** We turn the inventory backward (J). */
-  inventory_back: [1175, 988],
-  /** We turn the inventory forward (K). */
-  inventory_forward: [988, 1175],
-} satisfies Record<string, Notes>;
+export const PRIVATE_SOUNDS = ["inventory_back", "inventory_forward"] as const;
+type PrivateSound = (typeof PRIVATE_SOUNDS)[number];
 
-export const PLACEHOLDERS = { ...WORLD, ...PRIVATE };
+/** Made from the patches in `synth/patches.json`; see `/editor/sounds`. */
+export const SYNTHESIZED: Record<
+  Exclude<WorldSound, RecordedSound> | PrivateSound,
+  string
+> = {
+  weapon_swing:
+    "A player or a soldier swings a weapon, whether or not it hits.",
+  eat: "A player eats something.",
+  potion: "A player drinks a potion.",
+  item_pickup: "A player picks an item up.",
+  item_drop: "A player drops an item.",
+  door: "A player goes into or out of a house or a shop.",
+  portal: "A player goes into, through or out of a dungeon.",
+  chest_smash: "A chest or a wooden pot breaks.",
+  pot_smash: "A clay pot breaks.",
+  inventory_forward: "You turn the inventory forward (K).",
+  inventory_back: "You turn the inventory backward (J).",
+};
 
-export type SoundName = keyof typeof PLACEHOLDERS;
-export const SOUND_NAMES = Object.keys(PLACEHOLDERS) as SoundName[];
+export type SynthesizedSound = keyof typeof SYNTHESIZED;
+export const SYNTHESIZED_NAMES = Object.keys(SYNTHESIZED) as SynthesizedSound[];
+
+export type SoundName = RecordedSound | SynthesizedSound;
+
+export const isRecorded = (name: string): name is RecordedSound =>
+  Object.hasOwn(RECORDED, name);
 
 /** Best first, for a sound that comes in more than one of them. */
 const FORMATS = ["mp3", "ogg", "m4a", "wav"];
 
-/** Splits `weapon_swing2.mp3` into a name, a variant and a format. */
+/** Splits `hit_grunt2.mp3` into a name, a variant and a format. */
 const FILE_NAME = /^([a-z_]+)(\d*)\.([a-z0-9]+)$/;
 
 /** Which sound a file in `www/sounds/` is for, or null if it is for none. */
 export function parseFileName(file: string) {
   const [, name, variant, format] = FILE_NAME.exec(file) ?? [];
-  if (!name || !Object.hasOwn(PLACEHOLDERS, name)) return null;
+  if (!name || !isRecorded(name)) return null;
   if (!format || !FORMATS.includes(format)) return null;
-  return { name: name as SoundName, variant: variant!, format };
+  return { name, variant: variant!, format };
 }
 
 /**
- * Where to get a sound, going by the files there are: for each of its variants,
- * the URLs to try in turn. Empty if there is nothing but the placeholder.
+ * Where to get a recording, going by the files there are: for each of its
+ * variants, the URLs to try in turn.
  */
-export function soundUrls(name: SoundName, files: string[]): string[][] {
+export function soundUrls(name: RecordedSound, files: string[]): string[][] {
   const variants = new Map<string, string[]>();
   for (const format of FORMATS) {
     for (const file of files) {

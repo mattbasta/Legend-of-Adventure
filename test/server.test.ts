@@ -82,6 +82,7 @@ describe("HTTP routes", () => {
   const ROUTES = [
     ["/", "text/html; charset=utf-8", /client\.js/],
     ["/spectate/e1", "text/html; charset=utf-8", /spectate\.js/],
+    ["/editor/sounds", "text/html; charset=utf-8", /soundEditor\.js/],
     ["/sounds.json", "application/json; charset=utf-8", /"bleat\.mp3"/],
     ["/static/style.css", "text/css; charset=utf-8", /canvas/],
     ["/static/sounds/bleat.mp3", "audio/mpeg", /./],
@@ -138,6 +139,8 @@ describe("HTTP routes", () => {
     for (const path of [
       "/nope",
       "/index.html",
+      "/editor",
+      "/editor/sounds/",
       "/spectate",
       "/spectate/",
       "/spectate/e1/",

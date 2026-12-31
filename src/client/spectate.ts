@@ -12,6 +12,7 @@ import "./effects.ts";
 import * as entities from "./entities.ts";
 import { runGame } from "./gameLoop.ts";
 import * as level from "./level.ts";
+import "./mute.ts";
 import "./sound.ts";
 
 runGame({

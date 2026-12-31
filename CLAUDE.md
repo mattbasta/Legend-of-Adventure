@@ -35,6 +35,7 @@ stripping. **There is no build step** — `tsc` only typechecks.
 | `src/shared/`                       | what server and client both use; `messages.ts` is the protocol |
 | `src/events.ts`                     | what goes around in a region                                   |
 | `src/client/`                       | browser client (canvas), bundled by esbuild to `www/client.js` |
+| `src/client/synth/`                 | makes the sounds, from `patches.json`; see `docs/sounds.md`    |
 | `test/golden/`                      | terrain snapshots (see below)                                  |
 | `test/SMOKE.md`                     | manual checklist to play through in a browser                  |
 | `resources/tilesets/`               | tileset data world generation reads at startup                 |
