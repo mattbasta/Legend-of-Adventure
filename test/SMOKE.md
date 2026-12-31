@@ -188,3 +188,30 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
       and fainter the further off you are, down to nothing at 25 tiles
 - [ ] Press a movement key right after a restart of the server: the music has
       kept playing, and there is still only one of it
+
+### Every sound, by ear
+
+A sound that has no recording yet is a row of square beeps; see
+[docs/sounds.md](../docs/sounds.md). Have a second player stand a few tiles away
+and listen there too, muting one tab at a time.
+
+- [ ] K, then J: a rising pair of beeps, then a falling one. The other player
+      hears neither. `/tel 40 40`, drop all but one kind of item, and both keys
+      are silent
+- [ ] Hold Space, or hammer it, with a sword in the first slot: three falling
+      beeps, at most every 0.75 seconds, for both players. Walk apart: they fade
+      for the other one, to nothing at 25 tiles
+- [ ] `/hea 20`, then eat: three equal low beeps, for both. Eat again at full
+      health: silence
+- [ ] `/giv p1` and drink it: a real gulp, for both
+- [ ] Q: two falling beeps. Walk onto the item after two seconds: two rising ones
+- [ ] Go into a house: low, pause, higher, once. The other player hears it from
+      the street, and again when you come out
+- [ ] `/tel 37 76 overworld,field:1:0` and walk up into the dungeon, and out again:
+      five quickly rising beeps each time
+- [ ] `/spn zombie` with `/god on`: a snarl with each of its blows
+- [ ] `/spn soldier` and hit something near it: the beeps of a swing with each of
+      its blows
+- [ ] Copy any mp3 to `www/sounds/eat.mp3` and reload: that is what eating sounds
+      like now. Replace it with an empty file and reload: beeps again, and one
+      warning in the console. Remove it

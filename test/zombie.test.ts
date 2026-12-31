@@ -102,6 +102,18 @@ describe("Zombie", () => {
     });
   }
 
+  it("can be heard with each blow it strikes", () => {
+    const region = new FakeRegion();
+    makeZombie(region);
+    region.addDummy({ eid: "p1", type: EntityType.player, x: 52, y: 50 });
+    region.advance(10_000);
+    const blows = region
+      .eventsOfType("sound")
+      .filter(({ sound }) => sound === "zombie_attack");
+    assert.ok(blows.length > 3);
+    assert.strictEqual(blows.length, strikes(region).length);
+  });
+
   it("never picks a fight with another zombie", () => {
     const region = new FakeRegion();
     const zombies = [49, 50, 51].map((x) => makeZombie(region, x));

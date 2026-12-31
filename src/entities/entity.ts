@@ -5,6 +5,7 @@ import { isOn } from "../geometry.ts";
 import { logger } from "../logger.ts";
 import type { RNG } from "../rng.ts";
 import type { EntityRecord } from "../shared/messages.ts";
+import type { WorldSound } from "../shared/worldSounds.ts";
 import type { EntityType } from "../types.ts";
 import { absurd } from "../util.ts";
 import {
@@ -314,8 +315,8 @@ export abstract class Entity {
   }
 
   /** Plays a sound at our feet, which is where nearly all of them happen. */
-  sound(id: string): void {
-    this.emit({ type: "sound", sound: id, x: this.x, y: this.y });
+  sound(name: WorldSound): void {
+    this.emit({ type: "sound", sound: name, x: this.x, y: this.y });
   }
 
   remove(): void {

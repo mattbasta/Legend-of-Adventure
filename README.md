@@ -82,6 +82,8 @@ combat, and every creature and townsperson.
 - [docs/entity-system.md](docs/entity-system.md) is the design for entities and
   NPC behavior.
 - [PLAN.md](PLAN.md) covers known issues and ideas for later.
+- [docs/sounds.md](docs/sounds.md) lists every sound, how to put in a recording,
+  and which are still missing.
 - [docs/deployment.md](docs/deployment.md) covers the Docker image and deployment.
 - The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1)
   project tracks progress. The project is private.

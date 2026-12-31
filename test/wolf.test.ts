@@ -225,8 +225,13 @@ describe("Wolf", () => {
       region.tick();
       assert.strictEqual(wolf.behavior.current.kind, kind);
     }
-    region.advance(6_000);
-    assert.ok(distance(wolf, player) >= 15, `at ${distance(wolf, player)}`);
+    // It comes back for more as soon as it feels safe, so look all the time.
+    let furthest = 0;
+    for (let t = 0; t < 6_000; t += TICK_MS) {
+      region.tick();
+      furthest = Math.max(furthest, distance(wolf, player));
+    }
+    assert.ok(furthest >= 15, `no further than ${furthest}`);
   });
 
   it("lets go of another wolf after five seconds, for fresh prey", () => {

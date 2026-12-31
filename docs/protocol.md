@@ -27,16 +27,16 @@ comes from, or `null` for nobody. A broadcast skips its origin, so clients hear
 nothing about their own player this way. What a client has to know about its own
 player it is told directly, under the name `"local"` (`LOCAL_EID`).
 
-| `type`             | Other fields                     | Was                                     | Sent by                                   | Read by                     |
-| ------------------ | -------------------------------- | --------------------------------------- | ----------------------------------------- | --------------------------- |
-| `entityAdded`      | `entity`                         | `add` `<entity json>\n<x> <y>`          | `Region.add`, `Region.introduce`          | `entities.ts`               |
-| `entityUpdated`    | `changes`                        | `epu` `<json>\n<x> <y>`                 | `Animat`, `Player`, `SummonerBehavior`    | `entities.ts`               |
-| `entityOverridden` | `key`, `value`                   | `epu` as well                           | `Player`, for the `/epu` cheat            | `entities.ts`               |
-| `entityDied`       |                                  | `ded`, empty                            | `Animat.die`                              | `deaths.ts`, entity inbox   |
-| `entityRemoved`    |                                  | `del` `<eid>`                           | `Region.remove`                           | `entities.ts`, entity inbox |
-| `chat`             | `x`, `y`, `text`                 | `cha` `<x> <y>\n<text>`                 | `Player`, `Speech`                        | `chat.ts`, entity inbox     |
-| `sound`            | `sound`, `x`, `y`                | `snd` `<sound>:<x>:<y>`                 | `Entity.sound`, `Inventory.use` (potions) | `sound.ts`                  |
-| `particles`        | `macro`, `count`, `x`, `y`, `on` | `pma` `<x> <y> <macro> <count>[ <eid>]` | `Animat`, `Player`                        | `drawing.ts`                |
+| `type`             | Other fields                     | Was                                     | Sent by                                | Read by                     |
+| ------------------ | -------------------------------- | --------------------------------------- | -------------------------------------- | --------------------------- |
+| `entityAdded`      | `entity`                         | `add` `<entity json>\n<x> <y>`          | `Region.add`, `Region.introduce`       | `entities.ts`               |
+| `entityUpdated`    | `changes`                        | `epu` `<json>\n<x> <y>`                 | `Animat`, `Player`, `SummonerBehavior` | `entities.ts`               |
+| `entityOverridden` | `key`, `value`                   | `epu` as well                           | `Player`, for the `/epu` cheat         | `entities.ts`               |
+| `entityDied`       |                                  | `ded`, empty                            | `Animat.die`                           | `deaths.ts`, entity inbox   |
+| `entityRemoved`    |                                  | `del` `<eid>`                           | `Region.remove`                        | `entities.ts`, entity inbox |
+| `chat`             | `x`, `y`, `text`                 | `cha` `<x> <y>\n<text>`                 | `Player`, `Speech`                     | `chat.ts`, entity inbox     |
+| `sound`            | `sound`, `x`, `y`                | `snd` `<sound>:<x>:<y>`                 | `Entity.sound`, `Player.announceSound` | `sound.ts`                  |
+| `particles`        | `macro`, `count`, `x`, `y`, `on` | `pma` `<x> <y> <macro> <count>[ <eid>]` | `Animat`, `Player`                     | `drawing.ts`                |
 
 - `entity` is an `EntityRecord`: `eid`, `type`, `x`, `y`, `width` and `height`,
   and whatever of `velocity`, `direction`, `proto`, `image`, `code`, `speed`,
@@ -47,6 +47,8 @@ player it is told directly, under the name `"local"` (`LOCAL_EID`).
 - `entityOverridden` is separate because `/epu` sets any property to a string,
   numbers included, and `changes` would have to be typed as "anything" to allow
   it.
+- `sound` is one of `WORLD_SOUNDS` (`src/shared/worldSounds.ts`). They are listed
+  in [sounds.md](sounds.md). One that a player should hear too has no `origin`.
 - `on` names the entity that particles stick to, and `x` and `y` are relative to
   it. If it is `null`, they are a place in the region.
 - The position after an `add` or `epu` body is gone. Nothing read it.

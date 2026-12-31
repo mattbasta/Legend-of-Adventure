@@ -7,6 +7,7 @@ import type { RegionEvent } from "../events.ts";
 import type { Body } from "../geometry.ts";
 import type { RNG } from "../rng.ts";
 import type { EntityChanges, ParticleMacro } from "../shared/messages.ts";
+import type { WorldSound } from "../shared/worldSounds.ts";
 import type { Hitmap } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
@@ -163,6 +164,8 @@ export interface SpeciesTraits {
   readonly nametag?: PerInstance<string>;
   readonly faction?: Faction;
   readonly weapon?: string;
+  /** Heard with each blow it strikes. Omit it for one that strikes in silence. */
+  readonly strikeSound?: WorldSound;
   /**
    * The share of its health below which it runs from whatever hurts it, rather
    * than hit back. Omit it for something that fights to the end.

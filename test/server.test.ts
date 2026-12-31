@@ -47,6 +47,21 @@ describe("server lifecycle", () => {
     }
   });
 
+  it("lists the sounds there are recordings of", async () => {
+    const handle = await startServer({ port: 0, bundleClient: false });
+    try {
+      const url = `http://localhost:${handle.port}`;
+      const files = (await (
+        await fetch(`${url}/sounds.json`)
+      ).json()) as string[];
+      assert.ok(files.includes("bleat.mp3"));
+      const bleat = await fetch(`${url}/static/sounds/bleat.mp3`);
+      assert.strictEqual(bleat.status, 200);
+    } finally {
+      await handle.shutdown("test");
+    }
+  });
+
   it("refuses connections past the player limit", async () => {
     await withServer(2, async (url) => {
       const first = await connect(url);

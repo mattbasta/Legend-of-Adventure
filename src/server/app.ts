@@ -35,6 +35,15 @@ export function createApp() {
     await next();
   });
 
+  // Which sounds there are recordings of. The client has beeps for the others.
+  app.use(async (ctx, next) => {
+    if (ctx.path === "/sounds.json") {
+      ctx.body = await fs.readdir(path.join(WWW, "sounds"));
+      return;
+    }
+    await next();
+  });
+
   app.use(mount("/static", serve(WWW)));
 
   return app;

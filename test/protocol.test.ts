@@ -83,7 +83,7 @@ const CLIENT_MESSAGES: {
 };
 
 /** The version, and what the messages looked like when it became that. */
-const RECORDED = { version: 1, digest: "3fd6620bb2a24fde" };
+const RECORDED = { version: 2, digest: "245b70cc3e85a202" };
 
 describe("the protocol version", () => {
   it("goes up when the messages change", () => {

@@ -145,20 +145,21 @@ export abstract class Animat extends Entity {
    * another weapon nor another target makes us any quicker.
    *
    * Nobody has to time their blows: try as often as you like, and those that
-   * come too soon are ignored, not put off.
+   * come too soon are ignored, not put off. Returns whether this one was struck.
    */
-  protected strike({ x, y }: Point, weapon: string | null): void {
+  protected strike({ x, y }: Point, weapon: string | null): boolean {
     const now = this.clock();
     if (now < this.readyAt) {
-      return;
+      return false;
     }
     this.readyAt = now + cooldownOf(weapon);
     this.emit({ type: "attack", x, y, weapon });
+    return true;
   }
 
   protected onHurt(): void {
     this.emit({ type: "particles", ...this.blood(), on: this.eid });
-    this.sound(`hit_grunt${(this.rng.uniform() * 4) | 0}`);
+    this.sound("hit_grunt");
   }
 
   protected blood() {

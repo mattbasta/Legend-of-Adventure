@@ -3,21 +3,13 @@ import { existsSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 
-import {
-  LOOPS,
-  loopUrls,
-  LoopSwitch,
-  SOUNDS,
-  soundUrls,
-  volumeAt,
-} from "../src/client/mixing.ts";
+import { LOOPS, loopUrls, LoopSwitch, volumeAt } from "../src/client/mixing.ts";
 
 const WWW = path.join(import.meta.dirname, "../www");
 
-describe("sound files", () => {
+describe("music files", () => {
   it("all exist", () => {
-    const urls = [...SOUNDS.flatMap(soundUrls), ...LOOPS.flatMap(loopUrls)];
-    const missing = urls.filter(
+    const missing = LOOPS.flatMap(loopUrls).filter(
       (url) => !existsSync(path.join(WWW, url.replace(/^\/static\//, ""))),
     );
     assert.deepEqual(missing, []);

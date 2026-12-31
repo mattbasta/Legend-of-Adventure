@@ -416,11 +416,9 @@ describe("what players are told about each other", () => {
       { ...blood, origin: null, on: "local" },
       { type: "health", health: 90 },
     ]);
-    const [grunt] = bob.ofType("sound");
-    assert.match(grunt!.sound, /^hit_grunt[0-3]$/);
     assert.deepStrictEqual(bob.messages, [
       { ...blood, origin: eid, on: eid },
-      { type: "sound", origin: eid, sound: grunt!.sound, x: 50, y: 50 },
+      { type: "sound", origin: eid, sound: "hit_grunt", x: 50, y: 50 },
     ]);
   });
 });
@@ -710,10 +708,151 @@ describe("dying", () => {
   });
 });
 
+describe("what a player can be heard doing", () => {
+  /** Alice, whom everything is about, and Bob, who is in the same region. */
+  function pair() {
+    const region = emptyRegion();
+    const alice = join();
+    const bob = join();
+    alice.goTo(40, 40);
+    bob.goTo(30, 30);
+    return { region, alice, bob };
+  }
+  const heard = ({ ofType }: FakeClient) =>
+    ofType("sound").map(({ sound, x, y }) => [sound, x, y]);
+
+  it("is a swing, for everybody, unless it came too soon", () => {
+    const { alice, bob } = pair();
+    const swing = () => alice.say({ type: "use", slot: 0 });
+    swing();
+    const first = [["weapon_swing", 40, 40]];
+    assert.deepStrictEqual(heard(alice), first);
+    assert.deepStrictEqual(heard(bob), first);
+
+    now += cooldownOf("wsw.sharp.12") - 1;
+    swing();
+    assert.deepStrictEqual(heard(alice), first, "refused");
+    assert.deepStrictEqual(heard(bob), first, "refused");
+
+    now += 1;
+    swing();
+    assert.strictEqual(heard(alice).length, 2);
+    assert.strictEqual(heard(bob).length, 2);
+  });
+
+  it("is a meal, but not one that was saved for later", () => {
+    const { alice, bob } = pair();
+    alice.say({ type: "use", slot: 1 });
+    assert.deepStrictEqual(heard(alice), [], "not hungry");
+
+    alice.player.setHealth(10);
+    alice.say({ type: "use", slot: 1 });
+    assert.deepStrictEqual(heard(alice), [["eat", 40, 40]]);
+    assert.deepStrictEqual(heard(bob), [["eat", 40, 40]]);
+  });
+
+  it("is a potion", () => {
+    const { alice, bob } = pair();
+    alice.chat("/giv p1");
+    alice.say({ type: "use", slot: 2 });
+    assert.deepStrictEqual(heard(alice), [["potion", 40, 40]]);
+    assert.deepStrictEqual(heard(bob), [["potion", 40, 40]]);
+  });
+
+  it("is dropping something and picking it up, but not with empty hands", () => {
+    const { region, alice, bob } = pair();
+    alice.say({ type: "drop" });
+    const dropped = ["item_drop", 40, 40];
+    assert.deepStrictEqual(heard(alice), [dropped]);
+
+    alice.goTo(40, 41);
+    tick(region, THROWER_PICK_UP_DELAY_MS / TICK_MS);
+    assert.deepStrictEqual(heard(alice), [dropped, ["item_pickup", 40, 41]]);
+    assert.deepStrictEqual(heard(bob), heard(alice));
+
+    alice.player.inventory.clear();
+    alice.forget();
+    alice.say({ type: "drop" });
+    assert.deepStrictEqual(heard(alice), []);
+  });
+
+  it("is not what is in the inventory", () => {
+    const { alice, bob } = pair();
+    alice.say({ type: "cycle", to: "forward" });
+    assert.deepStrictEqual([...heard(alice), ...heard(bob)], []);
+  });
+
+  it("is a door, at both ends of it, but only once for whoever uses it", () => {
+    const { region, alice, bob } = pair();
+    const carol = join();
+    const door = [...region.terrain.portals].find(({ target }) =>
+      target.startsWith("house"),
+    )!;
+    const house = `${SPAWN},${door.target}`;
+    carol.chat(`/tel 20 40 ${house}`);
+    quieten(carol.player.region);
+    carol.player.region.add(carol.player);
+    for (const { forget } of [alice, bob, carol]) forget();
+
+    alice.goTo(door.x, door.y + 1.5);
+    tick(region);
+    assert.strictEqual(alice.player.region.id, house);
+    const outside = ["door", door.x, door.y + 1.5];
+    assert.deepStrictEqual(heard(alice), [outside]);
+    assert.deepStrictEqual(heard(bob), [outside]);
+    assert.deepStrictEqual(heard(carol), [["door", door.destX, door.destY]]);
+    // While the client still knows where it is, or it would seem far away.
+    const { messages } = alice;
+    const types = messages.map(({ type }) => type);
+    assert.ok(types.indexOf("sound") < types.indexOf("leavingLevel"));
+  });
+
+  it("is a portal on the way into a dungeon and out of it", () => {
+    const { alice } = pair();
+    const field = emptyRegion(1, 0);
+    alice.chat("/tel 40 40 overworld,field:1:0");
+    const way = [...field.terrain.portals].find(({ target }) =>
+      target.startsWith("dungeon"),
+    )!;
+    alice.goTo(way.x, way.y + 1);
+    tick(field);
+    const dungeon = alice.player.region;
+    assert.strictEqual(dungeon.type, "dungeon");
+    quieten(dungeon);
+    dungeon.add(alice.player);
+
+    const exit = [...dungeon.terrain.portals].find((p) => p.target === "..")!;
+    alice.goTo(exit.x, exit.y + 1);
+    tick(dungeon);
+    assert.strictEqual(alice.player.region, field);
+    assert.deepStrictEqual(
+      heard(alice).map(([sound]) => sound),
+      ["portal", "portal"],
+    );
+  });
+
+  it("is not walking into the next field, or teleporting", () => {
+    const { alice, bob } = pair();
+    emptyRegion(1, 0);
+    alice.say({ type: "slide", x: 1, y: 0 });
+    alice.chat(`/tel 40 40 ${SPAWN}`);
+    assert.deepStrictEqual([...heard(alice), ...heard(bob)], []);
+  });
+});
+
 describe("picking things up", () => {
   it("is for players alone", () => {
     const region = emptyRegion();
     assert.strictEqual(new Sheep(region).pickUp("f5"), false);
     assert.strictEqual(join().player.pickUp("f5"), true);
+  });
+
+  it("is quiet when there is no room", () => {
+    emptyRegion();
+    const { player, chat, forget, messages } = join();
+    for (const code of ["p1", "p2", "p3"]) chat(`/giv ${code}`);
+    forget();
+    assert.strictEqual(player.pickUp("p4"), false);
+    assert.deepStrictEqual(messages, []);
   });
 });
