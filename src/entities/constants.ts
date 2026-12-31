@@ -66,7 +66,7 @@ export const HURT_DISTANCE = 1;
  * cannot be dropped, put in a chest, or handed out with `/giv`. All of them
  * start with this.
  */
-export const CREATURE_WEAPON = "wsp.";
+export const CREATURE_WEAPON_PREFIX = "wsp.";
 export const SOLDIER_WEAPON = "wsp.soldier";
 /** What the bully has instead of a real weapon. Does no damage at all. */
 export const TICKLING_FINGERS = "wsp.tickle";

@@ -9,7 +9,7 @@ import type { EntityType } from "../types.ts";
 import { absurd } from "../util.ts";
 import {
   ATTACK_WIGGLE_ROOM,
-  CREATURE_WEAPON,
+  CREATURE_WEAPON_PREFIX,
   TICKLING_FINGERS,
 } from "./constants.ts";
 import { EventInbox } from "./inbox.ts";
@@ -65,7 +65,7 @@ const CREATURE_COOLDOWN_MS = 1_500;
  * TODO: tell the items apart, along with `damageOf`.
  */
 export const cooldownOf = (weapon: string | null): number =>
-  weapon === null || weapon.startsWith(CREATURE_WEAPON)
+  weapon === null || weapon.startsWith(CREATURE_WEAPON_PREFIX)
     ? CREATURE_COOLDOWN_MS
     : ITEM_COOLDOWN_MS;
 
