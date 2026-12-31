@@ -9,7 +9,6 @@ import * as comm from "./comm.ts";
 import entitymovement from "./entitymovement.ts";
 import { removeEntity } from "./entityRemoval.ts";
 import { flightOffset } from "./flight.ts";
-import * as hitmapping from "./hitmapping.ts";
 import * as images from "./images.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
@@ -233,26 +232,9 @@ function registerLocal() {
 }
 registerLocal();
 
-let firstLevel = true;
-level.on("newLevel", function (width, height, hitmap) {
-  const entity = registry["local"]!;
-  if (firstLevel) {
-    entity.x = width / 2;
-    entity.y = height / 2;
-    firstLevel = false;
-  }
-  if (hitmap) {
-    hitmapping.updateAvatarX(entity, hitmap);
-    hitmapping.updateAvatarY(entity, hitmap);
-  }
-});
-
-// The next connection comes with a new player, who starts in the middle of the
-// first level, standing still and without a name.
-comm.connection.on("disconnected", function () {
-  registerLocal();
-  firstLevel = true;
-});
+// The next connection comes with a new player, standing still and without a
+// name.
+comm.connection.on("disconnected", registerLocal);
 
 level.on("unload", function () {
   for (const entity in registry) {
@@ -278,19 +260,23 @@ function move(entity: Entity, ms: number) {
 /**
  * Makes up for time that will get no ticks. The server says where an entity is
  * only when it turns or stops, so one that kept walking has to be moved to
- * where it must be by now.
+ * where it must be by now. `steered` is as for `tick`.
  */
-export function catchUp(ms: number) {
+export function catchUp(ms: number, steered: string | null) {
   const now = performance.now();
   for (const [eid, entity] of Object.entries(registry)) {
-    if (eid === LOCAL_EID) continue;
+    if (eid === steered) continue;
     // The ticks still to come cover the last stretch.
     const unaccounted = now - entity.heardAt - settings.maxCatchUpMs;
     move(entity, Math.max(Math.min(ms, unaccounted), 0));
   }
 }
 
-export function tick(ms: number) {
+/**
+ * Animates every entity, and moves it along the course the server last told us.
+ * That is not for the one that is `steered` from here, if there is one.
+ */
+export function tick(ms: number, steered: string | null) {
   for (const entity in registry) {
     const a = registry[entity]!;
 
@@ -304,7 +290,7 @@ export function tick(ms: number) {
 
     if (!a.velocity[0] && !a.velocity[1]) continue;
 
-    if (entity !== LOCAL_EID) move(a, ms);
+    if (entity !== steered) move(a, ms);
 
     const spriteDirection = getSpriteDirection(a.direction[0], a.direction[1]);
     if (a.sprite_cycle++ === spriteDirection[a.cycle_position]!.duration) {

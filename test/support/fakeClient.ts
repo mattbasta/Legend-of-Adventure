@@ -1,6 +1,8 @@
+import { z } from "zod";
+
 import type {
-  ClientConnection,
   ClientHandlers,
+  SpectatorConnection,
 } from "../../src/clientConnection.ts";
 import type {
   ClientMessage,
@@ -9,12 +11,15 @@ import type {
 } from "../../src/shared/messages.ts";
 
 /**
- * Whoever is at the other end of a player's connection, without a socket in
- * between: it reads what the server sends, and says what a client would.
+ * Whoever is at the other end of a player's or a spectator's connection,
+ * without a socket in between: it reads what the server sends, and says what a
+ * client would.
  */
-export class FakeClient implements ClientConnection {
+export class FakeClient implements SpectatorConnection {
   /** Everything the server has sent, oldest first. */
   readonly messages: ServerMessage[] = [];
+  /** How the server closed the connection, if it did. */
+  closed: { code: number; reason: string } | null = null;
   private handlers: ClientHandlers | null = null;
 
   send(message: ServerMessage): void {
@@ -23,6 +28,10 @@ export class FakeClient implements ClientConnection {
 
   listen(handlers: ClientHandlers): void {
     this.handlers = handlers;
+  }
+
+  close(code: number, reason: string): void {
+    this.closed ??= { code, reason };
   }
 
   // ----- the client's side ------------------------------------------------
@@ -36,6 +45,9 @@ export class FakeClient implements ClientConnection {
   /** Walks there, facing down, the way the client reports it. */
   readonly goTo = (x: number, y: number): void =>
     this.say({ type: "move", x, y, velocity: [0, 0], direction: [0, 1] });
+
+  /** Says something that is not a message. */
+  readonly babble = (): void => this.handlers!.rejected(new z.ZodError([]));
 
   readonly leave = (): void => this.handlers!.close();
 

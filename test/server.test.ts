@@ -4,7 +4,10 @@ import * as assert from "assert";
 
 import { WebSocket } from "ws";
 
+import { Player } from "../src/entities/player.ts";
+import { getRegion } from "../src/regions.ts";
 import { startServer } from "../src/server/index.ts";
+import { CloseCode } from "../src/shared/closeCodes.ts";
 
 async function withServer(
   maxPlayers: number,
@@ -27,6 +30,14 @@ async function withServer(
       await handle.shutdown("test cleanup");
     }
   }
+}
+
+/** A player that is connected, and where to go to watch it. */
+async function connectPlayer(url: string) {
+  const player = await connect(url);
+  const { entities } = getRegion("overworld", "field", 0, 0)!;
+  const { eid } = [...entities].findLast((e) => e instanceof Player)!;
+  return { player, spectateUrl: `${url}/spectate/${eid}` };
 }
 
 const connect = async (url: string) => {
@@ -105,6 +116,107 @@ describe("server lifecycle", () => {
       const [code] = (await closed) as [number, Buffer];
       // 1001 "Going Away" - a deliberate disconnect, not a network failure.
       assert.strictEqual(code, 1001);
+    });
+  });
+
+  it("serves a page for spectators, and nothing below it", async () => {
+    const handle = await startServer({ port: 0, bundleClient: false });
+    try {
+      const url = `http://localhost:${handle.port}/spectate`;
+      const page = await fetch(`${url}/e1`);
+      assert.strictEqual(page.status, 200);
+      assert.match(await page.text(), /spectate\.js/);
+      for (const other of [url, `${url}/`, `${url}/e1/e2`]) {
+        assert.strictEqual((await fetch(other)).status, 404, other);
+      }
+    } finally {
+      await handle.shutdown("test");
+    }
+  });
+
+  it("counts players and spectators separately", async () => {
+    const handle = await startServer({
+      port: 0,
+      maxPlayers: 2,
+      maxSpectators: 1,
+      bundleClient: false,
+    });
+    try {
+      const url = `ws://localhost:${handle.port}/socket`;
+      const { player, spectateUrl } = await connectPlayer(url);
+      const spectator = await connect(spectateUrl);
+
+      const overflow = new WebSocket(spectateUrl);
+      const [code] = (await once(overflow, "close")) as [number, Buffer];
+      assert.strictEqual(code, 1013);
+
+      const second = await connect(url);
+      second.ping();
+      await once(second, "pong");
+      assert.strictEqual(player.readyState, WebSocket.OPEN);
+      assert.strictEqual(spectator.readyState, WebSocket.OPEN);
+    } finally {
+      await handle.shutdown("test");
+    }
+  });
+
+  it("shows out a spectator who speaks, is too loud, or watches nobody", async () => {
+    await withServer(2, async (url) => {
+      const { player, spectateUrl } = await connectPlayer(url);
+      const bystander = await connect(spectateUrl);
+
+      const closing = async (address: string, frame?: string) => {
+        const spectator = new WebSocket(address);
+        if (frame) {
+          spectator.on("open", () => spectator.send(frame));
+        }
+        const [code, reason] = (await once(spectator, "close")) as [
+          number,
+          Buffer,
+        ];
+        return [code, reason.length > 0];
+      };
+      const { noSuchPlayer, notAllowed } = CloseCode;
+      const chat = '{"type":"chat","text":"/hea 0"}';
+      assert.deepStrictEqual(await closing(spectateUrl, chat), [
+        notAllowed,
+        true,
+      ]);
+      const loud = "x".repeat(17 * 1024);
+      assert.deepStrictEqual(await closing(spectateUrl, loud), [1009, false]);
+      for (const eid of ["nobody", "%", "constructor", "x".repeat(2000)]) {
+        assert.deepStrictEqual(
+          await closing(`${url}/spectate/${eid}`),
+          [noSuchPlayer, true],
+          eid,
+        );
+      }
+
+      assert.strictEqual(player.readyState, WebSocket.OPEN);
+      assert.strictEqual(bystander.readyState, WebSocket.OPEN);
+    });
+  });
+
+  it("has sockets nowhere else, and survives being asked", async () => {
+    await withServer(2, async (url) => {
+      const player = await connect(url);
+      for (const path of ["s", "/spectate", "/spectate/", "/spectate/e1/e2"]) {
+        const lost = new WebSocket(url + path);
+        const [error] = (await once(lost, "error")) as [Error];
+        assert.match(error.message, /404/);
+      }
+      player.ping();
+      await once(player, "pong");
+    });
+  });
+
+  it("tells spectators not to come back after a restart", async () => {
+    await withServer(2, async (url, shutdown) => {
+      const { spectateUrl } = await connectPlayer(url);
+      const closed = once(await connect(spectateUrl), "close");
+      await shutdown();
+      const [code] = (await closed) as [number, Buffer];
+      assert.strictEqual(code, CloseCode.playerLeft);
     });
   });
 

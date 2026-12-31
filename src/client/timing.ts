@@ -1,20 +1,29 @@
+import { LOCAL_EID } from "../shared/localEid.ts";
 import type { Heading } from "../shared/messages.ts";
 import * as comm from "./comm.ts";
-import * as drawing from "./drawing.ts";
 import * as entities from "./entities.ts";
-import { FixedStep } from "./fixedStep.ts";
-import { FrameLoop } from "./frameLoop.ts";
+import { runGame } from "./gameLoop.ts";
 import * as hitmapping from "./hitmapping.ts";
 import * as keys from "./keys.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
 import { steer, walk } from "./steering.ts";
 
-const clock = new FixedStep(
-  settings.stepMs,
-  settings.maxCatchUpMs,
-  performance.now(),
-);
+// A new player starts in the middle of the first level, which goes unsaid.
+let firstLevel = true;
+level.on("newLevel", (width, height, hitmap) => {
+  const avatar = entities.getLocal();
+  if (firstLevel) {
+    avatar.x = width / 2;
+    avatar.y = height / 2;
+    firstLevel = false;
+  }
+  hitmapping.updateAvatarX(avatar, hitmap);
+  hitmapping.updateAvatarY(avatar, hitmap);
+});
+comm.connection.on("disconnected", () => {
+  firstLevel = true;
+});
 
 /** Two decimals are plenty, and a lot shorter. */
 const rounded = (coordinate: number) => Number(coordinate.toFixed(2));
@@ -95,37 +104,12 @@ function tick(ms: number) {
   if (_x) hitmapping.updateAvatarX(avatar);
 
   // Perform entity processing
-  entities.tick(ms);
+  entities.tick(ms, LOCAL_EID);
 
   if (_x || _y) level.setCenterPosition();
 }
 
-const loop = new FrameLoop({
-  requestFrame: (callback) => requestAnimationFrame(callback),
-  cancelFrame: (frame) => cancelAnimationFrame(frame),
-  update(now) {
-    const { steps, skippedMs } = clock.advance(now);
-    if (skippedMs) entities.catchUp(skippedMs);
-    // A step can walk off the edge of the level, which stops the loop.
-    for (let i = 0; i < steps && loop.running; i++) {
-      tick(settings.stepMs);
-    }
-  },
-  draw: drawing.draw,
-});
-
-export function start() {
-  if (loop.running) return;
-  clock.reset(performance.now());
-  loop.start();
-  tick(settings.stepMs);
-}
-export function stop() {
-  loop.stop();
-}
-
-level.on("pause", stop);
-level.on("unpause", start);
+const loop = runGame({ step: tick, steered: LOCAL_EID });
 
 // There are no frames in a hidden tab, but the server keeps a player going in
 // the direction it last heard of, through walls and all. So stop first.

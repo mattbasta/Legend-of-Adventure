@@ -19,11 +19,11 @@ certificate on its own a minute or two after the first deploy.
 
 ## Files
 
-| File                 | What                                                            |
-| -------------------- | --------------------------------------------------------------- |
-| `Dockerfile`         | builds the client bundle, then a runtime image without dev deps |
-| `docker-compose.yml` | the service Coolify runs: environment, port, healthcheck        |
-| `.dockerignore`      | keeps tests and docs out of the build context                   |
+| File                 | What                                                             |
+| -------------------- | ---------------------------------------------------------------- |
+| `Dockerfile`         | builds the client bundles, then a runtime image without dev deps |
+| `docker-compose.yml` | the service Coolify runs: environment, port, healthcheck         |
+| `.dockerignore`      | keeps tests and docs out of the build context                    |
 
 ## Coolify settings
 
@@ -48,6 +48,7 @@ For recreating the app. Coolify reads the compose file from `master`.
    | `NPM_REGISTRY`          | npmjs   | `http://100.90.106.21:4873` builds through Daddy's npm cache |
    | `LOG_LEVEL`             | `info`  | pino log level                                               |
    | `MAX_CONNECTED_PLAYERS` | `256`   | connections past this are refused                            |
+   | `MAX_SPECTATORS`        | `256`   | the same for spectators, who are counted separately          |
 
 4. Deploy, and leave Auto Deploy on in the Advanced settings.
 

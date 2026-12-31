@@ -97,6 +97,44 @@ About that client's own player or its connection, so there is no `origin`.
 - Slash commands are chat. `text` stays as the player typed it, and
   `src/cheats.ts` reads it.
 
+## Spectators
+
+The page at `/spectate/EID` shows what the player with that eid sees. It connects
+to `/socket/spectate/EID`, while the game connects to `/socket`. Nothing links to
+the page yet: `/get #eid` in chat tells players their own eid.
+
+The feed comes from `Player.watch`, which takes any `Viewer` (`src/viewer.ts`).
+`Spectator` (`src/spectator.ts`) is the one that passes it on to a socket. There
+are no messages of its own. A viewer gets:
+
+- `hello` first, from `Spectator`, and then how things stand: `entityAdded` for
+  everyone near the player, `entityUpdated` with the looks, position and course of
+  `"local"`, the current `effect`, and `level`.
+- From then on, everything about the region that the player's client gets, along
+  with `leavingLevel`, `level`, `effect` and `youDied`. So it follows the player
+  from region to region, and through death.
+- What the player does itself: its moves, chat, sounds and particles, with
+  `"local"` as their `origin`. Its own client is not told about those, or only
+  about some of them, since it already knows. In that one respect a viewer hears
+  more, and so the `"local"` of a spectator moves as the server says and not by
+  keys.
+
+It does not get `inventory`, `health`, or the replies to slash commands. Those
+are only for whoever is playing, and the page has nowhere to show them.
+
+A spectator is not in the region and nobody is told about it. It cannot say
+anything: any text frame it sends, valid or not, ends its connection, and binary
+ones are ignored as they are from players. These close codes
+(`src/shared/closeCodes.ts`) come with a reason, which the page shows. From 4000
+up it does not try to reconnect.
+
+| Code | When                                                              |
+| ---- | ----------------------------------------------------------------- |
+| 1013 | `MAX_SPECTATORS` are already watching. The page tries again       |
+| 4000 | there is no such eid, or it is not a player's                     |
+| 4001 | the player has left, or the server is restarting, so it soon will |
+| 4002 | the spectator said something                                      |
+
 ## Inside the server only
 
 | `type`   | Other fields       | Was                    | Sent by                       | Read by      |

@@ -4,7 +4,7 @@ import {
   type TeleportResult,
 } from "../cheats.ts";
 import type { ClientConnection } from "../clientConnection.ts";
-import type { RegionEvent } from "../events.ts";
+import type { RegionEvent, Unsigned } from "../events.ts";
 import { middleOf } from "../geometry.ts";
 import { Inventory, type ItemUser, type OwnParticles } from "../inventory.ts";
 import { getRegion, getRegionData, type Region } from "../regions.ts";
@@ -19,6 +19,7 @@ import { PROTOCOL_VERSION } from "../shared/protocolVersion.ts";
 import { RegionType, WorldType } from "../terrainGen/constants.ts";
 import { EntityType } from "../types.ts";
 import { absurd, clamp } from "../util.ts";
+import type { Viewer } from "../viewer.ts";
 import { Animat } from "./animat.ts";
 import { Inert } from "./components/dispositions/inert.ts";
 import type { TaskId } from "./entity.ts";
@@ -85,6 +86,10 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   private readonly entrances: Point[] = [];
   /** The end of whatever effect we are under, if it is going to have one. */
   private effectEnd: TaskId | null = null;
+  private currentEffect: string | null = null;
+
+  /** Whoever is looking over our shoulder. */
+  private readonly viewers = new Set<Viewer>();
 
   override get type(): EntityType {
     return EntityType.player;
@@ -117,7 +122,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       this.inventory.give(code);
     }
     this.region.add(this);
-    this.sendLevel();
+    this.showLevel();
   }
 
   get region(): Region {
@@ -207,8 +212,24 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.connection.send(message);
   }
 
-  private sendLevel(): void {
-    this.send({ type: "level", level: this.region.describe() });
+  private showViewers(message: ServerMessage): void {
+    for (const viewer of this.viewers) {
+      viewer.see(message);
+    }
+  }
+
+  /** Tells our own client something that it sees, so our viewers do too. */
+  private show(message: ServerMessage): void {
+    this.send(message);
+    this.showViewers(message);
+  }
+
+  private showLevel(): void {
+    this.show(this.levelMessage());
+  }
+
+  private levelMessage(): OfType<ServerMessage, "level"> {
+    return { type: "level", level: this.region.describe() };
   }
 
   /** What reaches us, our client gets to see. */
@@ -219,7 +240,59 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     super.receive(event);
     // Clients have no use for blows, only for what comes of them.
     if (event.type !== "attack") {
-      this.send(event);
+      this.show(event);
+    }
+  }
+
+  // ----- to whoever is watching -------------------------------------------
+
+  /**
+   * Shows somebody everything that our client gets to see, and us with it,
+   * from now until they stop watching or we are gone. They follow us from
+   * region to region.
+   *
+   * It begins with how things stand, like the messages on entering a region.
+   * What only concerns whoever is playing us is left out: our health, what we
+   * carry, and the replies to slash commands.
+   */
+  watch(viewer: Viewer): void {
+    for (const introduction of this.region.introductionsFor(this)) {
+      viewer.see(introduction);
+    }
+    const changes = { ...this.describe(), ...this.locationUpdate() };
+    viewer.see({ type: "entityUpdated", origin: LOCAL_EID, changes });
+    viewer.see({ type: "effect", effect: this.currentEffect });
+    viewer.see(this.levelMessage());
+    this.viewers.add(viewer);
+  }
+
+  unwatch(viewer: Viewer): void {
+    this.viewers.delete(viewer);
+  }
+
+  /** Our client knows what we do before we do it, but our viewers do not. */
+  override emit(event: Unsigned<RegionEvent>): void {
+    super.emit(event);
+    if (event.type === "attack") {
+      return;
+    }
+    const isOnUs = event.type === "particles" && event.on === this.eid;
+    this.showViewers({
+      ...event,
+      origin: LOCAL_EID,
+      ...(isOnUs && { on: LOCAL_EID }),
+    });
+  }
+
+  override remove(): void {
+    if (this.gone) {
+      return;
+    }
+    super.remove();
+    const viewers = [...this.viewers];
+    this.viewers.clear();
+    for (const viewer of viewers) {
+      viewer.playerLeft();
     }
   }
 
@@ -334,7 +407,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   private enter(region: Region, { x, y }: Point): void {
     // Makes the client forget every entity it knows and wait for a level, so
     // it always has to be followed by both.
-    this.send({ type: "leavingLevel" });
+    this.show({ type: "leavingLevel" });
 
     const staying = region === this.region;
     if (!staying) {
@@ -356,8 +429,12 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       region.add(this);
     }
 
-    this.send({ type: "entityUpdated", origin: LOCAL_EID, changes: { x, y } });
-    this.sendLevel();
+    const arrival = { type: "entityUpdated", origin: LOCAL_EID } as const;
+    this.send({ ...arrival, changes: { x, y } });
+    // Our client goes on walking if its keys are down. The others have to be
+    // told whether we do.
+    this.showViewers({ ...arrival, changes: this.locationUpdate() });
+    this.showLevel();
   }
 
   // ----- health -----------------------------------------------------------
@@ -397,7 +474,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.entrances.length = 0;
     this.enter(spawnRegion(), RESPAWN_POINT);
     this.vitals.restore();
-    this.send({ type: "youDied" });
+    this.show({ type: "youDied" });
     this.sendHealth();
   }
 
@@ -500,12 +577,17 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   showEffect(effect: string): void {
     this.cancelEffectEnd();
-    this.send({ type: "effect", effect });
+    this.changeEffect(effect);
   }
 
   clearEffect(): void {
     this.cancelEffectEnd();
-    this.send({ type: "effect", effect: null });
+    this.changeEffect(null);
+  }
+
+  private changeEffect(effect: string | null): void {
+    this.currentEffect = effect;
+    this.show({ type: "effect", effect });
   }
 
   /** Calls off the end of the current effect, which is about to be replaced. */

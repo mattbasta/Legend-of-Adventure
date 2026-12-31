@@ -3,6 +3,7 @@ import { Connection } from "./connection.ts";
 import Deferred from "./deferred.ts";
 import EventTarget from "./events.ts";
 import { judge } from "./outdated.ts";
+import { socketPath } from "./socketPath.ts";
 
 const connectionEvents = new EventTarget<{
   /** The server has greeted us. Its other messages follow. */
@@ -14,6 +15,8 @@ const connectionEvents = new EventTarget<{
   disconnected: [];
   /** There is no connection; the text says why, for the player to read. */
   waiting: [outage: string];
+  /** There will be no other connection; the text says why, for the user. */
+  ended: [reason: string];
   /** The server has moved on, and reloading did not or might not help. */
   outdated: [];
 }>();
@@ -27,13 +30,13 @@ const readyPromise = new Deferred<void>();
 // The websocket server shares the HTTP server, so the page's own host is
 // always the right endpoint.
 const wsProtocol = location.protocol === "https:" ? "wss" : "ws";
-const socketUrl = `${wsProtocol}://${location.host}/socket`;
+const socketUrl = `${wsProtocol}://${location.host}${socketPath(location.pathname)}`;
 
 const conn = new Connection({
   open(handlers) {
     const socket = new WebSocket(socketUrl);
     socket.onmessage = (message) => handlers.message(message.data);
-    socket.onclose = (event) => handlers.close(event.code);
+    socket.onclose = (event) => handlers.close(event.code, event.reason);
     return {
       isOpen: () => socket.readyState === WebSocket.OPEN,
       send: (data) => socket.send(data),
@@ -49,6 +52,7 @@ const conn = new Connection({
   onMessage: receive,
   onDisconnected: () => connectionEvents.fire("disconnected"),
   onWaiting: (outage) => connectionEvents.fire("waiting", outage),
+  onEnded: (reason) => connectionEvents.fire("ended", reason),
 });
 conn.open();
 

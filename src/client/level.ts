@@ -34,13 +34,15 @@ const levelEvents = new EventTarget<{
 window.addEventListener("resize", () => {
   offsetW = document.body.offsetWidth;
   offsetH = document.body.offsetHeight;
-  // There is nothing to center until the server has sent the first level.
-  if (levelData) setCenterPosition();
+  setCenterPosition();
 });
 
+/** Not there until the server has sent the first level. */
 let levelData: LevelData;
 
 export function setCenterPosition() {
+  if (!levelData) return;
+
   const level_h = levelData.h * tilesize;
   const level_w = levelData.w * tilesize;
 

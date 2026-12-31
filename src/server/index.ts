@@ -7,6 +7,8 @@ import { WebSocketServer } from "ws";
 import { logger } from "../logger.ts";
 import { Player } from "../entities/player.ts";
 import { disposeAllRegions } from "../regions.ts";
+import { CloseCode } from "../shared/closeCodes.ts";
+import { Spectator } from "../spectator.ts";
 import { createApp } from "./app.ts";
 import { SocketConnection } from "./socketConnection.ts";
 
@@ -16,6 +18,15 @@ const isProduction = process.env["NODE_ENV"] === "production";
 /** Connections past this are refused. Overridable for tests. */
 const MAX_CONNECTED_PLAYERS =
   Number(process.env["MAX_CONNECTED_PLAYERS"]) || 256;
+
+/**
+ * The same for spectators. They have places of their own, so that they never
+ * take a player's, and as many, since each costs about what a player does.
+ */
+const MAX_SPECTATORS = Number(process.env["MAX_SPECTATORS"]) || 256;
+
+/** Where the page at `/spectate/EID` connects to. */
+const SPECTATE_PATH = /^\/socket\/spectate\/([^/]+)$/;
 
 /**
  * The most bytes a client may send at once; it gets disconnected for more. The
@@ -33,6 +44,7 @@ const SHUTDOWN_GRACE_MS = 2_000;
 export interface ServerOptions {
   port?: number;
   maxPlayers?: number;
+  maxSpectators?: number;
   /** Rebuild the client bundle on change. Defaults to on outside production. */
   bundleClient?: boolean;
 }
@@ -48,6 +60,7 @@ export async function startServer(
 ): Promise<ServerHandle> {
   const port = options.port ?? PORT;
   const maxPlayers = options.maxPlayers ?? MAX_CONNECTED_PLAYERS;
+  const maxSpectators = options.maxSpectators ?? MAX_SPECTATORS;
   const bundleClient = options.bundleClient ?? !isProduction;
 
   const bundler = bundleClient
@@ -56,41 +69,75 @@ export async function startServer(
 
   const app = createApp();
   const server = http.createServer(app.callback());
-  const wsServer = new WebSocketServer({
-    server,
-    path: "/socket",
+  // One for each kind of client, so that each counts its own.
+  const players = new WebSocketServer({
+    noServer: true,
     maxPayload: MAX_MESSAGE_BYTES,
   });
+  const spectators = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_MESSAGE_BYTES,
+  });
+  const connected = () => players.clients.size + spectators.clients.size;
 
   // A client that vanishes without sending a close frame leaves a half-open
   // socket that `ws` never reports. Ping every interval and drop anything
   // that missed the previous round trip.
   const responsive = new WeakSet<WebSocket>();
 
-  wsServer.on("connection", (ws) => {
+  /** Returns whether there is room for it. If not, it has been told. */
+  const admit = (ws: WebSocket, kind: string, count: number, limit: number) => {
     // First, since without a listener a bad frame would take the server down,
     // and those we refuse can send one too.
     ws.on("error", (err) => logger.warn({ err }, "websocket error"));
 
-    if (wsServer.clients.size > maxPlayers) {
+    if (count > limit) {
       logger.warn(
-        { connected: wsServer.clients.size, limit: maxPlayers },
+        { kind, connected: count, limit },
         "refusing connection: server full",
       );
       // 1013 "Try Again Later".
       ws.close(1013, "Server full");
-      return;
+      return false;
     }
 
     responsive.add(ws);
     ws.on("pong", () => responsive.add(ws));
 
-    logger.info({ connected: wsServer.clients.size }, "websocket connected");
-    new Player(new SocketConnection(ws));
+    logger.info({ kind, connected: count }, "websocket connected");
+    return true;
+  };
+
+  server.on("upgrade", (request, socket, head) => {
+    const [path = ""] = (request.url ?? "").split("?");
+    if (path === "/socket") {
+      players.handleUpgrade(request, socket, head, (ws) => {
+        if (admit(ws, "player", players.clients.size, maxPlayers)) {
+          new Player(new SocketConnection(ws));
+        }
+      });
+      return;
+    }
+
+    const eid = SPECTATE_PATH.exec(path)?.[1];
+    if (eid !== undefined) {
+      spectators.handleUpgrade(request, socket, head, (ws) => {
+        if (admit(ws, "spectator", spectators.clients.size, maxSpectators)) {
+          new Spectator(new SocketConnection(ws), eid);
+        }
+      });
+      return;
+    }
+
+    // Nobody else listens to this socket, so an error on it would be fatal.
+    socket.on("error", () => socket.destroy());
+    socket.end(
+      "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
+    );
   });
 
   const heartbeat = setInterval(() => {
-    for (const ws of wsServer.clients) {
+    for (const ws of [...players.clients, ...spectators.clients]) {
       if (!responsive.has(ws)) {
         logger.info("terminating unresponsive websocket");
         ws.terminate();
@@ -116,10 +163,7 @@ export async function startServer(
 
   const shutdown = (reason: string) => {
     shuttingDown ??= (async () => {
-      logger.info(
-        { reason, connected: wsServer.clients.size },
-        "shutting down",
-      );
+      logger.info({ reason, connected: connected() }, "shutting down");
 
       clearInterval(heartbeat);
       server.close();
@@ -127,19 +171,24 @@ export async function startServer(
 
       // 1001 "Going Away" tells clients the disconnect was deliberate, so
       // they can distinguish a restart from a network failure.
-      for (const ws of wsServer.clients) {
+      for (const ws of players.clients) {
         ws.close(1001, "Server shutting down");
+      }
+      // Whoever they are watching will not be there after a restart.
+      for (const ws of spectators.clients) {
+        ws.close(CloseCode.playerLeft, "The server is restarting.");
       }
 
       const deadline = Date.now() + SHUTDOWN_GRACE_MS;
-      while (wsServer.clients.size > 0 && Date.now() < deadline) {
+      while (connected() > 0 && Date.now() < deadline) {
         await delay(25);
       }
-      for (const ws of wsServer.clients) {
+      for (const ws of [...players.clients, ...spectators.clients]) {
         ws.terminate();
       }
 
-      wsServer.close();
+      players.close();
+      spectators.close();
       server.closeAllConnections();
       // Region tick intervals would otherwise keep the event loop alive.
       disposeAllRegions();

@@ -10,7 +10,10 @@ import type { ClientMessage } from "../src/shared/messages.ts";
 function open() {
   const socket = new EventEmitter();
   const frames: string[] = [];
-  Object.assign(socket, { send: (frame: string) => frames.push(frame) });
+  Object.assign(socket, {
+    send: (frame: string) => frames.push(frame),
+    close: (code: number, reason: string) => frames.push(`${code} ${reason}`),
+  });
   const connection = new SocketConnection(socket as unknown as WebSocket);
 
   const received: ClientMessage[] = [];
@@ -84,6 +87,14 @@ describe("a player's socket", () => {
     assert.deepStrictEqual(JSON.parse(frames[0]!), [
       { type: "inventory", slots: [{ code: "f5", count: 2 }, null] },
     ]);
+  });
+
+  it("gets across what was said before it closes", async () => {
+    const { connection, frames } = open();
+    connection.send({ type: "youDied" });
+    connection.close(4001, "gone");
+    await Promise.resolve();
+    assert.deepStrictEqual(frames, ['[{"type":"youDied"}]', "4001 gone"]);
   });
 
   it("has no use for binary frames", () => {
