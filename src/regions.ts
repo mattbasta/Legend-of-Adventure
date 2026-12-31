@@ -22,6 +22,7 @@ import {
   Terrain,
 } from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
+import { isInDungeon } from "./terrainGen/dungeons.ts";
 import { EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
 
@@ -606,7 +607,7 @@ function isTownPos(x: number, y: number): boolean {
 }
 
 function isValidRegionID(id: string): boolean {
-  const [parent, type] = getRegionData(id);
+  const [parent, type, x, y] = getRegionData(id);
   if (parent === WorldType.Overworld || parent === WorldType.Ether) {
     return type === RegionType.Field;
   }
@@ -618,8 +619,9 @@ function isValidRegionID(id: string): boolean {
   const [parentWorldType, parentType, parentX, parentY] = getRegionData(parent);
   if (type === RegionType.Dungeon) {
     return (
-      parentType === RegionType.Dungeon ||
-      (parentType === RegionType.Field && isDungeonPos(parentX, parentY))
+      (parentType === RegionType.Dungeon ||
+        (parentType === RegionType.Field && isDungeonPos(parentX, parentY))) &&
+      isInDungeon(parent, x, y)
     );
   }
   if (type === RegionType.Field) {

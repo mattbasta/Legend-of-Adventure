@@ -163,10 +163,14 @@ class DungeonLayout {
       nextRoomObj.toBeProcessed = false;
     }
 
+    // The dead ends. There is always at least one: the passages form a tree
+    // that starts at the entrance, which itself always leads somewhere.
     const terminalRooms = [];
     for (const gridColumn of this.grid) {
       for (const room of gridColumn) {
-        if (room.outboundPassages === 0) {
+        // Cells that no passage ever led to have none going out either, but
+        // nobody can walk to them.
+        if (room.defined && room.outboundPassages === 0) {
           terminalRooms.push(room);
         }
       }
@@ -296,4 +300,10 @@ export function getDungeonLayout(parent: string) {
   layoutCache[parent] = layout;
 
   return layout;
+}
+
+/** Whether a dungeon's grid extends to these coordinates (0, 0 is the entrance). */
+export function isInDungeon(parent: string, x: number, y: number): boolean {
+  const { grid, entranceX, entranceY } = getDungeonLayout(parent);
+  return grid[entranceY + y]?.[entranceX + x] !== undefined;
 }
