@@ -10,10 +10,16 @@ export const keys = {
   downArrow: false,
 };
 
+const isArrow = (code: string) =>
+  /^(Arrow(Left|Up|Right|Down)|Key[WASD])$/.test(code);
+
 /** Pressed while the game had the keyboard, and not let go of since. */
 const pressed = new Set<string>();
 
 function keypress(e: KeyboardEvent, set: boolean) {
+  // A key that is held down repeats, which would undo `releaseArrows`.
+  if (isArrow(e.code) && e.repeat) return;
+
   switch (e.code) {
     case "ArrowLeft":
     case "KeyA":
@@ -51,8 +57,9 @@ window.addEventListener("keyup", function (e) {
 });
 
 /**
- * Lets go of the arrows. A key released while the tab is hidden is never
- * reported, so whoever hides the tab has to assume it was.
+ * Lets go of the arrows, until they are pressed anew. For when it is not known
+ * whether they are still down, or when going on would lead somewhere else than
+ * the player meant to go.
  */
 export function releaseArrows() {
   keys.leftArrow = false;

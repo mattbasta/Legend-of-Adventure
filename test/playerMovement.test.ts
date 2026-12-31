@@ -120,7 +120,6 @@ describe("a player who walks through a portal", () => {
   const DUNGEON = `${FIELD},dungeon:0:0`;
   const UP: Heading = [0, -1];
   const DOWN: Heading = [0, 1];
-  const STILL: Heading = [0, 0];
 
   let now: number;
   let player: Player;
@@ -161,19 +160,36 @@ describe("a player who walks through a portal", () => {
     assert.deepStrictEqual(crossings(1), [DUNGEON]);
   };
 
-  it("goes into a dungeon once, however long the key is held", () => {
+  it("stands still inside, whether or not its client has said so yet", () => {
     client.chat(`/tel 37 77 ${FIELD}`);
+    head(UP);
+    assert.deepStrictEqual(crossings(20), [DUNGEON]);
+    assertAt(player, 14, 14);
+  });
+
+  it("stands still a tile clear of the entrance on coming out", () => {
+    enterDungeon(37, 74);
+    head(UP, { x: 12, y: 16 });
+    assert.deepStrictEqual(crossings(20), [FIELD]);
+    assertAt(player, 37, 75);
+  });
+
+  it("comes out clear of an entrance it went into from the side", () => {
+    enterDungeon(36, 72);
+    head(UP, { x: 12, y: 13 });
+    assert.deepStrictEqual(crossings(20), [FIELD]);
+    assertAt(player, 36, 75);
+  });
+
+  it("can go straight back by walking on", () => {
+    enterDungeon(37, 74);
+    head(UP);
+    assert.deepStrictEqual(crossings(20), [FIELD]);
     head(UP);
     assert.deepStrictEqual(crossings(20), [DUNGEON]);
   });
 
-  it("comes out of a dungeon once, however long the key is held", () => {
-    enterDungeon(37, 74);
-    head(UP, { x: 12, y: 16 });
-    assert.deepStrictEqual(crossings(20), [FIELD]);
-  });
-
-  it("is heard once at both ends, and not when kept from going back", () => {
+  it("is heard once at both ends", () => {
     const [outside, inside] = [new FakeClient(), new FakeClient()];
     for (const [bystander, place] of [
       [outside, `30 77 ${FIELD}`],
@@ -190,66 +206,35 @@ describe("a player who walks through a portal", () => {
 
     client.chat(`/tel 37 77 ${FIELD}`);
     head(UP);
-    // Long enough to walk all the way across the exit, still holding the key.
     assert.deepStrictEqual(crossings(20), [DUNGEON]);
     assert.deepStrictEqual(heard(), [1, 1, 1]);
 
-    head(STILL, { x: 13, y: 8 });
-    head(DOWN);
+    head(UP);
     assert.deepStrictEqual(crossings(20), [FIELD]);
     assert.deepStrictEqual(heard(), [2, 2, 2]);
   });
 
-  it("stays out when that is on the portal itself", () => {
-    // In from the side, and so out at the height they went in at.
-    enterDungeon(36, 72);
-    head(UP, { x: 12, y: 13 });
-    assert.deepStrictEqual(crossings(2), [FIELD]);
-    head(STILL);
-    assert.deepStrictEqual(crossings(10), []);
-  });
-
-  it("is not thrown back for pressing a second key", () => {
-    client.chat(`/tel 37 77 ${FIELD}`);
-    head(UP);
-    assert.deepStrictEqual(crossings(6), [DUNGEON]);
-    head([-1, -1]);
-    assert.deepStrictEqual(crossings(5), []);
-  });
-
-  it("can go back after letting go of the key", () => {
-    client.chat(`/tel 37 77 ${FIELD}`);
-    head(UP);
-    assert.deepStrictEqual(crossings(6), [DUNGEON]);
-    head(STILL);
-    assert.deepStrictEqual(crossings(3), []);
-    head(UP);
-    assert.deepStrictEqual(crossings(5), [FIELD]);
-  });
-
-  it("can go back after walking past the way out and turning around", () => {
-    client.chat(`/tel 37 77 ${FIELD}`);
-    head(UP);
-    assert.deepStrictEqual(crossings(6), [DUNGEON]);
-    head(UP, { x: 13, y: 8 });
-    assert.deepStrictEqual(crossings(1), []);
-    head(DOWN);
-    assert.deepStrictEqual(crossings(5), [FIELD]);
-  });
-
-  it("keeps walking on the other side of a house door", () => {
+  it("stands still on either side of a house door", () => {
     const region = getRegion(WorldType.Overworld, RegionType.Field, 0, 0)!;
     const door = [...region.terrain.portals].find(({ target }) =>
       target.startsWith("house"),
     )!;
-    const house = `${region.id},${door.target}`;
     client.chat(`/tel ${door.x} ${door.y + 4} ${region.id}`);
     head(UP);
-    assert.deepStrictEqual(crossings(10), [house]);
-    assert.ok(player.y < door.destY - 1, `stopped at ${player.y}`);
+    assert.deepStrictEqual(crossings(20), [`${region.id},${door.target}`]);
+    assertAt(player, door.destX, door.destY);
 
     head(DOWN);
     assert.deepStrictEqual(crossings(20), [region.id]);
-    assert.ok(player.y > door.y + 4, `stopped at ${player.y}`);
+    assertAt(player, door.x, door.y + 3);
+  });
+
+  it("keeps walking over the edge of a region, which is no portal", () => {
+    client.chat("/tel 99 50 overworld,field:0:0");
+    head([1, 0]);
+    client.say({ type: "slide", x: 1, y: 0, arrival: { x: 0.5, y: 50 } });
+    assert.deepStrictEqual(crossings(4), []);
+    assert.strictEqual(player.region.id, FIELD);
+    assertAt(player, 0.5 + PLAYER_SPEED * 4 * TICK_MS, 50);
   });
 });

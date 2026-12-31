@@ -32,7 +32,6 @@ import type {
   Point,
   RegionView,
   SpeciesTraits,
-  Step,
 } from "./types.ts";
 
 export const MAX_HEALTH = 100;
@@ -99,11 +98,6 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   /** Where to come out again, one for each portal gone through. */
   private readonly entrances: Point[] = [];
-  /**
-   * The way we were walking when a portal brought us here. No portal takes us
-   * for as long as this is set: see `settleIn`.
-   */
-  private arrivalCourse: Step | null = null;
   /** The end of whatever effect we are under, if it is going to have one. */
   private effectEnd: TaskId | null = null;
   private currentEffect: string | null = null;
@@ -220,7 +214,6 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.y = y;
     this.movement.adopt(velocity, direction);
     this.movement.discardElapsed(this.clock());
-    this.settleIn();
     this.broadcastLocation();
   }
 
@@ -401,41 +394,18 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.y = clamp(y, 0, this.region.height);
   }
 
-  /**
-   * Lets portals take us again after one has, once we have stopped or turned
-   * and are clear of them.
-   *
-   * Both ends of a dungeon's portals are walked into going up, and each puts us
-   * right below the other. Whoever has yet to let go of the key would be thrown
-   * straight back.
-   */
-  private settleIn(): void {
-    if (!this.arrivalCourse) {
-      return;
-    }
-    const { velX, velY } = this.movement;
-    const [arrivalX, arrivalY] = this.arrivalCourse;
-    // Sliding along a wall, or pressing another key as well, is no turn.
-    const walkingOn = velX * arrivalX + velY * arrivalY > 0;
-    const onPortal = [...this.region.terrain.portals].some((portal) =>
-      portal.collidingWithEntity(this),
-    );
-    if (!walkingOn && !onPortal) {
-      this.arrivalCourse = null;
-    }
-  }
-
   private checkPortals(): void {
-    if (this.arrivalCourse) {
-      return;
-    }
     for (const portal of this.region.terrain.portals) {
       if (!portal.collidingWithEntity(this)) {
         continue;
       }
 
       this.log.debug("in contact with portal");
-      const here = { x: this.x, y: this.y };
+      // A tile clear of the portal, or it would take us right back.
+      const doorstep = {
+        x: this.x,
+        y: portal.y + portal.height + this.height + 1,
+      };
       let destination = { x: portal.destX, y: portal.destY };
       let target: string;
 
@@ -445,23 +415,23 @@ export class Player extends Animat implements CheatTarget, ItemUser {
         // own destination has to do.
         const entrance = this.entrances.pop();
         if (entrance) {
-          destination = { x: entrance.x, y: entrance.y + 1 };
+          destination = entrance;
         }
       } else if (portal.target === ".") {
         target = this.region.id;
         this.entrances.pop();
-        this.entrances.push(here);
+        this.entrances.push(doorstep);
       } else {
         target = `${this.region.id},${portal.target}`;
-        this.entrances.push(here);
+        this.entrances.push(doorstep);
       }
 
       const region = getRegionData(target);
       const sound = passageSound(this.region.type, region[1]);
       this.announceSound(sound);
+      // Our client lets go of its keys, but we would walk on until it said so.
+      this.halt();
       this.sendToLocation(...region, destination);
-      this.arrivalCourse = [this.movement.velX, this.movement.velY];
-      this.settleIn();
       // For those at the other end. We have only just heard it, and so have
       // our viewers, hence past our own `emit`.
       const { x, y } = this;
@@ -471,6 +441,12 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   }
 
   // ----- getting about ----------------------------------------------------
+
+  /** Stands still, without telling anybody. */
+  private halt(): void {
+    const { dirX, dirY } = this.movement;
+    this.movement.adopt([0, 0], [dirX, dirY]);
+  }
 
   private sendToLocation(
     parentID: string,
@@ -511,7 +487,6 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.x = x;
     this.y = y;
     this.movement.discardElapsed(this.clock());
-    this.arrivalCourse = null;
 
     if (staying) {
       // Not to our viewers, who are told below, after they have forgotten and
@@ -524,8 +499,8 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
     const arrival = { type: "entityUpdated", origin: LOCAL_EID } as const;
     this.send({ ...arrival, changes: { x, y } });
-    // Our client goes on walking if its keys are down. The others have to be
-    // told whether we do.
+    // Our client goes on walking if we got here on foot and its keys are down.
+    // The others have to be told whether we do.
     this.showViewers({ ...arrival, changes: this.locationUpdate() });
     this.showLevel();
   }
@@ -650,8 +625,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       return "out-of-bounds";
     }
 
-    const { dirX, dirY } = this.movement;
-    this.movement.adopt([0, 0], [dirX, dirY]);
+    this.halt();
     this.enter(target, { x, y });
     return "ok";
   }
