@@ -6,15 +6,18 @@ import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
 import { Sentient } from "../src/entities/sentient.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
-import { Event, EventType } from "../src/events.ts";
+import type { RegionEvent } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
 /** Swings at a point and lets the region react to it. */
-function strike(region: FakeRegion, x: number, y: number, weapon = "null") {
-  region.broadcast(
-    new Event(EventType.DIRECT_ATTACK, `${x} ${y} ${weapon}`, { eid: "p1" }),
-  );
+function strike(
+  region: FakeRegion,
+  x: number,
+  y: number,
+  weapon: string | null = null,
+) {
+  region.strike("p1", { x, y }, weapon);
   region.tick();
 }
 
@@ -27,7 +30,7 @@ const strikeFrom = (
 ) => strike(region, x + 0.5, y - 0.5, weapon);
 
 const sounds = (region: FakeRegion) =>
-  region.eventsOfType(EventType.SOUND).map((event) => event.body);
+  region.eventsOfType("sound").map(({ sound, x, y }) => [sound, x, y]);
 
 const codes = (region: FakeRegion) => region.items.map((item) => item.code);
 
@@ -54,7 +57,7 @@ describe("Chest", () => {
     strike(region, 50, 50);
     assert.deepStrictEqual(codes(region), ["wsw.plain.1", "f5", "p2"]);
     assert.ok(!region.has(chest.eid));
-    assert.deepStrictEqual(sounds(region), ["chest_smash:50:50"]);
+    assert.deepStrictEqual(sounds(region), [["chest_smash", 50, 50]]);
 
     strike(region, 50, 50);
     assert.strictEqual(region.items.length, 3, "nothing left to hit");
@@ -72,11 +75,8 @@ describe("Chest", () => {
 
   it("counts every blow landed within one tick", () => {
     const { region, chest } = placeChest("f1", "f2", "f3");
-    const blow = new Event(EventType.DIRECT_ATTACK, "50 50 null", {
-      eid: "p1",
-    });
-    region.broadcast(blow);
-    region.broadcast(blow);
+    region.strike("p1", { x: 50, y: 50 });
+    region.strike("p1", { x: 50, y: 50 });
     region.tick();
     assert.deepStrictEqual(codes(region), ["f1", "f2"]);
     assert.ok(region.has(chest.eid));
@@ -163,7 +163,7 @@ describe("Chest", () => {
 
   it("uses the client's chest prototype", () => {
     const { chest } = placeChest();
-    assert.strictEqual(JSON.parse(`${chest}`).proto, "chest");
+    assert.strictEqual(chest.snapshot().proto, "chest");
   });
 });
 
@@ -200,7 +200,7 @@ describe("Pot", () => {
     strike(region, 50, 50);
 
     assert.ok(!region.has(pot.eid));
-    assert.deepStrictEqual(sounds(region), ["pot_smash:50:50"]);
+    assert.deepStrictEqual(sounds(region), [["pot_smash", 50, 50]]);
     const [item] = region.items;
     assert.strictEqual(item?.code, "f5");
     assert.deepStrictEqual([item.x, item.y], [50.275, 50]);
@@ -222,7 +222,7 @@ describe("Pot", () => {
   it("sounds like a chest when it is made of wood", () => {
     const { region } = placePot(2);
     strike(region, 50, 50);
-    assert.deepStrictEqual(sounds(region), ["chest_smash:50:50"]);
+    assert.deepStrictEqual(sounds(region), [["chest_smash", 50, 50]]);
   });
 
   it("ignores blows that miss", () => {
@@ -304,13 +304,16 @@ describe("Pot", () => {
 
     region.tick();
     const wounds = region
-      .eventsOfType(EventType.PARTICLE_MACRO)
-      .map((event) => event.origin?.eid);
+      .eventsOfType("particles")
+      .map((event) => event.origin);
     assert.deepStrictEqual(wounds, [guard?.eid], "the blow landed, once");
     const [reply] = region
-      .eventsOfType(EventType.DIRECT_ATTACK)
-      .filter((event) => event.origin?.eid === guard?.eid);
-    assert.strictEqual(reply?.body, "51 49.5 null");
+      .eventsOfType("attack")
+      .filter((event) => event.origin === guard?.eid);
+    assert.deepStrictEqual(
+      [reply?.x, reply?.y, reply?.weapon],
+      [51, 49.5, null],
+    );
   });
 
   it("passes the blow on to an ambush from whichever side it came", () => {
@@ -327,7 +330,7 @@ describe("Pot", () => {
 
       strikeFrom(region, x, y, "wsw.sharp.12");
       region.tick();
-      const wounds = region.eventsOfType(EventType.PARTICLE_MACRO);
+      const wounds = region.eventsOfType("particles");
       assert.strictEqual(wounds.length, 1, side);
     }
   });
@@ -345,23 +348,28 @@ describe("Pot", () => {
     region.tick();
 
     const wounds = region
-      .eventsOfType(EventType.PARTICLE_MACRO)
-      .filter((event) => event.origin?.eid === bystander.eid);
+      .eventsOfType("particles")
+      .filter((event) => event.origin === bystander.eid);
     assert.strictEqual(wounds.length, 1);
   });
 
   it("forwards the blow as it was struck", () => {
     const { region, pot } = placePot();
-    const delivered: Array<{ eid: string; wire: string }> = [];
-    region.deliver = (eid, event) =>
-      void delivered.push({ eid, wire: `${event}` });
+    const delivered: Array<{ eid: string; event: RegionEvent }> = [];
+    region.deliver = (eid, event) => void delivered.push({ eid, event });
     pot.hide({ ambush: EntityType.wolf });
 
     strike(region, 50.5, 49.75, "wsw.sharp.12");
     assert.deepStrictEqual(delivered, [
       {
         eid: region.spawned[0]!.eid,
-        wire: "dakevt:p1\n50.5 49.75 wsw.sharp.12",
+        event: {
+          type: "attack",
+          origin: "p1",
+          x: 50.5,
+          y: 49.75,
+          weapon: "wsw.sharp.12",
+        },
       },
     ]);
   });

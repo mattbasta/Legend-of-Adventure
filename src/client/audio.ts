@@ -23,7 +23,40 @@ export async function loadBuffer(urls: string[]): Promise<AudioBuffer> {
   throw new AggregateError(errors, `Could not load ${urls.join(" or ")}`);
 }
 
+/** Of everything we render ourselves. */
+export const SAMPLE_RATE = 44_100;
+
+/** Wraps samples at SAMPLE_RATE, which can be done before sound is allowed. */
+export function toBuffer(samples: Float32Array<ArrayBuffer>): AudioBuffer {
+  const buffer = new AudioBuffer({
+    length: samples.length,
+    sampleRate: SAMPLE_RATE,
+  });
+  buffer.copyToChannel(samples, 0);
+  return buffer;
+}
+
 let context: AudioContext | null = null;
+/** What everything goes through on its way out. */
+let master: GainNode | null = null;
+let muted = false;
+
+/** Allows sound, which only works while a press or a click is being handled. */
+export async function allowSound(): Promise<void> {
+  if (!context) {
+    context = new AudioContext();
+    master = context.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(context.destination);
+  }
+  await context.resume();
+}
+
+export function setMuted(isMuted: boolean) {
+  muted = isMuted;
+  // Not at once, which would click.
+  master?.gain.setTargetAtTime(muted ? 0 : 1, context!.currentTime, 0.02);
+}
 
 /**
  * Browsers allow no sound until the player has pressed or clicked something,
@@ -32,8 +65,7 @@ let context: AudioContext | null = null;
 export function unlockOnGesture(onUnlock: () => void) {
   const unlock = () => {
     if (context?.state === "running") return;
-    context ??= new AudioContext();
-    void context.resume();
+    void allowSound();
     onUnlock();
   };
   for (const type of ["keydown", "pointerdown", "click"]) {
@@ -53,15 +85,15 @@ function start(
   source.loop = loop;
   const gain = ctx.createGain();
   gain.gain.value = volume;
-  source.connect(gain).connect(ctx.destination);
+  source.connect(gain).connect(master!);
   source.start();
   return { source, gain };
 }
 
 /** Plays a sound once, if sound is allowed: a late one is worse than none. */
-export function playOnce(buffer: AudioBuffer, volume: number) {
-  if (context?.state !== "running") return;
-  start(context, buffer, volume, false);
+export function playOnce(buffer: AudioBuffer, volume: number): Voice | null {
+  if (context?.state !== "running") return null;
+  return start(context, buffer, volume, false);
 }
 
 /** Fades a loop in. Returns null until the player has pressed something. */

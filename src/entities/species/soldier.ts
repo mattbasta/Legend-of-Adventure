@@ -31,6 +31,7 @@ const SOLDIER: PersonTraits = {
   nametag: "Soldier",
   hurtParticle: "bloodspatter",
   weapon: SOLDIER_WEAPON,
+  strikeSound: "weapon_swing",
   // Not one for small talk. What it does have to say, it says below.
   phrases: [],
   // What it does about people depends on what they do: see `GuardBehavior`.

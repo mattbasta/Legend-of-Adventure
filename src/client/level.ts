@@ -1,3 +1,4 @@
+import type { LevelData } from "../shared/messages.ts";
 import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import * as entities from "./entities.ts";
@@ -5,32 +6,17 @@ import EventTarget from "./events.ts";
 import type { GameImages } from "./images.ts";
 import settings from "./settings.ts";
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 let offsetX = 0;
 let offsetY = 0;
 let offsetW = document.body.offsetWidth;
 let offsetH = document.body.offsetHeight;
 
 const tilesize = settings.tilesize;
-
-export type LevelData = {
-  h: number;
-  w: number;
-  x: number;
-  y: number;
-
-  can_slide: boolean;
-
-  tileset: GameImages;
-  level: Array<Array<number>>;
-  hitmap: Array<Array<0 | 1>>;
-  portals: Array<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    target: string;
-  }>;
-};
 
 const levelEvents = new EventTarget<{
   pause: [];
@@ -53,13 +39,15 @@ const levelEvents = new EventTarget<{
 window.addEventListener("resize", () => {
   offsetW = document.body.offsetWidth;
   offsetH = document.body.offsetHeight;
-  // There is nothing to center until the server has sent the first level.
-  if (levelData) setCenterPosition();
+  setCenterPosition();
 });
 
+/** Not there until the server has sent the first level. */
 let levelData: LevelData;
 
 export function setCenterPosition() {
+  if (!levelData) return;
+
   const level_h = levelData.h * tilesize;
   const level_w = levelData.w * tilesize;
 
@@ -122,33 +110,24 @@ export function setCenterPosition() {
   );
 }
 
-let alreadyListening = false;
-async function registerLevel(position?: string) {
-  if (alreadyListening) {
-    return;
-  }
+let betweenLevels = false;
+
+/** Puts everything on hold until the server sends the next level. */
+function leaveLevel() {
+  betweenLevels = true;
   unload();
-  alreadyListening = true;
-  await comm.ready;
-  if (position) {
-    comm.send("lev", position);
-  }
-  const [body] = await comm.messages.waitFor("lev");
-  alreadyListening = false;
-  prepare(JSON.parse(body));
 }
 
-// Location change notification
-comm.messages.on("flv", function () {
-  registerLevel(); // We want to strip the args.
-  unload();
-});
+comm.messages.on("leavingLevel", leaveLevel);
 
-// The next connection puts us in the spawn region. If we were between levels
-// already, whoever is waiting for the old one gets the new one instead.
-comm.connection.on("disconnected", function () {
-  registerLevel();
-  unload();
+// The next connection puts us in the spawn region.
+comm.connection.on("disconnected", leaveLevel);
+
+// Not to be put off until later: the messages that follow are about this level,
+// and may be in the same frame.
+comm.messages.on("level", ({ level }) => {
+  betweenLevels = false;
+  prepare(level);
 });
 
 function prepare(data: LevelData) {
@@ -175,14 +154,16 @@ function unload() {
   levelEvents.fire("unload");
 }
 
-// Bind initial startup handlers.
-registerLevel();
+leaveLevel();
 
-export const load = (x: number, y: number) => {
-  registerLevel(`${x}:${y}`);
+/** Leaves for the region at `x`, `y`, to come in at `arrival`. */
+export const load = (x: number, y: number, arrival: Point) => {
+  if (betweenLevels) return;
+  leaveLevel();
+  comm.send({ type: "slide", x, y, arrival });
 };
 export const canSlide = () => levelData.can_slide;
-export const getTileset = () => levelData.tileset;
+export const getTileset = () => levelData.tileset as GameImages;
 export const getHitmap = () => levelData.hitmap;
 export const getTerrain = () => levelData.level;
 export const getX = () => levelData.x;

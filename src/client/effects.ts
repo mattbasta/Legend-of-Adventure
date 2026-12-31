@@ -5,20 +5,10 @@ const outputCanvas = document.getElementById(
   "output_full",
 ) as HTMLCanvasElement;
 
-// Effects
-comm.messages.on("efx", (body) => {
-  outputCanvas.style.transform = "";
-  outputCanvas.style.webkitTransform = "";
-  settings.effect = body;
-
-  if (body === "flip") {
-    outputCanvas.style.transform = "scale(1, -1)";
-  }
-});
-// Clear Effects
-function clearEffect() {
-  settings.effect = null;
-  outputCanvas.style.transform = "";
+function setEffect(effect: string | null) {
+  settings.effect = effect;
+  outputCanvas.style.transform = effect === "flip" ? "scale(1, -1)" : "";
 }
-comm.messages.on("efc", clearEffect);
-comm.connection.on("disconnected", clearEffect);
+
+comm.messages.on("effect", ({ effect }) => setEffect(effect));
+comm.connection.on("disconnected", () => setEffect(null));

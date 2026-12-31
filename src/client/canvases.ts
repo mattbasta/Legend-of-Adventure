@@ -23,7 +23,7 @@ export function prepareContext(context: CanvasRenderingContext2D) {
 }
 
 function create(name: string, canvasSet = canvases, contextSet = contexts) {
-  var canvas = document.createElement("canvas");
+  const canvas = document.createElement("canvas");
   if (canvasSet === canvases) {
     canvas.height = defaultHeight * settings.scales[name]!;
     canvas.width = defaultWidth * settings.scales[name]!;
@@ -33,8 +33,8 @@ function create(name: string, canvasSet = canvases, contextSet = contexts) {
 }
 
 export const getCanvas = function (name: string, setName?: string) {
-  var canvasSet = canvases;
-  var contextSet = contexts;
+  let canvasSet = canvases;
+  let contextSet = contexts;
   if (setName) {
     if (!sets[setName]) {
       sets[setName] = { canvases: {}, contexts: {} };
@@ -49,8 +49,8 @@ export const getCanvas = function (name: string, setName?: string) {
 };
 
 export const getContext = function (name: string, setName?: string) {
-  var canvasSet = canvases;
-  var contextSet = contexts;
+  let canvasSet = canvases;
+  let contextSet = contexts;
   if (setName) {
     if (!sets[setName]) {
       sets[setName] = { canvases: {}, contexts: {} };
@@ -68,7 +68,7 @@ export const getContext = function (name: string, setName?: string) {
 export const setSizes = function (width: number, height: number) {
   defaultWidth = width;
   defaultHeight = height;
-  for (var c in canvases) {
+  for (const c in canvases) {
     if (c === "output") continue; // Don't scale output
     canvases[c]!.height = height * settings.scales[c]!;
     canvases[c]!.width = width * settings.scales[c]!;

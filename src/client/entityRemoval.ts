@@ -1,14 +1,13 @@
-/** The registry key of the player's own avatar. */
-export const LOCAL_EID = "local";
+import { LOCAL_EID } from "../shared/localEid.ts";
 
 /**
  * Removes `eid` from the entity registry, returning the removed entity along
  * with the eid the camera should follow from now on.
  *
  * Removing an entity that isn't there is a no-op: a death is announced with
- * `ded` and then again with the `del` for leaving the region. The local
- * avatar is never removed, because the camera, input, chat, and sound all
- * assume that it exists.
+ * `entityDied` and then again with the `entityRemoved` for leaving the region.
+ * The local avatar is never removed, because the camera, input, chat, and
+ * sound all assume that it exists.
  *
  * This is separate from entities.ts, which opens the websocket on import, so
  * that it can be tested without a browser.

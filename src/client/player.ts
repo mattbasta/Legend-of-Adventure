@@ -10,11 +10,11 @@ const MAX_HEALTH = 100;
 let health = MAX_HEALTH;
 let lowHealth: ReturnType<typeof setInterval> | null = null;
 
-comm.messages.on("hea", function (body) {
-  const newHealth = parseInt(body, 10);
+comm.messages.on("health", function (message) {
+  const newHealth = Math.trunc(message.health);
 
   if (newHealth < health) {
-    sound.playSound("hit_grunt" + ((Math.random() * 4) | 0), 0);
+    sound.playSound("hit_grunt");
   }
 
   setHealth(newHealth);

@@ -1,13 +1,9 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import {
-  ATTACK_COOLDOWN_MS,
-  FANGS,
-  HURT_DISTANCE,
-} from "../src/entities/constants.ts";
+import { FANGS, HURT_DISTANCE } from "../src/entities/constants.ts";
+import { cooldownOf } from "../src/entities/entity.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { type Dummy, FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
@@ -20,9 +16,8 @@ const addPlayer = (region: FakeRegion, x: number, y: number): Dummy =>
   region.addDummy({ eid: "p1", type: EntityType.player, x, y });
 
 const howls = (region: FakeRegion): number =>
-  region
-    .eventsOfType(EventType.SOUND)
-    .filter((event) => event.body.startsWith("wolf_howl:")).length;
+  region.eventsOfType("sound").filter((event) => event.sound === "wolf_howl")
+    .length;
 
 const distance = (
   a: { x: number; y: number },
@@ -63,7 +58,7 @@ describe("Wolf", () => {
       const region = new FakeRegion();
       const wolf = makeWolf(region);
       const player = addPlayer(region, x, y);
-      const strikes = () => region.eventsOfType(EventType.DIRECT_ATTACK);
+      const strikes = () => region.eventsOfType("attack");
 
       while (strikes().length === 0) {
         region.tick();
@@ -75,8 +70,13 @@ describe("Wolf", () => {
         );
       }
 
-      assert.strictEqual(strikes()[0]!.origin?.eid, wolf.eid);
-      assert.strictEqual(strikes()[0]!.body, `${x + 0.5} ${y - 0.5} ${FANGS}`);
+      assert.deepStrictEqual(strikes()[0], {
+        type: "attack",
+        origin: wolf.eid,
+        x: x + 0.5,
+        y: y - 0.5,
+        weapon: FANGS,
+      });
     }
   });
 
@@ -86,9 +86,9 @@ describe("Wolf", () => {
     const bites: number[] = [];
     const watch = (forMs: number) => {
       for (const until = region.now + forMs; region.now < until;) {
-        const before = region.eventsOfType(EventType.DIRECT_ATTACK).length;
+        const before = region.eventsOfType("attack").length;
         region.tick();
-        if (region.eventsOfType(EventType.DIRECT_ATTACK).length > before) {
+        if (region.eventsOfType("attack").length > before) {
           bites.push(region.now);
         }
       }
@@ -105,7 +105,7 @@ describe("Wolf", () => {
     assert.ok(first! <= 2 * TICK_MS, "expected the first bite at once");
     assert.deepStrictEqual(
       rest,
-      rest.map((_, i) => first! + (i + 1) * ATTACK_COOLDOWN_MS),
+      rest.map((_, i) => first! + (i + 1) * cooldownOf(FANGS)),
     );
     assert.strictEqual(bites.length, 7);
   });
@@ -120,10 +120,7 @@ describe("Wolf", () => {
         }
       }
       region.advance(20_000);
-      assert.strictEqual(
-        region.eventsOfType(EventType.DIRECT_ATTACK).length,
-        0,
-      );
+      assert.strictEqual(region.eventsOfType("attack").length, 0);
       return region.locationUpdates(wolf.eid);
     };
     assert.deepStrictEqual(wander(true), wander(false));
@@ -228,8 +225,13 @@ describe("Wolf", () => {
       region.tick();
       assert.strictEqual(wolf.behavior.current.kind, kind);
     }
-    region.advance(6_000);
-    assert.ok(distance(wolf, player) >= 15, `at ${distance(wolf, player)}`);
+    // It comes back for more as soon as it feels safe, so look all the time.
+    let furthest = 0;
+    for (let t = 0; t < 6_000; t += TICK_MS) {
+      region.tick();
+      furthest = Math.max(furthest, distance(wolf, player));
+    }
+    assert.ok(furthest >= 15, `no further than ${furthest}`);
   });
 
   it("lets go of another wolf after five seconds, for fresh prey", () => {
@@ -275,7 +277,7 @@ describe("Wolf", () => {
         region.tick();
       }
 
-      assert.strictEqual(region.eventsOfType(EventType.DEATH).length, 1);
+      assert.strictEqual(region.eventsOfType("entityDied").length, 1);
       assert.ok(!region.has(wolf.eid));
       assert.deepStrictEqual(
         region.items.map(({ code }) => code),

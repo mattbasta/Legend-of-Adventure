@@ -46,10 +46,6 @@ export const WEAPON_PREFIXES: Record<string, number> = {
 // How far outside an entity's hitbox an attack still lands.
 export const ATTACK_WIGGLE_ROOM: Point = { x: 0.5, y: 0.5 };
 
-// How long an entity needs between one blow and the next. As it was in the
-// Python version; the Go one struck on every tick.
-export const ATTACK_COOLDOWN_MS = 1_500;
-
 // How far away an entity notices other entities' movement (in tiles).
 export const ENTITY_VISION = 20;
 
@@ -67,8 +63,10 @@ export const HURT_DISTANCE = 1;
  *
  * They are named in the blows they strike and nowhere else. "sp" is not one
  * of the `WEAPONS` kinds, so `checkItemCode` refuses every one of these: they
- * cannot be dropped, put in a chest, or handed out with `/giv`.
+ * cannot be dropped, put in a chest, or handed out with `/giv`. All of them
+ * start with this.
  */
+export const CREATURE_WEAPON_PREFIX = "wsp.";
 export const SOLDIER_WEAPON = "wsp.soldier";
 /** What the bully has instead of a real weapon. Does no damage at all. */
 export const TICKLING_FINGERS = "wsp.tickle";

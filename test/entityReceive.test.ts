@@ -1,4 +1,4 @@
-import { describe, it, mock } from "node:test";
+import { describe, it } from "node:test";
 import * as assert from "assert";
 
 import { Entity } from "../src/entities/entity.ts";
@@ -9,7 +9,7 @@ import type {
   EventBatch,
   HeardEvent,
 } from "../src/entities/types.ts";
-import { Event, type EventBodies, EventType } from "../src/events.ts";
+import type { RegionEvent } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
@@ -55,135 +55,114 @@ function listen() {
 }
 
 /** What a listener makes of one event broadcast by someone else. */
-function hear<T extends EventType>(
-  type: T,
-  body: EventBodies[T],
-  origin: { eid: string } | null = { eid: "p1" },
-): EventBatch {
+function hear(event: RegionEvent): EventBatch {
   const { region, listener } = listen();
-  region.broadcast(new Event(type, body, origin));
+  region.broadcast(event);
   region.tick();
   return listener.batch;
 }
 
-/** A body the compiler would reject, as a version-skewed peer might send. */
-const malformed = (body: string) => body as `${number} ${number} ${string}`;
+const BLOW = {
+  type: "attack",
+  origin: "p1",
+  x: 50,
+  y: 50,
+  weapon: null,
+} as const;
+const HELLO = {
+  type: "chat",
+  origin: "p1",
+  x: 48,
+  y: 50,
+  text: "hello\nthere",
+} as const;
 
 describe("Entity.receive", () => {
-  it("queues a direct attack, with where it landed and what struck", () => {
-    assert.deepStrictEqual(
-      hear(EventType.DIRECT_ATTACK, "50.5 49.25 wsw.sharp.12"),
-      {
-        ...NOTHING,
-        attacks: [
-          {
-            source: "p1",
-            x: 50.5,
-            y: 49.25,
-            blow: { damage: 10, weapon: "wsw.sharp.12" },
-          },
-        ],
-      },
-    );
-  });
-
-  it("reads a `null` weapon as bare hands", () => {
-    const { attacks } = hear(EventType.DIRECT_ATTACK, "50 50 null");
-    assert.strictEqual(attacks[0]?.blow.weapon, null);
+  it("queues an attack, with where it landed and what struck", () => {
+    const blow = { ...BLOW, x: 50.5, y: 49.25, weapon: "wsw.sharp.12" };
+    assert.deepStrictEqual(hear(blow), {
+      ...NOTHING,
+      attacks: [
+        {
+          source: "p1",
+          x: 50.5,
+          y: 49.25,
+          blow: { damage: 10, weapon: "wsw.sharp.12" },
+        },
+      ],
+    });
   });
 
   it("queues attacks that miss, leaving the hitbox to the receiver", () => {
-    const { attacks } = hear(EventType.DIRECT_ATTACK, "90 90 null");
+    const { attacks } = hear({ ...BLOW, x: 90, y: 90 });
     assert.strictEqual(attacks.length, 1);
   });
 
   it("queues chat as heard speech, newlines and all", () => {
-    assert.deepStrictEqual(hear(EventType.CHAT, "48 50\nhello\nthere"), {
+    assert.deepStrictEqual(hear(HELLO), {
       ...NOTHING,
       heard: [{ source: "p1", x: 48, y: 50, message: "hello\nthere" }],
     });
   });
 
-  it("queues a death as a departure of its origin", () => {
-    assert.deepStrictEqual(hear(EventType.DEATH, ""), {
-      ...NOTHING,
-      departed: [{ source: "p1" }],
-    });
-  });
-
-  it("ignores a death that names nobody", () => {
-    assert.deepStrictEqual(hear(EventType.DEATH, "", null), NOTHING);
-  });
-
-  it("queues an exit as a departure of whoever its body names", () => {
-    assert.deepStrictEqual(hear(EventType.REGION_EXIT, "p2", null), {
-      ...NOTHING,
-      departed: [{ source: "p2" }],
-    });
+  it("queues a death or an exit as a departure of its origin", () => {
+    for (const type of ["entityDied", "entityRemoved"] as const) {
+      assert.deepStrictEqual(
+        hear({ type, origin: "p1" }),
+        { ...NOTHING, departed: [{ source: "p1" }] },
+        type,
+      );
+    }
   });
 
   it("reports one departure when something dies and is then removed", () => {
     const { region, listener } = listen();
-    region.broadcast(new Event(EventType.DEATH, "", { eid: "p1" }));
-    region.broadcast(new Event(EventType.REGION_EXIT, "p1", { eid: "p1" }));
+    region.broadcast({ type: "entityDied", origin: "p1" });
+    region.broadcast({ type: "entityRemoved", origin: "p1" });
     region.tick();
     assert.deepStrictEqual(listener.departed, [{ source: "p1" }]);
   });
 
   it("still counts a blow that nobody claims", () => {
-    const { attacks } = hear(EventType.DIRECT_ATTACK, "50 50 null", null);
+    const { attacks } = hear({ ...BLOW, origin: null });
     assert.strictEqual(attacks[0]?.source, "");
   });
 
   it("ignores positions, which are pulled rather than delivered", () => {
-    for (const type of [
-      EventType.ENTITY_UPDATE,
-      EventType.REGION_ENTRANCE,
-      EventType.SPAWN,
-    ]) {
-      assert.deepStrictEqual(hear(type, "{}\n50 50"), NOTHING, type);
+    const origin = "p1";
+    const entity = new Listener(new FakeRegion()).snapshot();
+    for (const event of [
+      { type: "entityAdded", origin, entity },
+      { type: "entityUpdated", origin, changes: { x: 50, y: 50 } },
+      { type: "entityOverridden", origin, key: "x", value: "50" },
+    ] as const) {
+      assert.deepStrictEqual(hear(event), NOTHING, event.type);
     }
   });
 
   it("ignores events meant for clients", () => {
-    assert.deepStrictEqual(hear(EventType.SOUND, "bleat:50:50"), NOTHING);
-    assert.deepStrictEqual(hear(EventType.PARTICLE_MACRO, "1 2 x 3"), NOTHING);
+    const here = { origin: "p1", x: 50, y: 50 } as const;
+    for (const event of [
+      { type: "sound", ...here, sound: "bleat" },
+      { type: "particles", ...here, macro: "godmode", count: 3, on: null },
+    ] as const) {
+      assert.deepStrictEqual(hear(event), NOTHING, event.type);
+    }
   });
 
   it("ignores its own events, even if the host delivers them", () => {
     const { region, listener } = listen();
-    listener.receive(
-      new Event(EventType.DIRECT_ATTACK, "50 50 null", listener),
-    );
-    listener.receive(new Event(EventType.CHAT, "50 50\nhi", listener));
+    listener.receive({ ...BLOW, origin: listener.eid });
+    listener.receive({ ...HELLO, origin: listener.eid });
     region.tick();
     assert.deepStrictEqual(listener.batch, NOTHING);
   });
 
-  it("logs and drops a malformed event without losing the good ones", () => {
-    const { region, listener } = listen();
-    const debug = mock.method(listener.log, "debug", () => {});
-
-    region.broadcast(
-      new Event(EventType.DIRECT_ATTACK, malformed("over there"), {
-        eid: "p1",
-      }),
-    );
-    assert.strictEqual(debug.mock.callCount(), 1);
-
-    region.broadcast(
-      new Event(EventType.DIRECT_ATTACK, "50 50 null", { eid: "p1" }),
-    );
-    region.tick();
-    assert.strictEqual(listener.attacks.length, 1);
-    assert.strictEqual(debug.mock.callCount(), 1);
-  });
-
-  it("queues plain data, even when the origin is a live entity", () => {
+  it("queues plain data, whoever it came from", () => {
     const { region, listener } = listen();
     const other = region.place(new Listener(region), 51, 50);
-    other.emit(EventType.DIRECT_ATTACK, "50 50 null");
-    other.emit(EventType.CHAT, "51 50\nhi");
+    other.emit({ type: "attack", x: 50, y: 50, weapon: null });
+    other.emit({ type: "chat", x: 51, y: 50, text: "hi" });
     other.remove();
     region.tick();
 
@@ -197,7 +176,7 @@ describe("Entity.receive", () => {
   it("takes nothing in once removed", () => {
     const { listener } = listen();
     listener.remove();
-    listener.receive(new Event(EventType.CHAT, "50 50\nhi", { eid: "p1" }));
+    listener.receive(HELLO);
     assert.strictEqual(listener.pending, false);
   });
 });

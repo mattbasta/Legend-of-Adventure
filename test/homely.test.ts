@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import * as assert from "assert";
 
 import { Homely } from "../src/entities/species/homely.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
@@ -55,7 +54,7 @@ describe("Homely", () => {
     for (let seed = 0; seed < 20; seed++) {
       const region = new FakeRegion({ seed });
       const homely = makeHomely(region);
-      assert.strictEqual(String(homely), String(homely));
+      assert.strictEqual(homely.inspect(), homely.inspect());
 
       const atBirth = homely.describe();
       region.advance(10_000);
@@ -70,10 +69,10 @@ describe("Homely", () => {
     region.advance(60_000);
 
     assert.ok(distance(homely, { x: 50, y: 50 }) > 0, "expected it to move");
-    const [remark] = region.eventsOfType(EventType.CHAT);
+    const [remark] = region.eventsOfType("chat");
     assert.ok(
-      remark?.body.includes(`<span class="nametag">${homely.nametag}:</span> `),
-      String(remark?.body),
+      remark?.text.includes(`<span class="nametag">${homely.nametag}:</span> `),
+      String(remark?.text),
     );
   });
 
@@ -85,17 +84,24 @@ describe("Homely", () => {
     region.strike(attacker.eid, homely);
     region.advance(8_000);
 
-    assert.deepStrictEqual(
-      region.eventsOfType(EventType.PARTICLE_MACRO).map(({ body }) => body),
-      [`0.5 0 bloodspatter 5 ${homely.eid}`],
-    );
+    assert.deepStrictEqual(region.eventsOfType("particles"), [
+      {
+        type: "particles",
+        origin: homely.eid,
+        macro: "bloodspatter",
+        count: 5,
+        x: 0.5,
+        y: 0,
+        on: homely.eid,
+      },
+    ]);
     // Six tiles is as far as it could possibly get in the time.
     assert.ok(
       distance(homely, attacker) > 4,
       `only got ${distance(homely, attacker)} away`,
     );
     assert.strictEqual(
-      region.eventsOfType(EventType.DIRECT_ATTACK).length,
+      region.eventsOfType("attack").length,
       1,
       "expected no blow but the first",
     );

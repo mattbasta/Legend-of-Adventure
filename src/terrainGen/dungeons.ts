@@ -79,13 +79,9 @@ class DungeonLayout {
     const dHeight =
       r.range(DUNGEON_MAX_SIZE - DUNGEON_MIN_SIZE) + DUNGEON_MIN_SIZE;
 
-    this.grid = new Array(dHeight);
-    for (let i = 0; i < dHeight; i++) {
-      this.grid[i] = new Array(dWidth);
-      for (let j = 0; j < dWidth; j++) {
-        this.grid[i]![j] = new DungeonRoom();
-      }
-    }
+    this.grid = Array.from({ length: dHeight }, () =>
+      Array.from({ length: dWidth }, () => new DungeonRoom()),
+    );
 
     this.entranceY = r.range(dHeight);
     this.entranceX = r.range(dWidth);
@@ -167,10 +163,14 @@ class DungeonLayout {
       nextRoomObj.toBeProcessed = false;
     }
 
+    // The dead ends. There is always at least one: the passages form a tree
+    // that starts at the entrance, which itself always leads somewhere.
     const terminalRooms = [];
     for (const gridColumn of this.grid) {
       for (const room of gridColumn) {
-        if (room.outboundPassages === 0) {
+        // Cells that no passage ever led to have none going out either, but
+        // nobody can walk to them.
+        if (room.defined && room.outboundPassages === 0) {
           terminalRooms.push(room);
         }
       }
@@ -300,4 +300,10 @@ export function getDungeonLayout(parent: string) {
   layoutCache[parent] = layout;
 
   return layout;
+}
+
+/** Whether a dungeon's grid extends to these coordinates (0, 0 is the entrance). */
+export function isInDungeon(parent: string, x: number, y: number): boolean {
+  const { grid, entranceX, entranceY } = getDungeonLayout(parent);
+  return grid[entranceY + y]?.[entranceX + x] !== undefined;
 }

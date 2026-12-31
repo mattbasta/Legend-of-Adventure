@@ -27,7 +27,7 @@ describe("building windows", () => {
       const layout = CELLS.map(
         (cell) => choices[Math.floor(n / 3 ** cell) % 3]!,
       );
-      const terrain = { width: SIZE, tiles: new Array(SIZE * SIZE).fill(0) };
+      const terrain = { width: SIZE, tiles: new Uint16Array(SIZE * SIZE) };
       drawWindows(terrain as unknown as Terrain, layout);
 
       const filled = layout.map(Boolean);
@@ -38,7 +38,7 @@ describe("building windows", () => {
           !isRoofed(filled, cell),
       ).flatMap(windowTiles);
       const actual = [...terrain.tiles.keys()].filter((i) =>
-        isWindow(terrain.tiles[i]),
+        isWindow(terrain.tiles[i]!),
       );
       assert.deepStrictEqual(
         actual,

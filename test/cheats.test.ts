@@ -82,14 +82,16 @@ describe("slash commands", () => {
 
   it("/help lists every other command", () => {
     assert.deepStrictEqual(run("/help").replies, [
-      "Commands: /get #health, /hea HEALTH, /giv ITEM_CODE, " +
+      "Commands: /get #health|#eid, /hea HEALTH, /giv ITEM_CODE, " +
         "/loc, /tel X Y [REGION_ID], /nam NAME, /epu KEY VALUE, /god on|off, " +
         "/efx EFFECT, /efc, /spn TYPE",
     ]);
   });
 
-  it("/get #health reports health", () => {
+  it("/get reports health or the eid", () => {
     assert.deepStrictEqual(run("/get #health").replies, ["80"]);
+    const target = run("/get #eid");
+    assert.deepStrictEqual(target.replies, [target.eid]);
   });
 
   it("/hea sets health and reports the result", () => {
@@ -204,8 +206,8 @@ describe("slash commands", () => {
   });
 
   const badArguments: Array<[message: string, reply: string]> = [
-    ["/get", "Unknown property. Usage: /get #health"],
-    ["/get #mana", "Unknown property. Usage: /get #health"],
+    ["/get", "Unknown property. Usage: /get #health|#eid"],
+    ["/get #mana", "Unknown property. Usage: /get #health|#eid"],
     ["/hea", "Invalid health. Usage: /hea HEALTH"],
     ["/hea 12abc", "Invalid health. Usage: /hea HEALTH"],
     ["/giv", "Invalid item code. Usage: /giv ITEM_CODE"],

@@ -1,13 +1,12 @@
-import { EventType } from "../events.ts";
 import { isOn } from "../geometry.ts";
+import type { EntityChanges, EntityRecord } from "../shared/messages.ts";
 import { pickOne } from "../util.ts";
-import { entityUpdateBody } from "../wire.ts";
 import { BaseBehavior } from "./components/behaviors/baseBehavior.ts";
 import { InertBehavior } from "./components/behaviors/inertBehavior.ts";
 import { WalkingMovement } from "./components/movement.ts";
 import { Vitals } from "./components/vitals.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
-import { Entity } from "./entity.ts";
+import { cooldownOf, Entity } from "./entity.ts";
 import { Item } from "./item.ts";
 import type {
   AttackEvent,
@@ -15,6 +14,7 @@ import type {
   EntityDescription,
   EntityHost,
   Faction,
+  Point,
   RegionView,
   SpeciesTraits,
 } from "./types.ts";
@@ -38,6 +38,9 @@ export abstract class Animat extends Entity {
   readonly image: string;
   readonly nametag: string | null;
   readonly traits: SpeciesTraits;
+
+  /** When we have recovered from our last blow. */
+  private readyAt = -Infinity;
 
   /**
    * A method rather than an abstract getter only because TypeScript forbids
@@ -136,12 +139,31 @@ export abstract class Animat extends Entity {
     this.behavior.threatened(events);
   }
 
+  /**
+   * Strikes at a spot, unless we have yet to recover from the last blow. How
+   * long that takes depends on the weapon it was struck with, so neither
+   * another weapon nor another target makes us any quicker.
+   *
+   * Nobody has to time their blows: try as often as you like, and those that
+   * come too soon are ignored, not put off. Returns whether this one was struck.
+   */
+  protected strike({ x, y }: Point, weapon: string | null): boolean {
+    const now = this.clock();
+    if (now < this.readyAt) {
+      return false;
+    }
+    this.readyAt = now + cooldownOf(weapon);
+    this.emit({ type: "attack", x, y, weapon });
+    return true;
+  }
+
   protected onHurt(): void {
-    this.emit(
-      EventType.PARTICLE_MACRO,
-      `0.5 0 ${this.traits.hurtParticle} 5 ${this.eid}`,
-    );
-    this.sound(`hit_grunt${(this.rng.uniform() * 4) | 0}`);
+    this.emit({ type: "particles", ...this.blood(), on: this.eid });
+    this.sound("hit_grunt");
+  }
+
+  protected blood() {
+    return { macro: this.traits.hurtParticle, count: 5, x: 0.5, y: 0 };
   }
 
   die(): void {
@@ -149,7 +171,7 @@ export abstract class Animat extends Entity {
       return;
     }
     this.log.debug("died");
-    this.emit(EventType.DEATH, "");
+    this.emit({ type: "entityDied" });
     this.dropItems(this.drops());
     this.remove();
   }
@@ -178,13 +200,10 @@ export abstract class Animat extends Entity {
   }
 
   broadcastLocation(): void {
-    this.emit(
-      EventType.ENTITY_UPDATE,
-      entityUpdateBody(this.locationUpdate(), this.x, this.y),
-    );
+    this.emit({ type: "entityUpdated", changes: this.locationUpdate() });
   }
 
-  protected locationUpdate(): object {
+  protected locationUpdate(): EntityChanges {
     return {
       x: this.x,
       y: this.y,
@@ -199,7 +218,7 @@ export abstract class Animat extends Entity {
    * on the move: a client that enters mid-stride hears nothing more until we
    * next change direction.
    */
-  protected override snapshot(): object {
+  override snapshot(): EntityRecord {
     return {
       ...super.snapshot(),
       velocity: [this.movement.velX, this.movement.velY],

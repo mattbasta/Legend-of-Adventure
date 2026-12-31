@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import type { Entity } from "../../src/entities/entity.ts";
 import { Item } from "../../src/entities/item.ts";
 import type {
@@ -10,10 +8,11 @@ import type {
   RegionView,
   Sighting,
 } from "../../src/entities/types.ts";
-import { Event, EventType } from "../../src/events.ts";
+import type { RegionEvent } from "../../src/events.ts";
 import { type Body, distanceBetween, middleOf } from "../../src/geometry.ts";
 import { Inventory } from "../../src/inventory.ts";
 import { MT, type RNG } from "../../src/rng.ts";
+import type { EntityChanges } from "../../src/shared/messages.ts";
 import { Hitmap } from "../../src/terrain.ts";
 import type { EntityType } from "../../src/types.ts";
 
@@ -44,14 +43,12 @@ export interface Dummy {
   y: number;
 }
 
-/** What an `epu` frame says about how its sender is moving. */
-const locationUpdate = z.object({
-  x: z.number(),
-  y: z.number(),
-  velocity: z.tuple([z.number(), z.number()]),
-  movement: z.string().nullish(),
-});
-export type LocationUpdate = z.infer<typeof locationUpdate>;
+/** An update that says where its sender is and where it is going. */
+export type LocationUpdate = EntityChanges &
+  Required<Pick<EntityChanges, "x" | "y" | "velocity" | "direction">>;
+
+const isLocationUpdate = (changes: EntityChanges): changes is LocationUpdate =>
+  changes.velocity !== undefined;
 
 /**
  * An in-memory region for exercising the entity tree: open ground, a clock
@@ -67,7 +64,7 @@ export type LocationUpdate = z.infer<typeof locationUpdate>;
  *     const sheep = region.place(new Sheep(region), 50, 50);
  *     region.addDummy({ eid: "p1", type: "player", x: 51, y: 50 });
  *     region.advance(20_000);
- *     region.eventsOfType(EventType.SOUND);
+ *     region.eventsOfType("sound");
  */
 export class FakeRegion implements EntityHost {
   readonly id = "overworld,field:0:0";
@@ -82,8 +79,8 @@ export class FakeRegion implements EntityHost {
 
   /** Everything hosted and ticking, oldest first. */
   readonly entities = new Set<Entity>();
-  /** Everything broadcast, in order, including `add` and `del`. */
-  readonly broadcasts: Event[] = [];
+  /** Everything broadcast, in order, arrivals and departures included. */
+  readonly broadcasts: RegionEvent[] = [];
   /** Every `spawn` call, whether or not a factory was registered for it. */
   readonly spawned: Array<{ type: EntityType; eid: EntityId } & Point> = [];
 
@@ -119,10 +116,10 @@ export class FakeRegion implements EntityHost {
   }
 
   /** Heard by everyone but whoever said it, just as in `Region`. */
-  broadcast(event: Event): void {
+  broadcast(event: RegionEvent): void {
     this.broadcasts.push(event);
     for (const entity of this.entities) {
-      if (entity.eid !== event.origin?.eid) {
+      if (entity.eid !== event.origin) {
         entity.receive(event);
       }
     }
@@ -130,18 +127,16 @@ export class FakeRegion implements EntityHost {
 
   add(entity: Entity): void {
     this.entities.add(entity);
-    this.broadcast(
-      new Event(
-        EventType.REGION_ENTRANCE,
-        `${entity}\n${entity.x} ${entity.y}`,
-        entity,
-      ),
-    );
+    this.broadcast({
+      type: "entityAdded",
+      origin: entity.eid,
+      entity: entity.snapshot(),
+    });
   }
 
   remove(entity: Entity): void {
     this.entities.delete(entity);
-    this.broadcast(new Event(EventType.REGION_EXIT, entity.eid, entity));
+    this.broadcast({ type: "entityRemoved", origin: entity.eid });
   }
 
   /** Builds the real thing if `canSpawn` taught us how, else a dummy. */
@@ -155,7 +150,7 @@ export class FakeRegion implements EntityHost {
   }
 
   /** Not recorded in `broadcasts`, because it was not one. */
-  deliver(eid: EntityId, event: Event): void {
+  deliver(eid: EntityId, event: RegionEvent): void {
     for (const entity of this.entities) {
       if (entity.eid === eid) {
         entity.receive(event);
@@ -228,7 +223,7 @@ export class FakeRegion implements EntityHost {
   /** Takes a dummy out of sight, announcing the departure like any other. */
   removeDummy(eid: EntityId): void {
     if (this.dummies.delete(eid)) {
-      this.broadcast(new Event(EventType.REGION_EXIT, eid, { eid }));
+      this.broadcast({ type: "entityRemoved", origin: eid });
     }
   }
 
@@ -242,12 +237,12 @@ export class FakeRegion implements EntityHost {
    * Whoever is standing there takes the blow on the next tick. `weapon` is an
    * item code; without one, it is bare hands.
    */
-  strike(attacker: EntityId, { x, y }: Point, weapon = "null"): void {
-    this.broadcast(
-      new Event(EventType.DIRECT_ATTACK, `${x} ${y} ${weapon}`, {
-        eid: attacker,
-      }),
-    );
+  strike(
+    attacker: EntityId,
+    { x, y }: Point,
+    weapon: string | null = null,
+  ): void {
+    this.broadcast({ type: "attack", origin: attacker, x, y, weapon });
   }
 
   // ----- time -------------------------------------------------------------
@@ -260,6 +255,7 @@ export class FakeRegion implements EntityHost {
   tick(): void {
     this.now += TICK_MS;
     const view = this.view();
+    // oxlint-disable-next-line no-useless-spread -- a turn can add entities, and a live Set would visit them
     for (const entity of [...this.entities]) {
       entity.tick(this.now, view);
     }
@@ -275,19 +271,21 @@ export class FakeRegion implements EntityHost {
 
   // ----- asserting --------------------------------------------------------
 
-  eventsOfType<T extends EventType>(type: T): Array<Event<T>> {
+  eventsOfType<T extends RegionEvent["type"]>(
+    type: T,
+  ): Array<Extract<RegionEvent, { type: T }>> {
     return this.broadcasts.filter(
-      (event): event is Event<T> => event.type === type,
+      (event): event is Extract<RegionEvent, { type: T }> =>
+        event.type === type,
     );
   }
 
   /** Every change of course an entity has announced, oldest first. */
   locationUpdates(eid: EntityId): LocationUpdate[] {
-    return this.eventsOfType(EventType.ENTITY_UPDATE)
-      .filter((event) => event.origin?.eid === eid)
-      .map((event) =>
-        locationUpdate.parse(JSON.parse(event.body.split("\n")[0]!)),
-      );
+    return this.eventsOfType("entityUpdated")
+      .filter(({ origin }) => origin === eid)
+      .map(({ changes }) => changes)
+      .filter(isLocationUpdate);
   }
 
   /** Items lying on the ground right now. */

@@ -66,7 +66,7 @@ Deliberately left alone so far, roughly in priority order:
   carries the TODO).
 - **`ether` world** is half-designed: referenced throughout region validation
   and art exists, but `getTileset` throws for it and no generation path
-  exists.
+  exists. Until then `isValidRegionID` turns it down, `/tel` included.
 - **The `sak` (splash attack) and `giv` events** are specified in the protocol
   and emitted by nobody, as in Go.
 - **Conversational NPCs** are below Python parity: `MarkovBot` generated
@@ -83,9 +83,10 @@ Deliberately left alone so far, roughly in priority order:
 
 ## Backlog beyond the original brief
 
-- **ESLint** (typescript-eslint flat config) to enforce the conventions in
-  CLAUDE.md — `no-var`, `prefer-const` — plus the rules that would have caught
-  several phase-3 bugs (unused vars, switch fallthrough, precedence).
+- ~~Linting~~. Done, with oxlint rather than ESLint: `no-var`, `prefer-const`,
+  and the rules that would have caught several phase-3 bugs (unused vars, switch
+  fallthrough). It has no rule for mixed operators; Prettier's parentheses show
+  the precedence of the confusing ones.
 - **Shared protocol module** used by both server and client; the 3-char codes
   are currently duplicated between `src/events.ts` and `src/client/comm.ts`.
 - Persistence. Nothing has ever persisted; the Python original used Redis.

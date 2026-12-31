@@ -14,7 +14,14 @@ Run the sections a change touches. Start the server with `npm run dev` (set
 - [ ] Chest: attack (Space/L) a shop chest → items drop; walk over item → picked up
 - [ ] Pot: smash a pot → item or ambush spawns, smash sound plays
 - [ ] Inventory: cycle (J/K), use food (heals), drop (Q/U)
+- [ ] `/hea 20`, then press 2: the food in the second slot is eaten and the sword
+      stays in the first. Holding 2 eats only once, pressing the number of an
+      empty slot does nothing, and typing numbers into chat uses nothing
+- [ ] `/spn sheep`, stand on it, and hammer Space: it bleeds at most once every
+      0.75 seconds
 - [ ] Chat (T): multi-word message reaches a second client intact
+- [ ] Say something that ends in T or Q, pressing Enter before letting go of the
+      letter: the chat stays closed and nothing is dropped. T then opens it, empty
 - [ ] Slash command (e.g. `/bogus`): server stays alive, replies "Unknown command"
 
 ## NPCs (Phases 4-6, grows per phase)
@@ -79,8 +86,10 @@ second and a half. For open ground with nothing else about, use
       second and a half
 - [ ] `/tel 14 14 overworld,field:0:0,dungeon:1:1`: the zombies come for you
       and pay no attention to the death waker
-- [ ] Hold a direction through a house door and out again: you keep walking on
-      the other side, and are not thrown back through
+- [ ] Hold a direction through a house door and out again: each time you stop on
+      the other side until you press a key anew, and are not thrown back through
+- [ ] `/tel 37 77 overworld,field:1:0`: the same goes for the dungeon there
+- [ ] Hold a direction off the edge of a field: you keep walking in the next one
 
 ## Two players
 
@@ -96,6 +105,42 @@ both consoles open; neither should show an error.
 - [ ] Stand next to each other and swing: the other one bleeds and loses a heart
 - [ ] `/tel 40 40`: gone from one spot and standing at the other
 - [ ] Go through a door, or close the tab: gone from the other's screen
+
+## Spectating
+
+Type `/get #eid` into chat in one tab, and open `/spectate/EID` in a second one,
+side by side.
+
+- [ ] The level, everyone in it (people and animals too) and the player show at once, with the player in
+      the middle or, near an edge, where it is in its own tab. No inventory, no
+      hearts, and no errors in either console
+- [ ] Walk about, along walls too, stop and turn: the spectator's camera stays on
+      the player, which walks and faces the same way
+- [ ] Press the arrows, Space, Q, 2 and T in the spectator's tab: nothing happens
+      in either
+- [ ] Go through a door and out, and off the edge of the field: the spectator comes
+      along every time
+- [ ] Chat: the spectator shows what the player says, and what people near it say,
+      but not slash commands or their replies
+- [ ] `/spn wolf` and fight it: blood on both, and the wolf's death. Let it bite
+      you ten times: "The player has died.", and the spectator goes on watching in
+      the spawn town
+- [ ] `/efx flip`, then reload the spectator: still upside down. `/efc` ends it
+- [ ] Open the spectator in two more tabs and close one: the player notices
+      nothing, and the others go on
+- [ ] Close the player's tab: "The player has left the game." and no spinner. The
+      network panel shows no further tries
+- [ ] Walk off all four edges of the field: the spectator never sees the far side of
+      the old field before the new one
+- [ ] Let go of the arrow just as you walk out of a house, and `/tel 30 90` with an
+      arrow held: the spectator ends up where you are
+- [ ] Put another tab over the spectator's, walk ten tiles or more in a straight
+      line and say something: it is there when you come back
+- [ ] `kill -9` the server while watching, start it again and join: the spectator
+      says "There is no such player.", and does not show the new one
+- [ ] `/spectate/nobody`: "There is no such player." and no further tries
+- [ ] Restart the server while watching: "The server is restarting." and no further
+      tries, since the player will be a new one
 
 ## Town species and the death waker
 
@@ -151,6 +196,8 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
 - [ ] Stop the server for half a minute: the browser's network panel shows tries
       further and further apart, never more than 15 seconds, and no messages.
       Start it again and you come back without a reload
+- [ ] Raise `PROTOCOL_VERSION` in `src/shared/protocolVersion.ts` with the page
+      open: once the server is back, the page reloads itself, once
 - [ ] Load the page while the server runs with `MAX_CONNECTED_PLAYERS=1` and
       another tab has the place: "The server is full. Trying again…". Close the
       other tab and you get in
@@ -179,3 +226,47 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
       and fainter the further off you are, down to nothing at 25 tiles
 - [ ] Press a movement key right after a restart of the server: the music has
       kept playing, and there is still only one of it
+
+### Every sound, by ear
+
+[docs/sounds.md](../docs/sounds.md) says what each should be like. Have a second
+player stand a few tiles away and listen there too, muting one tab at a time in the
+browser. No sound is quite the same twice.
+
+- [ ] K, then J: a tick going up, then one going down. The other player hears
+      neither. `/tel 40 40`, drop all but one kind of item, and both keys are silent
+- [ ] Hold Space, or hammer it, with a sword in the first slot: a whoosh, at most
+      every 0.75 seconds, for both players. Walk apart: they fade for the other one,
+      to nothing at 25 tiles
+- [ ] `/hea 20`, then eat: three bites, for both. Eat again at full health: silence
+- [ ] `/giv p1` and drink it: four gulps, for both
+- [ ] Q: a soft thud. Walk onto the item after two seconds: two bright notes
+- [ ] Break a pot and a chest: a bright crash and a dull one
+- [ ] Go into a house: a door, once. The other player hears it from the street, and
+      again when you come out
+- [ ] `/tel 37 76 overworld,field:1:0` and walk up into the dungeon, and out again:
+      a deep swell each time
+- [ ] `/spn zombie` with `/god on`: a snarl with each of its blows
+- [ ] `/spn soldier` and hit something near it: a whoosh with each of its blows
+- [ ] Open `/spectate/EID` of the player, click in it once (browsers want that),
+      and go through the list again: it sounds the same as the player's own tab,
+      a door or portal once each way, but K and J are silent
+- [ ] M: silence, music included, and the chat says so. Reload: still silent. M again:
+      the music is back. M typed into chat is only a letter
+
+### Sound editor
+
+Open `/editor/sounds` in one tab and the game in another.
+
+- [ ] Click through the list: each sound plays, and its shape is drawn
+- [ ] Drag a slider: the sound plays once when you let go. The arrow keys work too,
+      and the slider keeps the focus
+- [ ] Play five: five times, each a little different
+- [ ] Change `inventory_forward`, and press K in the game: it is the new one, without
+      a reload. Reload both: it still is, and the editor marks it as changed
+- [ ] Nudge, undo, redo. Change a second sound and undo twice: the editor goes back to
+      the first
+- [ ] Save to a file, reset all sounds, and load the file: your changes are back
+- [ ] Load a picture, or a file with a word where a number should be: it says why not,
+      and nothing changes
+- [ ] In a window as narrow as a phone, nothing sticks out to the side

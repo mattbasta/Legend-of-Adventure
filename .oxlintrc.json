@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-fallthrough": "error",
+    "no-unused-vars": "error",
+    "no-var": "error",
+    "prefer-const": "error"
+  },
+  "options": {
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "ignorePatterns": [
+    ".claude/",
+    "dist/",
+    "node_modules/",
+    "resources/",
+    "test/golden/",
+    "www/client.js",
+    "www/client.js.map",
+    "www/spectate.js",
+    "www/spectate.js.map",
+    "www/soundEditor.js",
+    "www/soundEditor.js.map",
+    "www/jgame.assets.js"
+  ]
+}

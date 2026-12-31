@@ -1,7 +1,5 @@
-import { EventType } from "../events.ts";
 import { middleOf } from "../geometry.ts";
 import { Animat } from "./animat.ts";
-import { ATTACK_COOLDOWN_MS } from "./constants.ts";
 import { Attention } from "./components/attention.ts";
 import { SentientBehavior } from "./components/behaviors/sentientBehavior.ts";
 import type { Pathing, PathingContext } from "./components/pathing/pathing.ts";
@@ -19,7 +17,6 @@ import type { EntityHost, Sighting } from "./types.ts";
 export abstract class Sentient extends Animat {
   readonly attention = new Attention();
   readonly pathing: Pathing;
-  private lastAttack = -Infinity;
 
   /** Narrowed: anything sentient decides with a SentientBehavior or better. */
   declare readonly behavior: SentientBehavior;
@@ -62,20 +59,11 @@ export abstract class Sentient extends Animat {
     }
   }
 
-  /**
-   * Throws a blow at whatever we have cornered, unless it is too soon after
-   * the last one. Changing targets does not make us any quicker.
-   */
+  /** Throws a blow at whatever we have cornered. */
   attack(target: Sighting): void {
-    const now = this.clock();
-    if (now - this.lastAttack < ATTACK_COOLDOWN_MS) {
-      return;
+    const { weapon, strikeSound } = this.traits;
+    if (this.strike(middleOf(target), weapon ?? null) && strikeSound) {
+      this.sound(strikeSound);
     }
-    this.lastAttack = now;
-    const { x, y } = middleOf(target);
-    this.emit(
-      EventType.DIRECT_ATTACK,
-      `${x} ${y} ${this.traits.weapon ?? "null"}`,
-    );
   }
 }

@@ -1,3 +1,4 @@
+import type { ParticleMacro } from "../shared/messages.ts";
 import * as canvases from "./canvases.ts";
 import { fitCanvas } from "./canvasSize.ts";
 import * as comm from "./comm.ts";
@@ -8,14 +9,13 @@ import * as level from "./level.ts";
 import * as particles from "./particles.ts";
 import settings from "./settings.ts";
 
-var drawnTileSize = settings.tilesize;
-var terrainChunkSize = settings.terrainChunkSize;
-var tilesPerRow = settings.tilesPerRow;
+const drawnTileSize = settings.tilesize;
+const terrainChunkSize = settings.terrainChunkSize;
+const tilesPerRow = settings.tilesPerRow;
 
 let lastDraw = performance.now();
-let state: [number, number, number, number, number, number, number, number] = [
-  0, 0, 0, 0, 0, 0, 0, 0,
-];
+const state: [number, number, number, number, number, number, number, number] =
+  [0, 0, 0, 0, 0, 0, 0, 0];
 
 let terrainBuffers: Array<Array<HTMLCanvasElement>> = [];
 
@@ -29,48 +29,8 @@ const particleClock = new FixedStep(
   performance.now(),
 );
 
-// Particles
-comm.messages.on("par", function (body) {
-  body.split("\n").forEach(function (particle) {
-    if (!particle) {
-      return;
-    }
-    var data = particle.split(" ");
-    var parInst = new particles.RawParticle(
-      parseFloat(data[4]!),
-      parseFloat(data[3]!),
-      data[2]!, // Color is not an integer
-    );
-    parInst.setPosition(
-      parseFloat(data[0]!) * drawnTileSize,
-      parseFloat(data[1]!) * drawnTileSize,
-    );
-    // if (data[5]) {
-    //   parInst.init(data[5]);
-    // }
-    if (data[6]) {
-      entities.addParticle(data[6], parInst);
-    } else {
-      activeParticles.push(parInst);
-    }
-  });
-});
-
-// Particle macros
-comm.messages.on("pma", function (body) {
-  body.split("\n").forEach(function (particle) {
-    if (!particle) {
-      return;
-    }
-    const data = particle.split(" ");
-    spawnMacro(
-      parseFloat(data[0]!),
-      parseFloat(data[1]!),
-      data[2]!,
-      parseFloat(data[3]!),
-      data[4],
-    );
-  });
+comm.messages.on("particles", function ({ x, y, macro, count, on }) {
+  spawnMacro(x, y, macro, count, on);
 });
 
 /**
@@ -80,9 +40,9 @@ comm.messages.on("pma", function (body) {
 export function spawnMacro(
   x: number,
   y: number,
-  macro: string,
+  macro: ParticleMacro,
   count: number,
-  eid?: string,
+  eid: string | null = null,
 ) {
   for (let i = 0; i < count; i++) {
     const particle = particles.macro(macro);
@@ -223,7 +183,7 @@ async function redrawTerrain() {
   const terrainW = terrain[0]!.length;
 
   for (let y = 0; y < Math.ceil(terrainH / terrainChunkSize); y++) {
-    const buf = new Array(Math.ceil(terrainW / terrainChunkSize));
+    const buf: Array<HTMLCanvasElement> = [];
     for (let x = 0; x < Math.ceil(terrainW / terrainChunkSize); x++) {
       const buffer = document.createElement("canvas");
       buf[x] = buffer;
@@ -339,6 +299,11 @@ comm.connection.on("disconnected", () => {
   terrainBuffers = [];
   const output = canvases.getContext("output");
   output.clearRect(0, 0, output.canvas.width, output.canvas.height);
+});
+
+// Nothing is coming, so there is nothing to wait for either.
+comm.connection.on("ended", () => {
+  document.body.className = "";
 });
 
 level.on("pause", stop);

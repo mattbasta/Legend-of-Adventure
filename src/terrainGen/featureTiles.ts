@@ -51,7 +51,7 @@ export class FeatureTiles {
 
     this.hitmap.apply(terrain.hitmap, x, y);
 
-    for (let portal of this.portals.values()) {
+    for (const portal of this.portals.values()) {
       const constructedPortal = portal.offset(x, y);
       if (constructedPortal.target.endsWith(":I")) {
         constructedPortal.target = constructedPortal.target.replace(
@@ -109,7 +109,7 @@ export function getFeatureTiles(name: string) {
   const portalPath = `${prefix}/${name}.portals`;
   if (fs.existsSync(portalPath)) {
     const portalsData = fs.readFileSync(portalPath, "utf-8");
-    for (let portalLine of portalsData.split("\n")) {
+    for (const portalLine of portalsData.split("\n")) {
       if (!portalLine.trim()) {
         continue;
       }

@@ -1,9 +1,14 @@
+import { LOCAL_EID } from "../shared/localEid.ts";
+import type {
+  EntityChanges,
+  EntityRecord,
+  Heading,
+} from "../shared/messages.ts";
 import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import entitymovement from "./entitymovement.ts";
-import { LOCAL_EID, removeEntity } from "./entityRemoval.ts";
+import { removeEntity } from "./entityRemoval.ts";
 import { flightOffset } from "./flight.ts";
-import * as hitmapping from "./hitmapping.ts";
 import * as images from "./images.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
@@ -30,15 +35,15 @@ type Entity = {
 
   clip: false | { x: number; y: number; width: number; height: number };
   sprite?: Sprite;
-  movement?: keyof typeof entitymovement;
+  movement?: keyof typeof entitymovement | null;
   composite: null | GlobalCompositeOperation;
   xOffset: number;
   cycle_position: number;
   sprite_cycle: number;
   nametag: string | null;
   position: number;
-  direction: [number, number];
-  velocity: [number, number];
+  direction: Heading;
+  velocity: Heading;
   hitmap: [number, number, number, number];
   x: number;
   y: number;
@@ -53,24 +58,12 @@ type Entity = {
 const registry: Record<string, Entity> = {};
 let follow: string = LOCAL_EID;
 
-// Add entity
-comm.messages.on("add", function (body) {
-  var break_ = body.indexOf("\n");
-  if (break_ !== -1) {
-    body = body.slice(0, break_);
-  }
-
-  const parsed = JSON.parse(body);
-  const proto = parsed.proto;
-  if (proto) {
-    delete parsed.proto;
-  }
-  register(parsed, proto);
+comm.messages.on("entityAdded", ({ entity: { proto, ...props } }) => {
+  register(props, proto);
 });
 
-// Remove entity
-comm.messages.on("del", (body) => {
-  remove(body);
+comm.messages.on("entityRemoved", ({ origin }) => {
+  remove(origin);
 });
 
 /**
@@ -86,36 +79,30 @@ export function remove(eid: string): Entity | null {
   return result.removed;
 }
 
-// Change entity properties
-comm.messages.on("epu", function (body, origin) {
-  if (!origin || !(origin in registry)) return;
+comm.messages.on("entityUpdated", ({ origin, changes }) => {
+  update(origin, changes);
+});
 
-  const break_ = body.indexOf("\n");
-  if (break_ !== -1) {
-    body = body.slice(0, break_);
-  }
+// This one sets anything at all, whether it makes sense or not.
+comm.messages.on("entityOverridden", ({ origin, key, value }) => {
+  update(origin, { [key]: value } as EntityChanges);
+});
 
-  const data = JSON.parse(body);
-  const entity = registry[origin]!;
+/** `/epu` has only strings, which would pass for headings that are not zero. */
+const wholeHeading = ([x, y]: Heading) => [x | 0, y | 0] as Heading;
+
+function update(eid: string, changes: EntityChanges) {
+  const entity = registry[eid];
+  if (!entity) return;
   entity.heardAt = performance.now();
-  if ("x" in data) {
-    entity.x = data.x;
-    delete data.x;
-  }
-  if ("y" in data) {
-    entity.y = data.y;
-    delete data.y;
+
+  const { direction, velocity, width, height, ...rest } = changes;
+  if (direction) {
+    entity.direction = wholeHeading(direction);
   }
 
-  if (data.direction) {
-    entity.direction[0] = data.direction[0] | 0;
-    entity.direction[1] = data.direction[1] | 0;
-    delete data.direction;
-  }
-
-  if (data.velocity) {
-    entity.velocity[0] = data.velocity[0] | 0;
-    entity.velocity[1] = data.velocity[1] | 0;
+  if (velocity) {
+    entity.velocity = wholeHeading(velocity);
 
     const sp_dir = getSpriteDirection(entity.direction[0], entity.direction[1]);
     if (!entity.velocity[0] && !entity.velocity[1]) {
@@ -125,44 +112,24 @@ comm.messages.on("epu", function (body, origin) {
     }
     entity.cycle_position = 0;
     entity.sprite_cycle = 0;
-    delete data.velocity;
   }
 
-  if ("nametag" in data) {
-    entity.nametag = data.nametag;
-    delete data.nametag;
-  }
+  if (width !== undefined) entity.width = width * settings.tilesize;
+  if (height !== undefined) entity.height = height * settings.tilesize;
 
-  if ("width" in data) {
-    data.width *= settings.tilesize;
-  }
+  // Everything else is the same here as it is there.
+  Object.assign(entity, rest);
 
-  if ("height" in data) {
-    data.height *= settings.tilesize;
-  }
-
-  // Copy any remaining updated properties onto the entity.
-  for (const [key, value] of Object.entries(data)) {
-    (entity as unknown as Record<string, unknown>)[key] = value;
-  }
-
-  if (follow === origin) {
+  if (follow === eid) {
     level.setCenterPosition();
   }
 
-  draw(origin);
-});
+  draw(eid);
+}
 
 export function register(
-  props: Partial<Entity> & {
-    eid: string;
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    image: images.GameImages;
-  },
-  proto?: keyof typeof settings.entityPrototypes,
+  props: Omit<EntityRecord, "type" | "proto">,
+  proto?: EntityRecord["proto"],
 ) {
   const direction = props.direction ?? [0, 1];
   const entity: Entity = {
@@ -185,7 +152,8 @@ export function register(
     particles: [],
     // Only defaults: a villager is an avatar too, but has its own image.
     ...(proto && settings.entityPrototypes[proto]),
-    ...props,
+    // The server only names images that there are.
+    ...(props as typeof props & { image: images.GameImages }),
 
     canvas: document.createElement("canvas"),
   };
@@ -201,8 +169,8 @@ export function register(
 }
 
 export async function draw(id: string) {
-  var entity = registry[id]!;
-  var context = entity.canvas.getContext("2d")!;
+  const entity = registry[id]!;
+  const context = entity.canvas.getContext("2d")!;
   canvases.prepareContext(context);
 
   const [img] = await images.waitFor(entity.image);
@@ -253,7 +221,8 @@ function registerLocal() {
       eid: LOCAL_EID,
       x: 0,
       y: 0,
-      direction: [0, 0],
+      // As on the server, which hears of it once there is a second level.
+      direction: [0, 1],
       speed: 0.0075,
       image: "avatar",
       width: 1,
@@ -264,29 +233,12 @@ function registerLocal() {
 }
 registerLocal();
 
-let firstLevel = true;
-level.on("newLevel", function (width, height, hitmap) {
-  const entity = registry["local"]!;
-  if (firstLevel) {
-    entity.x = width / 2;
-    entity.y = height / 2;
-    firstLevel = false;
-  }
-  if (hitmap) {
-    hitmapping.updateAvatarX(entity, hitmap);
-    hitmapping.updateAvatarY(entity, hitmap);
-  }
-});
-
-// The next connection comes with a new player, who starts in the middle of the
-// first level, standing still and without a name.
-comm.connection.on("disconnected", function () {
-  registerLocal();
-  firstLevel = true;
-});
+// The next connection comes with a new player, standing still and without a
+// name.
+comm.connection.on("disconnected", registerLocal);
 
 level.on("unload", function () {
-  for (var entity in registry) {
+  for (const entity in registry) {
     if (entity === "local") continue;
     delete registry[entity];
   }
@@ -309,19 +261,23 @@ function move(entity: Entity, ms: number) {
 /**
  * Makes up for time that will get no ticks. The server says where an entity is
  * only when it turns or stops, so one that kept walking has to be moved to
- * where it must be by now.
+ * where it must be by now. `steered` is as for `tick`.
  */
-export function catchUp(ms: number) {
+export function catchUp(ms: number, steered: string | null) {
   const now = performance.now();
   for (const [eid, entity] of Object.entries(registry)) {
-    if (eid === LOCAL_EID) continue;
+    if (eid === steered) continue;
     // The ticks still to come cover the last stretch.
     const unaccounted = now - entity.heardAt - settings.maxCatchUpMs;
     move(entity, Math.max(Math.min(ms, unaccounted), 0));
   }
 }
 
-export function tick(ms: number) {
+/**
+ * Animates every entity, and moves it along the course the server last told us.
+ * That is not for the one that is `steered` from here, if there is one.
+ */
+export function tick(ms: number, steered: string | null) {
   for (const entity in registry) {
     const a = registry[entity]!;
 
@@ -335,7 +291,7 @@ export function tick(ms: number) {
 
     if (!a.velocity[0] && !a.velocity[1]) continue;
 
-    if (entity !== LOCAL_EID) move(a, ms);
+    if (entity !== steered) move(a, ms);
 
     const spriteDirection = getSpriteDirection(a.direction[0], a.direction[1]);
     if (a.sprite_cycle++ === spriteDirection[a.cycle_position]!.duration) {
@@ -351,13 +307,12 @@ export function drawAll(
   context: CanvasRenderingContext2D,
   state: [number, number, number, number, number, number, number, number],
 ) {
-  var now = Date.now();
-  var entities = [];
+  const now = Date.now();
+  const entities = [];
 
   // Ignore entities that are not onscreen.
-  var entity;
-  for (entity in registry) {
-    var a = registry[entity]!;
+  for (const entity in registry) {
+    const a = registry[entity]!;
     if (
       (state[0] > 0 &&
         (a.x < (state[0] - 1) / settings.tilesize ||
@@ -460,7 +415,7 @@ export function drawAll(
     }
 
     if (entity.particles.length) {
-      for (var j = 0; j < entity.particles.length; j++) {
+      for (let j = 0; j < entity.particles.length; j++) {
         entity.particles[j]!.draw(
           context,
           entity.x * settings.tilesize - state[0],

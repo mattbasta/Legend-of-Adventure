@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 
 import {
   type Course,
-  type Heading,
   steer,
   walk,
   type Walker,
 } from "../src/client/steering.ts";
+import type { Heading } from "../src/shared/messages.ts";
 
 const STILL: Heading = [0, 0];
 const SIDES: Heading[] = [

@@ -26,6 +26,7 @@ const ZOMBIE: SpeciesTraits = {
   // override that declined to call `sup()`; here it is one field.
   hurtParticle: "zombiesquish",
   weapon: CLAWS,
+  strikeSound: "zombie_attack",
   // They stand closer together than wolves, and have accidents enough as it is.
   packLeeway: 0,
   // A zombie caught by another zombie's swing still takes it, and swings back,

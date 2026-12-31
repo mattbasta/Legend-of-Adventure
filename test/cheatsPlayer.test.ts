@@ -6,7 +6,13 @@ import { WebSocket } from "ws";
 
 import { getRegion } from "../src/regions.ts";
 import { type ServerHandle, startServer } from "../src/server/index.ts";
+import type {
+  ClientMessage,
+  OfType,
+  ServerMessage,
+} from "../src/shared/messages.ts";
 import { Player } from "../src/entities/player.ts";
+import type { Sheep } from "../src/entities/species/sheep.ts";
 
 /** Commands typed over a real socket, against the real player class. */
 describe("slash commands in a running server", () => {
@@ -21,39 +27,61 @@ describe("slash commands in a running server", () => {
 
   async function join() {
     const ws = new WebSocket(`ws://localhost:${handle.port}/socket`);
-    const frames: Array<string> = [];
-    ws.on("message", (data) => frames.push(data.toString()));
+    const messages: ServerMessage[] = [];
+    ws.on("message", (data) => messages.push(...JSON.parse(data.toString())));
     await once(ws, "open");
 
-    /** Resolves once a frame starting with `prefix` has arrived. */
-    const waitFor = async (prefix: string) => {
+    const send = (message: ClientMessage) => ws.send(JSON.stringify(message));
+    const until = async (done: () => boolean, complaint: string) => {
       const deadline = Date.now() + 2_000;
-      while (Date.now() < deadline) {
-        const found = frames.find((frame) => frame.startsWith(prefix));
-        if (found !== undefined) {
-          return found;
-        }
+      while (!done()) {
+        assert.ok(Date.now() < deadline, complaint);
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
-      throw new Error(`no ${prefix} frame in ${JSON.stringify(frames)}`);
-    };
-    /** Sends a command and returns the frames up to a marker reply. */
-    const cheat = async (message: string) => {
-      frames.length = 0;
-      ws.send(`cha\n${message}`);
-      ws.send("cha\n/marker");
-      const deadline = Date.now() + 2_000;
-      while (!frames.some((frame) => frame.endsWith("\nUnknown command"))) {
-        assert.ok(Date.now() < deadline, `no answer to ${message}`);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      return frames.filter((frame) => !frame.endsWith("\nUnknown command"));
     };
 
-    await waitFor("lev");
-    const send = (frame: string) => ws.send(frame);
-    return { frames, cheat, send, waitFor };
+    /** Resolves once a message of this type is in, from `origin` if given. */
+    const waitFor = (type: ServerMessage["type"], origin?: string) =>
+      until(
+        () =>
+          messages.some(
+            (message) =>
+              message.type === type &&
+              (!origin || ("origin" in message && message.origin === origin)),
+          ),
+        `no ${type} in ${JSON.stringify(messages)}`,
+      );
+    /** Sends a command and returns the messages up to a marker reply. */
+    const cheat = async (text: string) => {
+      const isMarker = (message: ServerMessage) =>
+        message.type === "chat" && message.text === "Unknown command";
+      messages.length = 0;
+      send({ type: "chat", text });
+      send({ type: "chat", text: "/marker" });
+      await until(() => messages.some(isMarker), `no answer to ${text}`);
+      return messages.filter((message) => !isMarker(message));
+    };
+
+    await waitFor("level");
+    return { messages, cheat, send, waitFor };
   }
+
+  const ofType = <T extends ServerMessage["type"]>(
+    messages: ServerMessage[],
+    type: T,
+  ) =>
+    messages.filter(
+      (message): message is OfType<ServerMessage, T> => message.type === type,
+    );
+  const has = (messages: ServerMessage[], type: ServerMessage["type"]) =>
+    ofType(messages, type).length > 0;
+  /** What the server said in reply, as opposed to the villagers' chatter. */
+  const replies = (messages: ServerMessage[]) =>
+    ofType(messages, "chat").filter(({ origin }) => origin === null);
+  const texts = (messages: ServerMessage[]) =>
+    replies(messages).map(({ text }) => text);
+  const healths = (messages: ServerMessage[]) =>
+    ofType(messages, "health").map(({ health }) => health);
 
   const spawnRegion = () => getRegion("overworld", "field", 0, 0)!;
   const onlyPlayer = () =>
@@ -61,64 +89,71 @@ describe("slash commands in a running server", () => {
 
   it("answers where the player is, not at the origin", async () => {
     const { cheat } = await join();
-    assert.deepStrictEqual(
-      (await cheat("/get #health")).filter((f) => f.startsWith("cha")),
-      ["chaevt:\n50 50\n100"],
-    );
+    assert.deepStrictEqual(replies(await cheat("/get #health")), [
+      { type: "chat", origin: null, x: 50, y: 50, text: "100" },
+    ]);
   });
 
   it("does not broadcast commands to other players", async () => {
     const alice = await join();
     const bob = await join();
-    bob.frames.length = 0;
+    bob.messages.length = 0;
     await alice.cheat("/hea nonsense");
     await alice.cheat("/get #health");
     await alice.cheat("/nam Alice");
-    await bob.waitFor("epu");
-    assert.ok(!bob.frames.some((frame) => frame.startsWith("cha")));
-    assert.match(
-      bob.frames.find((frame) => frame.startsWith("epu"))!,
-      /^epuevt:e\d+\n{"nametag":"Alice"}\n50 50$/,
+    // The town goes about its business meanwhile, so look for Alice's only.
+    const [{ eid }] = [...spawnRegion().entities].filter(
+      (entity) => entity instanceof Player,
+    ) as [Player];
+    await bob.waitFor("entityUpdated", eid);
+    assert.deepStrictEqual(
+      bob.messages.filter(
+        (message) => "origin" in message && message.origin === eid,
+      ),
+      [{ type: "entityUpdated", origin: eid, changes: { nametag: "Alice" } }],
     );
   });
 
   it("/hea and /god change what kills the player", async () => {
     const { cheat } = await join();
-    assert.ok((await cheat("/hea 40")).includes("hea40"));
+    assert.deepStrictEqual(healths(await cheat("/hea 40")), [40]);
 
     await cheat("/god on");
     const immortal = await cheat("/hea 0");
-    assert.ok(immortal.includes("hea0"));
-    assert.ok(!immortal.includes("dea"));
+    assert.deepStrictEqual(healths(immortal), [0]);
+    assert.ok(!has(immortal, "youDied"));
 
     await cheat("/god off");
     const mortal = await cheat("/hea 0");
-    assert.ok(mortal.includes("dea"));
-    assert.ok(mortal.includes("hea100"));
+    assert.ok(has(mortal, "youDied"));
+    assert.ok(healths(mortal).includes(100));
     // Dying in the spawn region stays there; the client still needs a level.
-    assert.ok(mortal.some((frame) => frame.startsWith("lev")));
+    assert.ok(has(mortal, "level"));
   });
 
   it("/god off revives a player whose health ran out", async () => {
     const { cheat } = await join();
     await cheat("/god on");
     await cheat("/hea 0");
-    const frames = await cheat("/god off");
-    assert.ok(frames.includes("hea10"));
-    assert.ok(!frames.includes("dea"));
+    const revived = await cheat("/god off");
+    assert.deepStrictEqual(healths(revived), [10]);
+    assert.ok(!has(revived, "youDied"));
 
     // Only then: health that is left over stays as it was.
     await cheat("/hea 40");
     await cheat("/god on");
     const unhurt = await cheat("/god off");
-    assert.ok(!unhurt.some((frame) => frame.startsWith("hea")));
+    assert.deepStrictEqual(healths(unhurt), []);
   });
 
   it("/giv updates the inventory", async () => {
     const { cheat } = await join();
-    const frames = await cheat("/giv p3");
-    assert.ok(frames.some((f) => f.startsWith("inv") && f.includes("2:p3:1")));
-    assert.ok(frames.some((f) => f.endsWith("\nItem is in slot 2")));
+    const messages = await cheat("/giv p3");
+    assert.deepStrictEqual(ofType(messages, "inventory").at(-1)!.slots[2], {
+      code: "p3",
+      count: 1,
+    });
+    assert.deepStrictEqual(texts(messages), ["Item is in slot 2"]);
   });
 
   it("/giv leaves the inventory alone when the code is bad", async () => {
@@ -129,26 +164,29 @@ describe("slash commands in a running server", () => {
     };
     const before = contents();
     for (const code of ["x1", "f5x", "wsw.plain", "wsw.shiny.3"]) {
-      const frames = await cheat(`/giv ${code}`);
-      assert.ok(
-        frames.some((frame) => frame.includes("\nInvalid item code.")),
-        code,
-      );
-      assert.ok(!frames.some((frame) => frame.startsWith("inv")), code);
+      const messages = await cheat(`/giv ${code}`);
+      assert.match(texts(messages).join(), /^Invalid item code\./, code);
+      assert.ok(!has(messages, "inventory"), code);
       assert.deepStrictEqual(contents(), before, code);
     }
   });
 
   it("/tel within a region resends the level and its entities", async () => {
     const { cheat } = await join();
-    const frames = await cheat("/tel 30 31");
-    const order = frames.map((frame) => frame.slice(0, 3));
-    const adds = order.filter((kind) => kind === "add").length;
+    const messages = await cheat("/tel 30 31");
+    const order = messages.map(({ type }) => type);
 
-    assert.strictEqual(adds, spawnRegion().entities.size - 1);
-    assert.ok(order.indexOf("flv") < order.indexOf("add"));
-    assert.ok(order.lastIndexOf("add") < order.indexOf("lev"));
-    assert.ok(frames.includes('epuevt:local\n{"x":30,"y":31}'));
+    assert.strictEqual(
+      ofType(messages, "entityAdded").length,
+      spawnRegion().entities.size - 1,
+    );
+    assert.ok(order.indexOf("leavingLevel") < order.indexOf("entityAdded"));
+    assert.ok(order.lastIndexOf("entityAdded") < order.indexOf("level"));
+    assert.deepStrictEqual(
+      ofType(messages, "entityUpdated").find(({ origin }) => origin === "local")
+        ?.changes,
+      { x: 30, y: 31 },
+    );
     assert.deepStrictEqual([onlyPlayer().x, onlyPlayer().y], [30, 31]);
   });
 
@@ -159,20 +197,28 @@ describe("slash commands in a running server", () => {
       ["500 5", "Those coordinates are outside the region"],
       ["60 5 overworld,field:0:0,house:1:1", "Those coordinates are outside"],
     ] as const) {
-      const frames = await cheat(`/tel ${args}`);
-      assert.ok(
-        frames.some((frame) => frame.includes(reply)),
-        args,
-      );
-      assert.ok(!frames.includes("flv"), args);
+      const messages = await cheat(`/tel ${args}`);
+      assert.ok(texts(messages).join().includes(reply), args);
+      assert.ok(!has(messages, "leavingLevel"), args);
     }
 
     const moved = await cheat("/tel 20 21 overworld,field:3:-2");
-    const level = moved.find((frame) => frame.startsWith("lev"))!;
-    const { x, y } = JSON.parse(level.slice(3));
+    const { x, y } = ofType(moved, "level")[0]!.level;
     assert.deepStrictEqual([x, y], [3, -2]);
     const there = getRegion("overworld", "field", 3, -2)!;
     assert.ok([...there.entities].some(({ type }) => type === "player"));
+  });
+
+  it("/tel refuses a dungeon room that is not there", async () => {
+    const { cheat } = await join();
+    // Left of, above, right of and below any grid there could be.
+    for (const room of ["-9:0", "0:-9", "9:0", "0:9"]) {
+      const region = `overworld,field:1:0,dungeon:${room}`;
+      const messages = await cheat(`/tel 14 14 ${region}`);
+      assert.deepStrictEqual(texts(messages), ["No such region"], room);
+      assert.ok(!has(messages, "leavingLevel"), room);
+    }
+    assert.ok(onlyPlayer());
   });
 
   it("survives leaving a building that was teleported into", async () => {
@@ -197,35 +243,48 @@ describe("slash commands in a running server", () => {
     const sheep = () =>
       [...spawnRegion().entities].filter(({ type }) => type === "sheep").length;
     const before = sheep();
-    const frames = await cheat("/spn sheep");
+    const messages = await cheat("/spn sheep");
     assert.strictEqual(sheep(), before + 1);
     assert.ok(
-      frames.some((f) => f.startsWith("add") && f.includes('"type":"sheep"')),
+      ofType(messages, "entityAdded").some(
+        ({ entity }) => entity.type === "sheep",
+      ),
     );
-    assert.ok(frames.some((frame) => frame.endsWith("\nSpawned sheep")));
+    assert.deepStrictEqual(texts(messages), ["Spawned sheep"]);
   });
 
   it("announces a killed NPC as a death, then as a departure", async () => {
-    const { frames, cheat, send, waitFor } = await join();
+    const { messages, cheat, send, waitFor } = await join();
     await cheat("/spn sheep");
     const sheep = [...spawnRegion().entities].at(-1)!;
     assert.strictEqual(sheep.type, "sheep");
 
-    // Within reach of the sword in slot 0, which takes two swings.
+    // Within reach of the sword in slot 0, and one swing from death.
     [sheep.x, sheep.y] = [onlyPlayer().x, onlyPlayer().y];
-    send("use\n0");
-    send("use\n0");
+    (sheep as Sheep).vitals.set(1);
+    send({ type: "use", slot: 0 });
 
-    await waitFor(`delevt:${sheep.eid}\n`);
+    await waitFor("entityRemoved", sheep.eid);
     assert.deepStrictEqual(
-      frames.filter((frame) => /^de[dl]/.test(frame)),
-      [`dedevt:${sheep.eid}\n`, `delevt:${sheep.eid}\n${sheep.eid}`],
+      messages.filter(
+        ({ type }) => type === "entityDied" || type === "entityRemoved",
+      ),
+      [
+        { type: "entityDied", origin: sheep.eid },
+        { type: "entityRemoved", origin: sheep.eid },
+      ],
     );
   });
 
   it("/efx and /efc reach the player's client", async () => {
     const { cheat } = await join();
-    assert.ok((await cheat("/efx flip")).includes("efxevt:\nflip"));
-    assert.ok((await cheat("/efc")).includes("efcevt:\n"));
+    for (const [command, effect] of [
+      ["/efx flip", "flip"],
+      ["/efc", null],
+    ] as const) {
+      assert.deepStrictEqual(ofType(await cheat(command), "effect"), [
+        { type: "effect", effect },
+      ]);
+    }
   });
 });

@@ -19,11 +19,11 @@ certificate on its own a minute or two after the first deploy.
 
 ## Files
 
-| File                 | What                                                            |
-| -------------------- | --------------------------------------------------------------- |
-| `Dockerfile`         | builds the client bundle, then a runtime image without dev deps |
-| `docker-compose.yml` | the service Coolify runs: environment, port, healthcheck        |
-| `.dockerignore`      | keeps tests and docs out of the build context                   |
+| File                 | What                                                             |
+| -------------------- | ---------------------------------------------------------------- |
+| `Dockerfile`         | builds the client bundles, then a runtime image without dev deps |
+| `docker-compose.yml` | the service Coolify runs: environment, port, healthcheck         |
+| `.dockerignore`      | keeps tests and docs out of the build context                    |
 
 ## Coolify settings
 
@@ -43,11 +43,12 @@ For recreating the app. Coolify reads the compose file from `master`.
 
 3. Optionally set environment variables. All have working defaults:
 
-   | Variable                | Default | Purpose                                                      |
-   | ----------------------- | ------- | ------------------------------------------------------------ |
-   | `NPM_REGISTRY`          | npmjs   | `http://100.90.106.21:4873` builds through Daddy's npm cache |
-   | `LOG_LEVEL`             | `info`  | pino log level                                               |
-   | `MAX_CONNECTED_PLAYERS` | `256`   | connections past this are refused                            |
+   | Variable                | Default | Purpose                                                       |
+   | ----------------------- | ------- | ------------------------------------------------------------- |
+   | `NPM_REGISTRY`          | npmjs   | `http://100.90.106.21:4873` builds through Daddy's npm cache  |
+   | `LOG_LEVEL`             | `info`  | pino log level                                                |
+   | `MAX_CONNECTED_PLAYERS` | `256`   | connections past this are refused                             |
+   | `MAX_SPECTATORS`        | `256`   | the same for spectators, counted separately. `0` lets none in |
 
 4. Deploy, and leave Auto Deploy on in the Advanced settings.
 
@@ -77,6 +78,9 @@ All game state is in memory. A deploy disconnects everyone (close code 1001) and
 resets inventories and the entities in each region. Terrain is generated from
 fixed seeds, so the world itself stays the same. The client reconnects by itself
 within a few seconds, as a new player in the spawn region.
+
+Spectators get 4001 instead, and do not come back: whoever they were watching is
+gone. Their page says that the server is restarting.
 
 ## Running the container locally
 

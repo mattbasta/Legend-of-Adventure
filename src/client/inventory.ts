@@ -1,5 +1,6 @@
 import * as comm from "./comm.ts";
 import * as keys from "./keys.ts";
+import * as sound from "./sound.ts";
 
 type ItemSlot = string | null;
 const slots: [ItemSlot, ItemSlot, ItemSlot, ItemSlot, ItemSlot] = [
@@ -12,13 +13,10 @@ const slots: [ItemSlot, ItemSlot, ItemSlot, ItemSlot, ItemSlot] = [
 const count = [0, 0, 0, 0, 0];
 let selected = 0;
 
-// Inventory update
-comm.messages.on("inv", (body) => {
-  body.split("\n").forEach(function (item) {
-    const lined = item.split(":") as [string, string, string];
-    const position = parseInt(lined[0], 10);
-    slots[position] = lined[1] || null;
-    count[position] = parseInt(lined[2], 10);
+comm.messages.on("inventory", (message) => {
+  message.slots.forEach((slot, i) => {
+    slots[i] = slot?.code ?? null;
+    count[i] = slot?.count ?? 0;
   });
 });
 
@@ -34,29 +32,42 @@ function incrSel(incr: number) {
   selected = (selected + incr + slots.length) % slots.length;
 }
 
-keys.up.on("KeyK", function () {
-  if (comm.send("cyc", "f")) incrSel(1);
-});
-keys.up.on("KeyJ", function () {
-  if (comm.send("cyc", "b")) incrSel(-1);
-});
+function cycle(to: "forward" | "back") {
+  if (!comm.send({ type: "cycle", to })) return;
+  incrSel(to === "forward" ? 1 : -1);
+  // With fewer than two things in it, nothing moves.
+  if (slots.filter(Boolean).length > 1) sound.playSound(`inventory_${to}`);
+}
+keys.up.on("KeyK", () => cycle("forward"));
+keys.up.on("KeyJ", () => cycle("back"));
 
 function useSelected() {
-  comm.send("use", "0");
+  comm.send({ type: "use", slot: 0 });
 }
 keys.up.on("KeyL", useSelected);
 keys.up.on("Space", useSelected);
 
+/** Uses what is in a slot right where it is, if there is anything. */
+function useSlot(slot: number) {
+  if (!slots[slot]) return;
+  comm.send({ type: "use", slot });
+}
+slots.forEach((_, slot) => {
+  // On the way down, unlike the other keys. A browser that switches tabs with
+  // Ctrl or Cmd and a number lets the tab it switches to see only the release.
+  keys.down.on(`Digit${slot + 1}`, (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    useSlot(slot);
+  });
+});
+
 function dropSelected() {
-  comm.send("dro", "0");
+  comm.send({ type: "drop" });
 }
 keys.up.on("KeyQ", dropSelected);
 keys.up.on("KeyU", dropSelected);
 
-export const activateSelected = () => {
-  if (!slots[selected]) return;
-  comm.send("use", String(selected));
-};
+export const activateSelected = () => useSlot(selected);
 export const getSelected = () => {
   return selected;
 };

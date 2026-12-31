@@ -9,9 +9,10 @@ import type {
   RegionView,
   Sighting,
 } from "./entities/types.ts";
-import { Event, EventType } from "./events.ts";
+import type { RegionEvent } from "./events.ts";
 import { type Body, distanceBetween, middleOf } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
+import type { LevelData, OfType, RegionMessage } from "./shared/messages.ts";
 import {
   getCoordOption,
   getCoordRNG,
@@ -21,6 +22,7 @@ import {
   Terrain,
 } from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
+import { isInDungeon } from "./terrainGen/dungeons.ts";
 import { EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
 
@@ -173,6 +175,7 @@ export class Region implements EntityHost {
     this.snapshot = new RegionSnapshot(this.entities);
     const view = this.view();
 
+    // oxlint-disable-next-line no-useless-spread -- a turn can add entities, and a live Set would visit them
     for (const entity of [...this.entities]) {
       if (!this.entities.has(entity)) {
         // Something that went earlier removed it.
@@ -242,10 +245,11 @@ export class Region implements EntityHost {
    * and items look around for themselves, through the view, so telling them
    * would be a message per mover per bystander that nobody reads.
    */
-  broadcast(event: Event) {
-    const forPlayersOnly = event.type === EventType.ENTITY_UPDATE;
+  broadcast(event: RegionEvent) {
+    const forPlayersOnly =
+      event.type === "entityUpdated" || event.type === "entityOverridden";
     for (const entity of this.entities) {
-      if (entity.eid === event.origin?.eid) {
+      if (entity.eid === event.origin) {
         continue;
       }
       if (forPlayersOnly && entity.type !== EntityType.player) {
@@ -255,7 +259,7 @@ export class Region implements EntityHost {
     }
   }
 
-  deliver(eid: EntityId, event: Event) {
+  deliver(eid: EntityId, event: RegionEvent) {
     this.getEntity(eid)?.receive(event);
   }
 
@@ -267,13 +271,11 @@ export class Region implements EntityHost {
     this.entities.add(entity);
     this.entityMap.set(entity.eid, entity);
 
-    this.broadcast(
-      new Event(
-        EventType.REGION_ENTRANCE,
-        `${entity}\n${entity.x} ${entity.y}`,
-        entity,
-      ),
-    );
+    this.broadcast({
+      type: "entityAdded",
+      origin: entity.eid,
+      entity: entity.snapshot(),
+    });
 
     if (entity.type !== EntityType.player) {
       return;
@@ -292,7 +294,7 @@ export class Region implements EntityHost {
   remove(entity: Entity) {
     this.entities.delete(entity);
     this.entityMap.delete(entity.eid);
-    this.broadcast(new Event(EventType.REGION_EXIT, entity.eid, entity));
+    this.broadcast({ type: "entityRemoved", origin: entity.eid });
   }
 
   /**
@@ -339,8 +341,8 @@ export class Region implements EntityHost {
     const rng = getCoordRNG(this.x, this.y, this.instance);
 
     const placeEntity = (entType: EntityType) => {
-      let entW = 1;
-      let entH = 1;
+      const entW = 1;
+      const entH = 1;
       while (true) {
         const x = rng.uniform() * (this.terrain.width - 2 - entW) + 1;
         const y = rng.uniform() * (this.terrain.height - 2 - entH) + 1;
@@ -491,17 +493,20 @@ export class Region implements EntityHost {
    * for their clients to draw; the rest look around for themselves.
    */
   introduce(newcomer: Entity) {
-    for (const entity of this.entities) {
-      if (entity === newcomer) {
-        continue;
-      }
-      newcomer.receive(
-        new Event(
-          EventType.REGION_ENTRANCE,
-          `${entity}\n${entity.x} ${entity.y}`,
-        ),
-      );
+    for (const introduction of this.introductionsFor(newcomer)) {
+      newcomer.receive(introduction);
     }
+  }
+
+  /** Everyone who is here but for one, who knows about itself. */
+  introductionsFor(self: Entity): Array<OfType<RegionMessage, "entityAdded">> {
+    return [...this.entities]
+      .filter((entity) => entity !== self)
+      .map((entity) => ({
+        type: "entityAdded",
+        origin: null,
+        entity: entity.snapshot(),
+      }));
   }
 
   getEntity(eid: string) {
@@ -516,8 +521,9 @@ export class Region implements EntityHost {
     return parent;
   }
 
-  toString() {
-    return JSON.stringify({
+  /** All a client needs to draw this region and walk around in it. */
+  describe(): LevelData {
+    return {
       level: this.terrain.renderDownTilemap(),
       hitmap: this.terrain.hitmap.toArray(),
       // rd: this.terrain.roundingOut && [...this.terrain.roundingOut],
@@ -530,7 +536,7 @@ export class Region implements EntityHost {
       w: this.terrain.width,
       x: this.terrain.x,
       y: this.terrain.y,
-    });
+    };
   }
 }
 
@@ -551,6 +557,17 @@ export function disposeAllRegions() {
   for (const region of Object.values(regionCache)) {
     region.dispose();
   }
+}
+
+/** Finds an entity by its eid alone, whichever region it is in. */
+export function findEntity(eid: EntityId): Entity | null {
+  for (const region of Object.values(regionCache)) {
+    const entity = region.getEntity(eid);
+    if (entity) {
+      return entity;
+    }
+  }
+  return null;
 }
 
 export function getRegion(
@@ -605,8 +622,12 @@ function isTownPos(x: number, y: number): boolean {
 }
 
 function isValidRegionID(id: string): boolean {
-  const [parent, type] = getRegionData(id);
-  if (parent === WorldType.Overworld || parent === WorldType.Ether) {
+  const [parent, type, x, y] = getRegionData(id);
+  if (parent === WorldType.Ether) {
+    // There is no tileset for it, so nobody could be shown what is there.
+    return false;
+  }
+  if (parent === WorldType.Overworld) {
     return type === RegionType.Field;
   }
 
@@ -617,15 +638,13 @@ function isValidRegionID(id: string): boolean {
   const [parentWorldType, parentType, parentX, parentY] = getRegionData(parent);
   if (type === RegionType.Dungeon) {
     return (
-      parentType === RegionType.Dungeon ||
-      (parentType === RegionType.Field && isDungeonPos(parentX, parentY))
+      (parentType === RegionType.Dungeon ||
+        (parentType === RegionType.Field && isDungeonPos(parentX, parentY))) &&
+      isInDungeon(parent, x, y)
     );
   }
   if (type === RegionType.Field) {
-    return (
-      parentWorldType === WorldType.Overworld ||
-      parentWorldType === WorldType.Ether
-    );
+    return parentWorldType === WorldType.Overworld;
   }
 
   return true;

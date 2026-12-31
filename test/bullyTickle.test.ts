@@ -1,13 +1,17 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
-import { damageOf } from "../src/entities/entity.ts";
+import {
+  CLAWS,
+  FANGS,
+  SOLDIER_WEAPON,
+  TICKLING_FINGERS,
+} from "../src/entities/constants.ts";
+import { cooldownOf, damageOf } from "../src/entities/entity.ts";
 import { checkItemCode, Item } from "../src/entities/item.ts";
 import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
@@ -33,6 +37,23 @@ describe("damageOf", () => {
   });
 });
 
+describe("cooldownOf", () => {
+  it("is twice as long for creatures as for what players swing", () => {
+    for (const weapon of [
+      null,
+      SOLDIER_WEAPON,
+      TICKLING_FINGERS,
+      FANGS,
+      CLAWS,
+    ]) {
+      assert.strictEqual(cooldownOf(weapon), 1_500, String(weapon));
+    }
+    for (const weapon of ["wsw.plain.1", "wax.ancie.12"]) {
+      assert.strictEqual(cooldownOf(weapon), 750, weapon);
+    }
+  });
+});
+
 describe("a tickle", () => {
   it("does no damage and shows none, however often it lands", () => {
     const { region, sheep, p1 } = pasture();
@@ -43,8 +64,8 @@ describe("a tickle", () => {
     }
     assert.ok(region.has(sheep.eid));
     assert.strictEqual(sheep.vitals.health, sheep.vitals.max);
-    assert.deepStrictEqual(region.eventsOfType(EventType.PARTICLE_MACRO), []);
-    assert.deepStrictEqual(region.eventsOfType(EventType.SOUND), []);
+    assert.deepStrictEqual(region.eventsOfType("particles"), []);
+    assert.deepStrictEqual(region.eventsOfType("sound"), []);
   });
 
   it("is still an outrage: the victim runs from it", () => {

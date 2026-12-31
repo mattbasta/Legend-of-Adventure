@@ -33,6 +33,7 @@ function setUp() {
     onMessage: (data) => void log.push(`message ${data}`),
     onDisconnected: () => void log.push("disconnected"),
     onWaiting: () => void log.push("waiting"),
+    onEnded: (reason) => void log.push(`ended ${reason}`),
   });
   connection.open();
 
@@ -43,10 +44,10 @@ function setUp() {
     log,
     socket: () => sockets.at(-1)!,
     /** Closes the current socket. */
-    drop(code: number) {
+    drop(code: number, reason = "") {
       const socket = sockets.at(-1)!;
       socket.open = false;
-      socket.handlers.close(code);
+      socket.handlers.close(code, reason);
     },
     /** Lets the wait for the next try pass. */
     retry: () => timers.at(-1)!.callback(),
@@ -89,16 +90,16 @@ describe("Connection", () => {
   it("is connected from the server's first message", () => {
     const { connection, log, socket } = setUp();
     assert.equal(connection.isConnected(), false);
-    socket().handlers.message("haldo");
-    socket().handlers.message("inv");
+    socket().handlers.message("hello");
+    socket().handlers.message("inventory");
     assert.equal(connection.isConnected(), true);
-    assert.deepEqual(log, ["connected", "message haldo", "message inv"]);
+    assert.deepEqual(log, ["connected", "message hello", "message inventory"]);
   });
 
   it("sends only while connected", () => {
     const { connection, drop, retry, socket, sockets } = setUp();
     assert.equal(connection.send("early"), false);
-    socket().handlers.message("haldo");
+    socket().handlers.message("hello");
     assert.equal(connection.send("one"), true);
 
     // Closing, but the close has not been reported yet.
@@ -109,7 +110,7 @@ describe("Connection", () => {
     assert.equal(connection.send("gone"), false);
     retry();
     assert.equal(connection.send("not greeted"), false);
-    socket().handlers.message("haldo");
+    socket().handlers.message("hello");
     assert.equal(connection.send("two"), true);
 
     assert.deepEqual(
@@ -120,7 +121,7 @@ describe("Connection", () => {
 
   it("reports the loss of a connection once, however many tries fail", () => {
     const { drop, log, retry, socket } = setUp();
-    socket().handlers.message("haldo");
+    socket().handlers.message("hello");
     log.length = 0;
     drop(1001);
     retry();
@@ -128,6 +129,15 @@ describe("Connection", () => {
     retry();
     drop(1006);
     assert.deepEqual(log, ["disconnected", "waiting", "waiting", "waiting"]);
+  });
+
+  it("does not come back when told that there is no point", () => {
+    const { drop, log, socket, timers } = setUp();
+    socket().handlers.message("hello");
+    log.length = 0;
+    drop(4001, "They left.");
+    assert.deepEqual(log, ["disconnected", "ended They left."]);
+    assert.equal(timers.length, 0);
   });
 
   it("opens one socket per wait", () => {
@@ -147,7 +157,7 @@ describe("Connection", () => {
     retry();
     drop(1013);
     retry();
-    socket().handlers.message("haldo");
+    socket().handlers.message("hello");
     drop(1006);
     assert.deepEqual(
       timers.map(({ ms }) => ms),

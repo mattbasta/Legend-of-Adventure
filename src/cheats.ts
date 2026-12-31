@@ -164,10 +164,11 @@ const COMMANDS: ReadonlyMap<string, Command> = new Map([
   [
     "get",
     command({
-      usage: "/get #health",
-      args: z.literal("#health", { error: "Unknown property" }),
-      run(player) {
-        player.reply(String(player.health));
+      usage: "/get #health|#eid",
+      args: z.enum(["#health", "#eid"], { error: "Unknown property" }),
+      run(player, property) {
+        // The eid is what /spectate/EID in the address bar asks for.
+        player.reply(property === "#eid" ? player.eid : String(player.health));
       },
     }),
   ],

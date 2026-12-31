@@ -2,7 +2,6 @@ import { describe, it } from "node:test";
 import * as assert from "assert";
 
 import { Trader } from "../src/entities/species/trader.ts";
-import { EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion } from "./support/fakeRegion.ts";
 
@@ -42,7 +41,7 @@ describe("Trader", () => {
     for (let seed = 0; seed < 20; seed++) {
       const region = new FakeRegion({ seed });
       const trader = makeTrader(region);
-      assert.strictEqual(String(trader), String(trader));
+      assert.strictEqual(trader.inspect(), trader.inspect());
 
       const atBirth = trader.describe();
       region.advance(10_000);
@@ -57,16 +56,19 @@ describe("Trader", () => {
 
     region.advance(60_000);
     assert.ok(distance(trader, { x: 50, y: 50 }) > 0, "expected it to move");
-    const [remark] = region.eventsOfType(EventType.CHAT);
+    const [remark] = region.eventsOfType("chat");
     assert.ok(
-      remark?.body.includes(`<span class="nametag">${trader.nametag}:</span> `),
-      String(remark?.body),
+      remark?.text.includes(`<span class="nametag">${trader.nametag}:</span> `),
+      String(remark?.text),
     );
 
     // The original gave them off while running as well.
     region.strike(attacker.eid, trader);
     region.advance(2_000);
-    assert.deepStrictEqual(region.eventsOfType(EventType.PARTICLE), []);
+    assert.deepStrictEqual(
+      region.eventsOfType("particles").map(({ macro }) => macro),
+      ["bloodspatter"],
+    );
   });
 
   it("bleeds and runs when hurt, and never hits back", () => {
@@ -77,17 +79,24 @@ describe("Trader", () => {
     region.strike(attacker.eid, trader);
     region.advance(3_000);
 
-    assert.deepStrictEqual(
-      region.eventsOfType(EventType.PARTICLE_MACRO).map(({ body }) => body),
-      [`0.5 0 bloodspatter 5 ${trader.eid}`],
-    );
+    assert.deepStrictEqual(region.eventsOfType("particles"), [
+      {
+        type: "particles",
+        origin: trader.eid,
+        macro: "bloodspatter",
+        count: 5,
+        x: 0.5,
+        y: 0,
+        on: trader.eid,
+      },
+    ]);
     // Twelve tiles is as far as it could possibly get in the time.
     assert.ok(
       distance(trader, attacker) > 6,
       `only got ${distance(trader, attacker)} away`,
     );
     assert.strictEqual(
-      region.eventsOfType(EventType.DIRECT_ATTACK).length,
+      region.eventsOfType("attack").length,
       1,
       "expected no blow but the first",
     );

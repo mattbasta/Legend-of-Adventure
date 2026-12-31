@@ -11,17 +11,17 @@ ctx.imageSmoothingEnabled = false;
 ctx.font = "20px VT323";
 ctx.fillStyle = "white";
 
-var selected = false;
-var hovering = -1;
+let selected = false;
+let hovering = -1;
 
-canvas.addEventListener("mouseleave", function (e) {
+canvas.addEventListener("mouseleave", function () {
   hovering = -1;
   redraw();
 });
 canvas.addEventListener("mousemove", function (e) {
-  var oldHover = hovering;
-  var x = e.clientX,
-    y = window.innerHeight - e.pageY;
+  const oldHover = hovering;
+  const x = e.clientX;
+  const y = window.innerHeight - e.pageY;
   if (x < 80) {
     hovering = 0;
   } else if (y > 14) {
@@ -34,7 +34,7 @@ canvas.addEventListener("mousemove", function (e) {
   redraw();
 });
 
-comm.messages.on("inv", function () {
+comm.messages.on("inventory", function () {
   redraw();
 });
 
@@ -58,24 +58,8 @@ keys.up.on("KeyL", useUp);
 keys.down.on("Space", useDown);
 keys.up.on("Space", useUp);
 
-var weapon_prefixes = {
-  plain: ["Plain", 0],
-  forged: ["Forged", 1],
-  sharp: ["Sharp", 2],
-  broad: ["Broad", 3],
-  old: ["Old", 4],
-  leg: ["Legendary", 5],
-  fla: ["Flaming", 6],
-  agile: ["Agile", 7],
-  bane: ["Baneful", 8],
-  ench: ["Enchanted", 9],
-  evil: ["Evil", 10],
-  spite: ["Spiteful", 11],
-  ether: ["Ether", 12],
-  ancie: ["Ancient", 13],
-};
-var weapon_order = ["sw", "bo", "ma", "ax", "ha", "st"];
-var weapon_prefixes_order = [
+const weapon_order = ["sw", "bo", "ma", "ax", "ha", "st"];
+const weapon_prefixes_order = [
   "plain",
   "forged",
   "sharp",
@@ -250,7 +234,7 @@ function doRedraw(inventoryImg: HTMLImageElement, itemsImg: HTMLImageElement) {
   );
 }
 
-var waiting = false;
+let waiting = false;
 export async function redraw() {
   if (waiting) return;
   waiting = true;

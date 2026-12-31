@@ -1,0 +1,267 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
+import { describe, it } from "node:test";
+
+import { SYNTHESIZED_NAMES } from "../src/client/soundTable.ts";
+import {
+  formatOwn,
+  GAME_PATCHES,
+  isChanged,
+  withOwn,
+} from "../src/client/synth/gamePatches.ts";
+import {
+  formatPatches,
+  type Layer,
+  MAX_LAYERS,
+  type Patch,
+  parsePatch,
+  parsePatches,
+  type Tweak,
+  TWEAK_NAMES,
+} from "../src/client/synth/patch.ts";
+import { chance, render } from "../src/client/synth/render.ts";
+import { Takes } from "../src/client/synth/takes.ts";
+
+const RATE = 44_100;
+const FILE = path.join(import.meta.dirname, "../src/client/synth/patches.json");
+
+const one = (layer: Omit<Layer, "wave">, wave: Layer["wave"] = "sine") =>
+  ({ layers: [{ wave, ...layer }] }) satisfies Patch;
+const make = (layer: Omit<Layer, "wave">, tweak: Tweak = {}) =>
+  render(one(layer), tweak, RATE);
+
+const peak = (samples: Float32Array) =>
+  samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
+
+/** The pitch of a plain wave, from how often it goes from below zero to above. */
+function pitchOf(samples: Float32Array) {
+  let rises = 0;
+  for (let i = 1; i < samples.length; i++) {
+    if (samples[i - 1]! < 0 && samples[i]! >= 0) rises++;
+  }
+  return (rises * RATE) / samples.length;
+}
+
+const isAbout = (actual: number, expected: number, within = 0.05) =>
+  assert.ok(
+    Math.abs(actual / expected - 1) < within,
+    `${actual} is not about ${expected}`,
+  );
+
+describe("the game's sounds", () => {
+  it("are in the file the way the editor saves them", () => {
+    assert.equal(readFileSync(FILE, "utf-8"), formatPatches(GAME_PATCHES));
+  });
+
+  it("are all there, and nothing else is", () => {
+    const names = Object.keys(JSON.parse(readFileSync(FILE, "utf-8")));
+    assert.deepEqual(names.sort(), [...SYNTHESIZED_NAMES].sort());
+  });
+
+  for (const name of SYNTHESIZED_NAMES) {
+    it(`come out well however chance has it: ${name}`, () => {
+      const patch = GAME_PATCHES[name];
+      const extreme = (sign: number): Tweak =>
+        Object.fromEntries(
+          TWEAK_NAMES.map((t) => [t, sign * (patch.vary?.[t] ?? 0)]),
+        );
+      for (const tweak of [{}, extreme(1), extreme(-1)]) {
+        const samples = render(patch, tweak, RATE);
+        assert.ok(samples.every(Number.isFinite));
+        const loudest = peak(samples);
+        assert.ok(loudest > 0.1 && loudest <= 1.000001, String(loudest));
+        assert.ok(samples.length < 2 * RATE, "it is too long");
+        // Or it would click.
+        assert.ok(Math.abs(samples.at(-1)!) < 0.01, "it is cut off");
+      }
+    });
+  }
+});
+
+describe("render", () => {
+  it("makes a wave of the length, pitch and level asked for", () => {
+    const samples = make({ pitch: 500, hold: 0.4, decay: 0.1, level: 0.3 });
+    isAbout(samples.length / RATE, 0.502);
+    isAbout(pitchOf(samples), 500);
+    isAbout(peak(samples), 0.3);
+  });
+
+  it("slides and jumps by semitones", () => {
+    const sound = { pitch: 400, hold: 1, decay: 0.005 };
+    const end = (layer: Omit<Layer, "wave">) =>
+      pitchOf(make({ ...sound, ...layer }).slice(0.9 * RATE, RATE));
+    isAbout(end({ slide: 12 }), 780);
+    isAbout(end({ jump: 12, jumpAt: 0.5 }), 800);
+    isAbout(end({ jump: -12, jumpAt: 0.5 }), 200);
+  });
+
+  it("starts and repeats when it is told to", () => {
+    const samples = make({ at: 0.1, decay: 0.05, times: 3, every: 0.1 });
+    const isLoud = (from: number) =>
+      peak(samples.slice(from * RATE, (from + 0.02) * RATE)) > 0.1;
+    assert.deepEqual([0, 0.1, 0.17, 0.2, 0.27, 0.3].map(isLoud), [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+    ]);
+    isAbout(samples.length / RATE, 0.352);
+  });
+
+  it("filters what is above or below", () => {
+    const sound = { hold: 0.2, decay: 0.01, level: 0.5 };
+    const loud = (layer: Omit<Layer, "wave">) =>
+      peak(make({ ...sound, ...layer }).slice(0.1 * RATE, 0.2 * RATE));
+    assert.ok(loud({ pitch: 4000, low: 400 }) < 0.05);
+    isAbout(loud({ pitch: 100, low: 4000 }), 0.5);
+    assert.ok(loud({ pitch: 100, high: 2000 }) < 0.05);
+    isAbout(loud({ pitch: 4000, high: 100 }), 0.5);
+  });
+
+  it("goes by a tweak", () => {
+    const sound = { pitch: 500, hold: 0.4, decay: 0.1, level: 0.4 };
+    const samples = make(sound, { pitch: 12, length: 0.5, level: -6 });
+    isAbout(pitchOf(samples), 1000);
+    isAbout(samples.length / RATE, 0.753);
+    isAbout(peak(samples), 0.2);
+  });
+
+  it("stays in bounds with everything at its worst", () => {
+    const layer: Layer = {
+      wave: "noise",
+      level: 1,
+      punch: 1,
+      hold: 1,
+      decay: 2,
+      times: 12,
+      every: 0.5,
+      low: 50,
+      lowSlide: 6,
+      resonance: 0.95,
+      wobble: 12,
+      wobbleRate: 60,
+    };
+    const patch = { layers: Array.from({ length: MAX_LAYERS }, () => layer) };
+    const samples = render(patch, { pitch: 12, bright: 2, level: 12 }, RATE);
+    assert.ok(samples.every(Number.isFinite));
+    isAbout(peak(samples), 1);
+    assert.equal(samples.length, 5 * RATE);
+    assert.equal(Math.abs(samples.at(-1)!), 0);
+  });
+});
+
+describe("chance", () => {
+  it("stays within how far a sound may vary, and is not always the same", () => {
+    const vary = { pitch: 2, length: 0.1 };
+    const tweaks = Array.from({ length: 200 }, () => chance(vary));
+    for (const tweak of tweaks) {
+      assert.deepEqual(Object.keys(tweak).sort(), ["length", "pitch"]);
+      assert.ok(Math.abs(tweak.pitch!) <= 2);
+      assert.ok(Math.abs(tweak.length!) <= 0.1);
+    }
+    assert.ok(new Set(tweaks.map(({ pitch }) => pitch)).size > 100);
+    assert.deepEqual(chance(), {});
+  });
+});
+
+describe("reading a file of sounds", () => {
+  const layers = [{ wave: "sine", pitch: 500 }];
+
+  it("keeps numbers within their limits, and drops what it does not know", () => {
+    const file = {
+      layers: [{ wave: "saw", pitch: 1e9, level: -1, decay: 0.15, warp: 9 }],
+      vary: { pitch: 99, length: 0 },
+      author: "me",
+    };
+    assert.deepEqual(parsePatch(file, "eat"), {
+      layers: [{ wave: "saw", level: 0, pitch: 12_000 }],
+      vary: { pitch: 12 },
+    });
+  });
+
+  it("says what is wrong", () => {
+    const cases: [unknown, RegExp][] = [
+      [null, /no layers/],
+      [{ layers: [] }, /1 to 8 layers/],
+      [{ layers: Array(9).fill(layers[0]) }, /1 to 8 layers/],
+      [{ layers: [7] }, /layer 1 is not a layer/],
+      [{ layers: [...layers, { wave: "zap" }] }, /layer 2: "wave"/],
+      [{ layers: [{ wave: "sine", pitch: "high" }] }, /"pitch" has to be/],
+      [{ layers: [{ wave: "sine", pitch: null }] }, /"pitch" has to be/],
+      [{ layers, vary: 3 }, /"vary"/],
+    ];
+    for (const [value, message] of cases) {
+      assert.throws(() => parsePatch(value, "eat"), message);
+    }
+  });
+
+  it("takes the sounds it has a use for, and need not find them all", () => {
+    const file = { eat: { layers }, burp: 5, __proto__: null };
+    assert.deepEqual(parsePatches(file, ["eat", "door"]), { eat: { layers } });
+    assert.throws(() => parsePatches([], ["eat"]), /not a list of sounds/);
+  });
+});
+
+describe("somebody's own sounds", () => {
+  const layers: Layer[] = [{ wave: "sine", pitch: 500 }];
+  const own = { ...GAME_PATCHES, eat: { layers } };
+
+  it("are remembered without the game's, and put over them again", () => {
+    assert.ok(isChanged(own, "eat"));
+    assert.ok(!isChanged(own, "door"));
+    const text = formatOwn(own)!;
+    assert.deepEqual(JSON.parse(text), { eat: { layers } });
+    assert.deepEqual(withOwn(text), own);
+  });
+
+  it("are nothing to remember when they are the game's", () => {
+    assert.equal(formatOwn(GAME_PATCHES), null);
+    assert.equal(formatOwn(withOwn(formatPatches(GAME_PATCHES))), null);
+  });
+});
+
+describe("Takes", () => {
+  function harness() {
+    const idle: (() => void)[] = [];
+    let count = 0;
+    const takes = new Takes<string, string>({
+      render: (name) => `${name} ${++count}`,
+      whenIdle: (callback) => idle.push(callback),
+    });
+    return { takes, idle, rest: () => idle.shift()?.() };
+  }
+
+  it("renders one sound at a time while idle, and never plays one twice", () => {
+    const { takes, idle, rest } = harness();
+    takes.prepare(["eat", "door"]);
+    assert.equal(idle.length, 1);
+    rest();
+    assert.equal(idle.length, 1);
+    rest();
+    assert.equal(idle.length, 0);
+
+    assert.equal(takes.take("eat"), "eat 1");
+    rest();
+    assert.equal(takes.take("eat"), "eat 3");
+    assert.equal(takes.take("door"), "door 2");
+  });
+
+  it("does not keep a sound waiting that is not ready", () => {
+    const { takes, rest } = harness();
+    assert.equal(takes.take("eat"), "eat 1");
+    assert.equal(takes.take("eat"), "eat 2");
+    rest();
+    assert.equal(takes.take("eat"), "eat 3");
+  });
+
+  it("forgets what it had when the sounds change", () => {
+    const { takes, rest } = harness();
+    takes.prepare(["eat"]);
+    rest();
+    takes.prepare(["eat"]);
+    assert.equal(takes.take("eat"), "eat 2");
+  });
+});

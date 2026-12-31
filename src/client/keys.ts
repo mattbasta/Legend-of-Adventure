@@ -1,7 +1,7 @@
 import EventTarget from "./events.ts";
 
-const keyUpHandler = new EventTarget<Record<string, []>>();
-const keyDownHandler = new EventTarget<Record<string, []>>();
+const keyUpHandler = new EventTarget<Record<string, [KeyboardEvent]>>();
+const keyDownHandler = new EventTarget<Record<string, [KeyboardEvent]>>();
 
 export const keys = {
   leftArrow: false,
@@ -10,7 +10,16 @@ export const keys = {
   downArrow: false,
 };
 
+const isArrow = (code: string) =>
+  /^(Arrow(Left|Up|Right|Down)|Key[WASD])$/.test(code);
+
+/** Pressed while the game had the keyboard, and not let go of since. */
+const pressed = new Set<string>();
+
 function keypress(e: KeyboardEvent, set: boolean) {
+  // A key that is held down repeats, which would undo `releaseArrows`.
+  if (isArrow(e.code) && e.repeat) return;
+
   switch (e.code) {
     case "ArrowLeft":
     case "KeyA":
@@ -30,7 +39,14 @@ function keypress(e: KeyboardEvent, set: boolean) {
       break;
 
     default:
-      (set ? keyDownHandler : keyUpHandler).fire(e.code);
+      if (set) {
+        pressed.add(e.code);
+        keyDownHandler.fire(e.code, e);
+      } else if (pressed.delete(e.code)) {
+        // Any other release ends a press that was not meant for the game. The
+        // last letter typed into chat is often let go of after Enter.
+        keyUpHandler.fire(e.code, e);
+      }
   }
 }
 window.addEventListener("keydown", function (e) {
@@ -41,8 +57,9 @@ window.addEventListener("keyup", function (e) {
 });
 
 /**
- * Lets go of the arrows. A key released while the tab is hidden is never
- * reported, so whoever hides the tab has to assume it was.
+ * Lets go of the arrows, until they are pressed anew. For when it is not known
+ * whether they are still down, or when going on would lead somewhere else than
+ * the player meant to go.
  */
 export function releaseArrows() {
   keys.leftArrow = false;

@@ -73,13 +73,20 @@ subclassing `Sentient` would hand it a `Behavior` and an `Attention` that
 could inject decisions into a call chain that should be entirely
 client-driven.
 
+It does not know about sockets either, only about a `ClientConnection`, which
+deals in the messages of [protocol.md](protocol.md). Anything that can take in
+those and give back a client's can play.
+
 It differs from other `Animat`s in a few more ways, all in
 `src/entities/player.ts`:
 
-- **It passes on what it hears.** `receive()` forwards each event to the socket
+- **It passes on what it hears.** `receive()` forwards each event to its client
   as well as filling the inbox. The exception is a blow, since clients only
   care what came of it. Its own client is told about it directly, under the name
   `local`, because broadcasts skip their origin.
+- **It can be watched.** `watch()` shows a `Viewer` what its client gets to see,
+  and the player itself as well, wherever it goes. Spectators use that. See
+  [protocol.md](protocol.md#spectators).
 - **Its client says where it is**, but only when it turns or stops. In between
   the server walks it on at the same speed, which is what hunters go by. It may
   go right up to the edge of a level, where creatures may not.
@@ -88,7 +95,7 @@ It differs from other `Animat`s in a few more ways, all in
   `player.remove()`, which is for good. Whatever is in the inbox stays behind.
 - **It does not leave when it dies.** Its belongings scatter like any creature's
   drops, stopping at walls (`Hitmap.push`), and it wakes up in the spawn region
-  in full health. There is no `DEATH` event, on which clients would remove it.
+  in full health. There is no `entityDied`, on which clients would remove it.
 - **God mode is `vitals.immortal`**: health runs down to nothing, as in Go, but
   that is not fatal. It counts as a death if god mode ends at zero, so the
   player gets one heart back.
@@ -339,14 +346,15 @@ for.
 
 ## Where validation belongs
 
-Inbound **wire** frames are parsed with Zod, at the boundary, today:
-`src/protocol.ts` for client commands and `src/eventParsing.ts` for event
-bodies. That is the trust boundary and it stays schema-backed.
+What **clients** send is parsed with Zod, at the socket:
+`src/server/socketConnection.ts` holds it against the schemas in
+`src/shared/messages.ts`. That is the trust boundary and it stays schema-backed.
 
-Inbox events are **not** parsed. They are built by `Entity.receive()` from an
-already-validated wire event plus server-side facts, so a schema there would
-be checking our own code's output against our own code's expectations — which
-the compiler already does statically, for free. The cost is not the reason:
+Events inside the server are **not** parsed. They are plain objects from the
+moment something happens until they reach a socket, and `Entity.receive()` sorts
+them into the inbox as they are. A schema there would be checking our own code's
+output against our own code's expectations — which the compiler already does
+statically, for free. The cost is not the reason:
 measured, Zod manages ~8M parses/sec against ~54M object literals, and a busy
 region produces a few thousand events/sec. It is simply validating the wrong
 thing. A tested translation function catches translation bugs once; a runtime
@@ -356,21 +364,20 @@ Two futures would change that, and the design deliberately leaves room:
 
 - **Multiple communicating server instances.** Peers are semi-trusted, so a
   schema genuinely suffices — the risk is version skew, not malice. No
-  retrofit is needed: cross-instance traffic would be the same wire frames the
-  client speaks, which are already parsed at the existing boundary.
+  retrofit is needed: cross-instance traffic would be the same messages clients
+  are sent, and those have schemas already.
 - **Accepting events originated by the player client.** Hostile input, where a
   schema is necessary but nowhere near sufficient: it would happily accept a
-  `dak` whose source is another player's eid, or a `ded` for an entity the
+  `attack` whose origin is another player's eid, or an `entityDied` for one the
   sender does not control. That needs an authorization layer binding every
   event to the connection that sent it. Today the property holds implicitly —
-  clients may only send the six verbs in `parseClientCommand`, and the server
+  clients may only send the six messages in `clientMessage`, and the server
   synthesizes every event itself. Giving that up should be a deliberate act.
 
-What keeps both doors open is that inbox payloads are plain, JSON-round-
-trippable data. That is not automatic: `Event.origin` used to be a live
-`Entity` reference, which made events structurally untransmittable. It is now
-`EventOrigin { eid }`. **Keep event payloads free of live object references**,
-and a schema can be written mechanically whenever one is wanted.
+What keeps both doors open is that events are plain, JSON-round-trippable data,
+in which an `origin` is an eid and never the `Entity` itself. **Keep them free of
+live object references.** One event is also handed to everyone who hears it, so
+nobody may change it.
 
 Validating hand-authored **content** is a separate question with a different
 answer. `SpeciesTraits` records are written by hand, and TypeScript checks
@@ -418,8 +425,12 @@ Fights between allies stay accidents because of how a blow works:
   looks at what hit it, and needs the full half tile to be hit at all.
 - A creature strikes from up to a tile away (`HURT_DISTANCE`), which is also as
   far as a player's swing reaches. What can bite you, you can hit.
-- It then needs a second and a half (`ATTACK_COOLDOWN_MS`) before the next one,
-  as in Python. Go struck on every tick.
+- Everybody, players included, then has to recover before the next one. How long
+  that takes follows from the weapon, like damage: `cooldownOf()` says a second
+  and a half for what creatures fight with, as in Python, and half of that for
+  items. Go struck on every tick. `Animat.strike` ignores any blow that comes
+  sooner, so a behavior can simply attack on every tick it has somebody within
+  reach, and nothing else needs to know about timing.
 
 There is also a warning in the Python source worth heeding, on
 `SentientAnimat._attacked`: _"This should not be overridden if the inheriting

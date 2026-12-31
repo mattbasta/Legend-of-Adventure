@@ -3,7 +3,6 @@ import * as assert from "assert";
 
 import { Peaceful } from "../src/entities/components/dispositions/peaceful.ts";
 import { Person, type PersonTraits } from "../src/entities/person.ts";
-import { Event, EventType } from "../src/events.ts";
 import { EntityType } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
@@ -60,12 +59,12 @@ const place = (region: FakeRegion, person: Person): Person =>
 /** What a person has said since the test began, less the name in front. */
 const remarksOf = (region: FakeRegion, { eid }: Person): string[] =>
   region
-    .eventsOfType(EventType.CHAT)
-    .filter((event) => event.origin?.eid === eid)
-    .map(({ body }) => {
+    .eventsOfType("chat")
+    .filter((event) => event.origin === eid)
+    .map(({ text }) => {
       const [, name, remark] =
-        /\n<span class="nametag">(.*):<\/span> (.*)$/.exec(body) ?? [];
-      assert.strictEqual(name, "Pat", body);
+        /^<span class="nametag">(.*):<\/span> (.*)$/.exec(text) ?? [];
+      assert.strictEqual(name, "Pat", text);
       return remark!;
     });
 
@@ -125,7 +124,7 @@ describe("Person", () => {
       const region = new FakeRegion({ seed });
       place(region, new Taciturn(region));
       region.advance(5 * 60_000);
-      assert.deepStrictEqual(region.eventsOfType(EventType.CHAT), []);
+      assert.deepStrictEqual(region.eventsOfType("chat"), []);
     }
   });
 
@@ -159,7 +158,8 @@ describe("Person", () => {
     const region = new FakeRegion();
     region.place(new Townsperson(region), 12, 34);
     region.advance(15_000);
-    assert.match(region.eventsOfType(EventType.CHAT)[0]!.body, /^12 34\n/);
+    const { x, y } = region.eventsOfType("chat")[0]!;
+    assert.deepStrictEqual([x, y], [12, 34]);
   });
 
   // Replying is a documented parity gap: see docs/entity-system.md.
@@ -179,9 +179,13 @@ describe("Person", () => {
     assert.ok(undisturbed.length > 0);
     assert.deepStrictEqual(
       listen((region) =>
-        region.broadcast(
-          new Event(EventType.CHAT, "51 50\nHello there!", { eid: "p1" }),
-        ),
+        region.broadcast({
+          type: "chat",
+          origin: "p1",
+          x: 51,
+          y: 50,
+          text: "Hello there!",
+        }),
       ),
       undisturbed,
     );
