@@ -7,6 +7,8 @@ www/client.js
 www/client.js.map
 www/spectate.js
 www/spectate.js.map
+www/soundEditor.js
+www/soundEditor.js.map
 .env*
 .DS_Store
 docs

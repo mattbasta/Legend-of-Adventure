@@ -88,10 +88,10 @@ combat, and every creature and townsperson.
 - [docs/entity-system.md](docs/entity-system.md) is the design for entities and
   NPC behavior.
 - [PLAN.md](PLAN.md) covers known issues and ideas for later.
-- [docs/sounds.md](docs/sounds.md) lists every sound, how to put in a recording,
-  and which are still missing.
-- [docs/sound-system.md](docs/sound-system.md) proposes a synthesizer to replace
-  the recordings, with voices, echoes and ambience.
+- [docs/sounds.md](docs/sounds.md) lists every sound, how to change one, and which
+  are still missing. The sound editor is at `/editor/sounds`.
+- [docs/sound-system.md](docs/sound-system.md) is the design for the synthesizer that
+  makes them, and for the voices, echoes and ambience to come.
 - [docs/deployment.md](docs/deployment.md) covers the Docker image and deployment.
 - The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1)
   project tracks progress. The project is private.

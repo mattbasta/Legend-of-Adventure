@@ -227,30 +227,44 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
 
 ### Every sound, by ear
 
-A sound that has no recording yet is a row of square beeps; see
-[docs/sounds.md](../docs/sounds.md). Have a second player stand a few tiles away
-and listen there too, muting one tab at a time.
+[docs/sounds.md](../docs/sounds.md) says what each should be like. Have a second
+player stand a few tiles away and listen there too, muting one tab at a time in the
+browser. No sound is quite the same twice.
 
-- [ ] K, then J: a rising pair of beeps, then a falling one. The other player
-      hears neither. `/tel 40 40`, drop all but one kind of item, and both keys
-      are silent
-- [ ] Hold Space, or hammer it, with a sword in the first slot: three falling
-      beeps, at most every 0.75 seconds, for both players. Walk apart: they fade
-      for the other one, to nothing at 25 tiles
-- [ ] `/hea 20`, then eat: three equal low beeps, for both. Eat again at full
-      health: silence
-- [ ] `/giv p1` and drink it: a real gulp, for both
-- [ ] Q: two falling beeps. Walk onto the item after two seconds: two rising ones
-- [ ] Go into a house: low, pause, higher, once. The other player hears it from
-      the street, and again when you come out
+- [ ] K, then J: a tick going up, then one going down. The other player hears
+      neither. `/tel 40 40`, drop all but one kind of item, and both keys are silent
+- [ ] Hold Space, or hammer it, with a sword in the first slot: a whoosh, at most
+      every 0.75 seconds, for both players. Walk apart: they fade for the other one,
+      to nothing at 25 tiles
+- [ ] `/hea 20`, then eat: three bites, for both. Eat again at full health: silence
+- [ ] `/giv p1` and drink it: four gulps, for both
+- [ ] Q: a soft thud. Walk onto the item after two seconds: two bright notes
+- [ ] Break a pot and a chest: a bright crash and a dull one
+- [ ] Go into a house: a door, once. The other player hears it from the street, and
+      again when you come out
 - [ ] `/tel 37 76 overworld,field:1:0` and walk up into the dungeon, and out again:
-      five quickly rising beeps each time
+      a deep swell each time
 - [ ] `/spn zombie` with `/god on`: a snarl with each of its blows
-- [ ] `/spn soldier` and hit something near it: the beeps of a swing with each of
-      its blows
-- [ ] Copy any mp3 to `www/sounds/eat.mp3` and reload: that is what eating sounds
-      like now. Replace it with an empty file and reload: beeps again, and one
-      warning in the console. Remove it
+- [ ] `/spn soldier` and hit something near it: a whoosh with each of its blows
 - [ ] Open `/spectate/EID` of the player, click in it once (browsers want that),
       and go through the list again: it sounds the same as the player's own tab,
       a door or portal once each way, but K and J are silent
+- [ ] M: silence, music included, and the chat says so. Reload: still silent. M again:
+      the music is back. M typed into chat is only a letter
+
+### Sound editor
+
+Open `/editor/sounds` in one tab and the game in another.
+
+- [ ] Click through the list: each sound plays, and its shape is drawn
+- [ ] Drag a slider: the sound plays once when you let go. The arrow keys work too,
+      and the slider keeps the focus
+- [ ] Play five: five times, each a little different
+- [ ] Change `inventory_forward`, and press K in the game: it is the new one, without
+      a reload. Reload both: it still is, and the editor marks it as changed
+- [ ] Nudge, undo, redo. Change a second sound and undo twice: the editor goes back to
+      the first
+- [ ] Save to a file, reset all sounds, and load the file: your changes are back
+- [ ] Load a picture, or a file with a word where a number should be: it says why not,
+      and nothing changes
+- [ ] In a window as narrow as a phone, nothing sticks out to the side

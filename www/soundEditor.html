@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Legend of Adventure: sound editor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=VT323&display=swap"
+    />
+    <link rel="stylesheet" href="/static/soundEditor.css" />
+    <link rel="icon" href="/static/images/favicon.png" />
+  </head>
+  <body>
+    <header>
+      <h1>Sound editor</h1>
+      <p>
+        What you change here is how <a href="/">the game</a> sounds to you, in
+        this browser. Nobody else hears it.
+      </p>
+      <div class="tools">
+        <button type="button" id="download">Save to a file</button>
+        <button type="button" id="upload">Load a file</button>
+        <button type="button" id="resetAll">Reset all sounds</button>
+        <input type="file" id="file" accept=".json,application/json" hidden />
+      </div>
+      <p id="status" role="status"></p>
+    </header>
+    <nav aria-label="Sounds">
+      <ul id="sounds"></ul>
+      <p>Grunts, bleats, howls and groans are recordings, for now.</p>
+    </nav>
+    <main id="editor"></main>
+    <script src="/static/soundEditor.js"></script>
+  </body>
+</html>

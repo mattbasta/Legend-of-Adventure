@@ -14,6 +14,9 @@ function pageAt(urlPath: string): string | null {
   if (urlPath === "/") {
     return "index.html";
   }
+  if (urlPath === "/editor/sounds") {
+    return "soundEditor.html";
+  }
   return /^\/spectate\/[^/]+$/.test(urlPath) ? "spectate.html" : null;
 }
 
@@ -44,7 +47,7 @@ export function createApp() {
     await next();
   });
 
-  // Which sounds there are recordings of. The client has beeps for the others.
+  // Which recordings of sounds there are. The client makes the other sounds itself.
   app.use(async (ctx, next) => {
     if (ctx.path === "/sounds.json") {
       ctx.body = await fs.readdir(path.join(WWW, "sounds"));

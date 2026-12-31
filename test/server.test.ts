@@ -151,6 +151,22 @@ describe("server lifecycle", () => {
     }
   });
 
+  it("serves the sound editor to anybody", async () => {
+    const handle = await startServer({ port: 0, bundleClient: false });
+    try {
+      const url = `http://localhost:${handle.port}`;
+      const page = await fetch(`${url}/editor/sounds`);
+      assert.strictEqual(page.status, 200);
+      const html = await page.text();
+      assert.match(html, /soundEditor\.js/);
+      const [style] = /\/static\/soundEditor\.css/.exec(html) ?? [];
+      assert.strictEqual((await fetch(`${url}${style}`)).status, 200);
+      assert.strictEqual((await fetch(`${url}/editor`)).status, 404);
+    } finally {
+      await handle.shutdown("test");
+    }
+  });
+
   it("counts players and spectators separately", async () => {
     const handle = await startServer({
       port: 0,

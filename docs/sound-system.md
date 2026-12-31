@@ -1,7 +1,8 @@
 # Sound system design
 
-**Status: a proposal. None of it is built.** What there is today is described in
-[sounds.md](sounds.md): recordings where we have them, and beeps where we do not.
+**Status: approved, and step 1 of 4 is built**: the synthesizer, and the editor at
+`/editor/sounds`. The rest is a plan; see [the order](#in-what-order). What every
+sound is for is in [sounds.md](sounds.md).
 
 ## What it is for
 
@@ -34,39 +35,38 @@ a potion, happens afterwards, on the way to the speakers.
 ```
 
 The first half is plain TypeScript that turns numbers into samples, so tests can
-run it without a browser, as they do the beeps. The second half is Web Audio nodes.
+run it without a browser. The second half is Web Audio nodes.
 Inventory clicks skip the middle, because they are not in the world.
 
 ## Patches
 
-```ts
-const PATCHES = {
-  door: {
-    layers: [
-      // The latch, and then the hinge.
-      { wave: "noise", from: 3000, decay: 0.04, low: 1500 },
-      { wave: "saw", at: 0.08, from: 90, to: 140, hold: 0.2, decay: 0.25 },
+They are in `src/client/synth/patches.json`:
+
+```json
+{
+  "door": {
+    "layers": [
+      { "wave": "noise", "level": 0.6, "decay": 0.05, "low": 1500 },
+      { "wave": "saw", "at": 0.08, "hold": 0.16, "pitch": 85, "slide": 7 }
     ],
-    vary: { pitch: 1, length: 0.1 },
-  },
-  hit_grunt: {
-    layers: [{ say: "ugh" }],
-    vary: { pitch: 1.5 },
-    args: { force: { level: 6, pitch: 3 } },
-  },
-} satisfies Record<SoundName, Patch>;
+    "vary": { "pitch": 1.5, "length": 0.12 }
+  }
+}
 ```
 
 - **Layers** are what jsfx lacks. Eating is three crunches, and a door is a click
   and a creak. Each has a start time, a wave (sine, triangle, saw, square or
-  noise), a volume shape, a pitch that can slide, step or wobble, and a low-pass
-  and high-pass filter. The settings are jsfx's, in seconds and hertz.
-- **`say` layers** use the voice samples instead of a wave; see [Voices](#voices).
-- **`satisfies`** keeps today's guarantee that a sound without a patch does not
-  compile.
+  noise), a volume shape, repeats, a pitch that can slide, jump or wobble, and a
+  low-pass and high-pass filter. The settings are jsfx's, in seconds and hertz.
+  `SETTINGS` in `patch.ts` lists them with their limits and defaults, and a layer
+  mentions only those that differ.
+- **`vary`** is how far chance may take the sound each time it plays.
+- **`say` layers**, in step 2, use the voice samples instead of a wave; see
+  [Voices](#voices).
+- **It is plain JSON**, so that the file the editor saves is the file in the source.
+  A sound without a patch still does not compile.
 
-The editor writes this file. Names and what they are for stay where they are now,
-in `soundTable.ts`.
+Names and what they are for are in `soundTable.ts`.
 
 ## Tweaks
 
@@ -101,17 +101,17 @@ for `hit_grunt`, from the damage.
 
 ### When to render
 
-A fresh take for each play, without delay. In a prototype, on this Mac:
+A fresh take for each play, without delay. In Node, on this Mac:
 
-| Sound                                 | Rendering     |
-| ------------------------------------- | ------------- |
-| most effects, 0.1 to 0.6 seconds long | 0.1 to 1.1 ms |
-| a spoken line of 3.5 seconds          | 1.1 ms        |
-| a portal, 1.7 seconds in three layers | 11 ms         |
+| Sound                                 | Rendering      |
+| ------------------------------------- | -------------- |
+| all but the portal, up to 0.6 seconds | 0.04 to 1.1 ms |
+| the portal, 1.4 seconds in 3 layers   | 5.5 ms         |
+| a spoken line of 3.5 s, in a sketch   | 1.1 ms         |
 
 A phone will be several times slower, and the portal would cost it a frame or
 more. So each sound keeps one take ready, and renders the next in idle time once
-that has played. Sounds with a voice or arguments cannot be rendered ahead, but
+that has played (`takes.ts`). Sounds with a voice or arguments cannot be rendered ahead, but
 they are the short ones.
 
 ## Voices
@@ -153,11 +153,14 @@ they already say who they are from.
   image and name are drawn separately, so a "Grandma" can turn out to be a young
   man. Drawing a set, and then a name from it, fixes that and gives age and gender a
   place to live. It can take as many random numbers as now, so NPCs go on
-  behaving as they did.
+  behaving as they did. This belongs to **NPC profiles**, which are tracked on their
+  own and also cover chatter and temper. The voice is one field of a profile.
 - **Each individual differs a little**, by a hash of its eid. Not by its random
   numbers, for the same reason.
 - **Your own client is told your voice** when you join, since it never learns your
   eid.
+- **What an entity is up to is another tweak.** Those that flee or give chase yell:
+  louder, higher and quicker. Tracked on its own, for after step 4.
 
 ### Speech
 
@@ -229,12 +232,15 @@ that going from one to another is a glide.
 
 | Effect       | On screen      | To the ears                                            |
 | ------------ | -------------- | ------------------------------------------------------ |
-| `flip`       | upside down    | everything wobbles in pitch, on a slow sine            |
+| `flip`       | upside down    | sounds play backwards, and wobble on a slow sine       |
 | `blindness`  | nearly black   | sharper: you hear further, and the music steps back    |
 | `drained`    | washed out     | thin, quiet and distant                                |
 | `invincible` | nothing        | bright and doubled, which would be the only sign of it |
 | Low health   | shaking hearts | muffled, with a heartbeat                              |
 | Death        | particles      | everything drops away for a second                     |
+
+Backwards means that the samples of a take are reversed when it is made, or when it
+is taken from those that are ready. The music and the beds only wobble.
 
 Potions last 1 to 2 seconds. That is hardly time to notice any of this, so they
 should last longer.
@@ -244,27 +250,35 @@ kept from them on purpose, so they get no heartbeat.
 
 ## The editor
 
-`/synth`, served by `npm run dev` and never in production.
+`/editor/sounds`, for everybody, in production too. The server only hands out the
+page. Nothing is ever sent back, so there is nothing to protect.
 
 - Pick a sound by its name in the game, and change any layer with sliders. It plays
   on every change.
-- **Presets** to start from, and **Nudge**, which moves everything slightly. That is
-  a better way to find something than randomizing, though that is there as well.
+- **Start over from** something typical, such as a whoosh or a creak, and **Nudge**,
+  which moves everything slightly. That is a better way to find something than
+  randomizing, though "Anything" is there as well.
 - **Play five** in a row, to hear whether the variation is too much or too little.
-- **Try it in place**: choose a scene, an effect, a voice, a distance, and the
-  sound's arguments.
-- **Undo**, and **Save**, which writes the patch file. The client is rebuilt right
-  away, so a reload has it in the game.
+- **Undo** and **Redo**, across all sounds.
+- **Changes stay in the browser**, and only the person who made them hears them. A
+  game that is open in another tab takes them over at once. Only what differs from
+  the game is remembered, so the rest keeps up with it.
+- **Save to a file** gives all sounds as JSON. For one of us, that file replaces
+  `patches.json` in the source. For a player, it is a set of sounds to keep or to
+  pass on, and **Load a file** puts it back. It may hold only some of the sounds.
+- A file is checked before it is used: numbers are kept within their limits, unknown
+  names are ignored, and anything else is refused with the reason.
 
-Saving means that the dev server writes a file because a page said so. It writes
-that one file only, after checking the patches against a schema, and only for
-requests from its own page.
+Loading a file belongs in the game's settings too, once there are any: they only have
+to call `savePatches`. Still to come, with the steps that make them possible: trying
+a sound in a scene, with an effect, a voice, a distance or arguments.
 
 ## Volume
 
-There is no way to turn anything down today, and speech and ambience make that
-urgent. **M** mutes. Music, sounds and voices get a level each, remembered by the
-browser.
+**M** mutes everything, and the browser remembers it. Levels for music, sounds and
+voices belong in a settings screen, which is tracked on its own. Speech and ambience
+make it urgent, so it should come before step 4 at the latest. In step 3 each of the
+three gets a node of its own for it to turn.
 
 A limiter at the end keeps ten zombies from clipping, at most 24 sounds play at
 once, and the same sound cannot start twice within 40 ms.
@@ -290,47 +304,52 @@ With step 4:
 
 Each step is worth having without the next.
 
-1. **Synth and editor.** All sounds that are not voices get patches, beeps are gone,
-   and M mutes. You can start making sounds here.
+1. **Synth and editor. Done.** All sounds that are not voices have patches, beeps are
+   gone, and M mutes.
 2. **Voices for creatures.** Grunts, bleats, howls and groans from the samples.
    `www/sounds/`, `/sounds.json` and everything that loads them are deleted.
-3. **Places and hearing.** Echo, direction, ambience, filtered music, potions, low
-   health, and the volume levels.
-4. **Who is speaking.** Voices from the server, sets of looks, spoken chat, and
-   arguments.
+3. **Places and hearing.** Echo, direction, ambience, filtered music, potions,
+   reversed sounds, and low health.
+4. **Who is speaking.** Voices from the server, spoken chat, and arguments. Best done
+   after NPC profiles, or along with them.
 
-Until step 2 is done, a recording is used where there is no patch, so nothing goes
-silent on the way.
+Until step 2 is done, voices are recordings, so nothing goes silent on the way.
 
 ### Tests
 
-Rendering takes a source of random numbers, so it can be repeated. For every patch:
-no invalid samples, no clipping, silent at the end, and not too long, also with the
-largest tweaks. Every type of region has a scene. Long lines are cut. What the nodes
-do can only be checked in a browser, and what any of it sounds like only by ear, so
-both go into `test/SMOKE.md`.
+Rendering uses `Math.random()`, so tests are about what holds for every take. For
+every patch: no invalid samples, no clipping, silent at the end, and not too long, also
+with the largest tweaks. Later, every type of region has a scene, and long lines are
+cut. What the nodes do can only be checked in a browser, and what any of it sounds like
+only by ear, so both go into `test/SMOKE.md`.
 
 ## Other ideas
 
-Cheap, once the above is there:
+Tracked on their own:
+
+- **Footsteps** by what you walk on, for yourself only. After the graphics are redone,
+  which will change the tiles they depend on.
+- **Potion of helium**: an effect that is a tweak to your own voice, which everybody
+  hears.
+- **Bottles of booze**, which slow your speech down, pitch it a little lower, and make
+  your screen wobble.
+- **Yelling** by whoever flees or gives chase, as above.
+
+Not tracked, and cheap once the above is there:
 
 - **Picking up several things quickly** climbs a scale, one note each.
-- **Footsteps** by what you walk on, for yourself only. The client knows the tiles.
 - **Portals hum**, and wells and water can be heard, from where they are. These also
   come from the level.
-- **A crowd quiets down** for a moment when a sword is swung.
-- **Potion of helium**, or of mumbling: an effect that is a tweak to your own voice,
-  which everybody hears.
-- **Reversed sounds** while you are upside down.
 
 ## Considered, and left out
 
-- **jsfx itself.** All of it is 5 KB compressed, where the prototype is 1. It builds its
+- **jsfx itself.** All of it is 5 KB compressed, where the renderer is 1. It builds its
   generators with `new Function`, opens an audio context on load, and has one layer
   per sound. The settings are worth copying, and are.
 - **Web Audio nodes for the sounds too**, instead of rendering samples. That is less
   work for the CPU, but only runs in a browser, so nothing could be tested, and
   noise and held letters need samples anyway.
-- **The same variation for everyone**, by sending a seed. Nobody can compare.
+- **The same variation for everyone**, by sending a seed. Nobody can compare, and it
+  does not matter.
 - **Working out voices in the client**, from the image. No protocol change, but two
   lists to keep in step, and no way for a potion or a quest to change a voice.
