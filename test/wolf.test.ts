@@ -1,11 +1,8 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import {
-  ATTACK_COOLDOWN_MS,
-  FANGS,
-  HURT_DISTANCE,
-} from "../src/entities/constants.ts";
+import { FANGS, HURT_DISTANCE } from "../src/entities/constants.ts";
+import { cooldownOf } from "../src/entities/entity.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import { EntityType } from "../src/types.ts";
 import { type Dummy, FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
@@ -108,7 +105,7 @@ describe("Wolf", () => {
     assert.ok(first! <= 2 * TICK_MS, "expected the first bite at once");
     assert.deepStrictEqual(
       rest,
-      rest.map((_, i) => first! + (i + 1) * ATTACK_COOLDOWN_MS),
+      rest.map((_, i) => first! + (i + 1) * cooldownOf(FANGS)),
     );
     assert.strictEqual(bites.length, 7);
   });

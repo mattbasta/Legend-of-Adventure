@@ -33,6 +33,9 @@ comm.messages.on("chat", function ({ x, y, text }) {
 
 export function stopChat() {
   textbox.value = "";
+  // Hiding it is not enough: it would go on swallowing keys until the browser
+  // got around to taking the focus away.
+  textbox.blur();
   textbox.style.display = "none";
   chatbox.style.bottom = "100px";
 }

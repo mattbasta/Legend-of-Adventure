@@ -99,9 +99,9 @@ About that client's own player or its connection, so there is no `origin`.
 
 ## Inside the server only
 
-| `type`   | Other fields       | Was                    | Sent by                                          | Read by      |
-| -------- | ------------------ | ---------------------- | ------------------------------------------------ | ------------ |
-| `attack` | `x`, `y`, `weapon` | `dak` `<x> <y> <code>` | `Player.attack`, `Sentient.attack`, `Pot.spring` | entity inbox |
+| `type`   | Other fields       | Was                    | Sent by                       | Read by      |
+| -------- | ------------------ | ---------------------- | ----------------------------- | ------------ |
+| `attack` | `x`, `y`, `weapon` | `dak` `<x> <y> <code>` | `Animat.strike`, `Pot.spring` | entity inbox |
 
 A blow is broadcast like the messages about the region, with an `origin`, but
 clients are only told what came of it. It is defined next to `RegionEvent` in

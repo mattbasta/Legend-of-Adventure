@@ -6,7 +6,7 @@ import { InertBehavior } from "./components/behaviors/inertBehavior.ts";
 import { WalkingMovement } from "./components/movement.ts";
 import { Vitals } from "./components/vitals.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
-import { Entity } from "./entity.ts";
+import { cooldownOf, Entity } from "./entity.ts";
 import { Item } from "./item.ts";
 import type {
   AttackEvent,
@@ -14,6 +14,7 @@ import type {
   EntityDescription,
   EntityHost,
   Faction,
+  Point,
   RegionView,
   SpeciesTraits,
 } from "./types.ts";
@@ -37,6 +38,9 @@ export abstract class Animat extends Entity {
   readonly image: string;
   readonly nametag: string | null;
   readonly traits: SpeciesTraits;
+
+  /** When we have recovered from our last blow. */
+  private readyAt = -Infinity;
 
   /**
    * A method rather than an abstract getter only because TypeScript forbids
@@ -133,6 +137,23 @@ export abstract class Animat extends Entity {
       return;
     }
     this.behavior.threatened(events);
+  }
+
+  /**
+   * Strikes at a spot, unless we have yet to recover from the last blow. How
+   * long that takes depends on the weapon it was struck with, so neither
+   * another weapon nor another target makes us any quicker.
+   *
+   * Nobody has to time their blows: try as often as you like, and those that
+   * come too soon are ignored, not put off.
+   */
+  protected strike({ x, y }: Point, weapon: string | null): void {
+    const now = this.clock();
+    if (now < this.readyAt) {
+      return;
+    }
+    this.readyAt = now + cooldownOf(weapon);
+    this.emit({ type: "attack", x, y, weapon });
   }
 
   protected onHurt(): void {

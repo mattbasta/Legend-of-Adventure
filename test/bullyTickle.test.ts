@@ -1,8 +1,13 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
-import { damageOf } from "../src/entities/entity.ts";
+import {
+  CLAWS,
+  FANGS,
+  SOLDIER_WEAPON,
+  TICKLING_FINGERS,
+} from "../src/entities/constants.ts";
+import { cooldownOf, damageOf } from "../src/entities/entity.ts";
 import { checkItemCode, Item } from "../src/entities/item.ts";
 import { Chest } from "../src/entities/props/chest.ts";
 import { Pot } from "../src/entities/props/pot.ts";
@@ -28,6 +33,23 @@ describe("damageOf", () => {
     assert.strictEqual(damageOf(TICKLING_FINGERS), 0);
     for (const weapon of [null, SOLDIER_WEAPON, "wsw.plain.1", "f5"]) {
       assert.strictEqual(damageOf(weapon), 10, String(weapon));
+    }
+  });
+});
+
+describe("cooldownOf", () => {
+  it("is twice as long for creatures as for what players swing", () => {
+    for (const weapon of [
+      null,
+      SOLDIER_WEAPON,
+      TICKLING_FINGERS,
+      FANGS,
+      CLAWS,
+    ]) {
+      assert.strictEqual(cooldownOf(weapon), 1_500, String(weapon));
+    }
+    for (const weapon of ["wsw.plain.1", "wax.ancie.12"]) {
+      assert.strictEqual(cooldownOf(weapon), 750, weapon);
     }
   });
 });

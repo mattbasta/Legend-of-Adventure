@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import * as assert from "assert";
 
-import {
-  PLAYER_ATTACK_COOLDOWN_MS,
-  SOLDIER_WEAPON,
-  TICKLING_FINGERS,
-} from "../src/entities/constants.ts";
+import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
+import { cooldownOf } from "../src/entities/entity.ts";
 import { Item } from "../src/entities/item.ts";
 import { THROWER_PICK_UP_DELAY_MS } from "../src/entities/item.ts";
 import { MAX_HEALTH, Player, PLAYER_SPEED } from "../src/entities/player.ts";
@@ -192,7 +189,7 @@ describe("a player's connection", () => {
 
     say({ type: "use", slot: 0 });
     say({ type: "use", slot: 0 });
-    now += PLAYER_ATTACK_COOLDOWN_MS - 1;
+    now += cooldownOf("wsw.sharp.12") - 1;
     say({ type: "use", slot: 0 });
     say({ type: "use", slot: 2 });
     assert.deepStrictEqual(swings, ["wsw.sharp.12"], "too soon, either sword");

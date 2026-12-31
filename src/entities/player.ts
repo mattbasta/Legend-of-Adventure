@@ -21,7 +21,6 @@ import { EntityType } from "../types.ts";
 import { absurd, clamp } from "../util.ts";
 import { Animat } from "./animat.ts";
 import { Inert } from "./components/dispositions/inert.ts";
-import { PLAYER_ATTACK_COOLDOWN_MS } from "./constants.ts";
 import type { TaskId } from "./entity.ts";
 import type {
   EntityDescription,
@@ -86,7 +85,6 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   private readonly entrances: Point[] = [];
   /** The end of whatever effect we are under, if it is going to have one. */
   private effectEnd: TaskId | null = null;
-  private lastAttack = -Infinity;
 
   override get type(): EntityType {
     return EntityType.player;
@@ -186,18 +184,9 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.broadcastLocation();
   }
 
-  /**
-   * Swings at whatever is within reach, unless it is too soon after the last
-   * swing. Another weapon does not make us any quicker, nor does a client that
-   * asks more often: what it asks for too soon is ignored, not put off.
-   */
+  /** Swings at whatever is within reach, however often the client asks. */
   attack(weapon: string): void {
-    const now = this.clock();
-    if (now - this.lastAttack < PLAYER_ATTACK_COOLDOWN_MS) {
-      return;
-    }
-    this.lastAttack = now;
-    this.emit({ type: "attack", ...middleOf(this), weapon });
+    this.strike(middleOf(this), weapon);
   }
 
   /** Walks off the edge of one region and into the one beside it. */

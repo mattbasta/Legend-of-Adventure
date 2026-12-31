@@ -1,12 +1,8 @@
 import { after, afterEach, beforeEach, describe, it, mock } from "node:test";
 import * as assert from "assert";
 
-import {
-  PLAYER_ATTACK_COOLDOWN_MS,
-  SOLDIER_WEAPON,
-  TICKLING_FINGERS,
-} from "../src/entities/constants.ts";
-import { Entity } from "../src/entities/entity.ts";
+import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
+import { cooldownOf, Entity } from "../src/entities/entity.ts";
 import { Item } from "../src/entities/item.ts";
 import { MAX_HEALTH, Player } from "../src/entities/player.ts";
 import { Chest } from "../src/entities/props/chest.ts";
@@ -32,7 +28,7 @@ import { FakeClient } from "./support/fakeClient.ts";
 
 const TICK_MS = 100;
 /** How long a player who has swung waits before the next one counts. */
-const SWING_TICKS = Math.ceil(PLAYER_ATTACK_COOLDOWN_MS / TICK_MS);
+const SWING_TICKS = Math.ceil(cooldownOf("wsw.sharp.12") / TICK_MS);
 
 /**
  * The spawn region for real, with its own timer stopped, its residents sent

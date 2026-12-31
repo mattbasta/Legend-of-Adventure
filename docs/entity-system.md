@@ -422,9 +422,12 @@ Fights between allies stay accidents because of how a blow works:
   looks at what hit it, and needs the full half tile to be hit at all.
 - A creature strikes from up to a tile away (`HURT_DISTANCE`), which is also as
   far as a player's swing reaches. What can bite you, you can hit.
-- It then needs a second and a half (`ATTACK_COOLDOWN_MS`) before the next one,
-  as in Python. Go struck on every tick. A player needs half as long
-  (`PLAYER_ATTACK_COOLDOWN_MS`), counted in `Player.attack` across all weapons.
+- Everybody, players included, then has to recover before the next one. How long
+  that takes follows from the weapon, like damage: `cooldownOf()` says a second
+  and a half for what creatures fight with, as in Python, and half of that for
+  items. Go struck on every tick. `Animat.strike` ignores any blow that comes
+  sooner, so a behavior can simply attack on every tick it has somebody within
+  reach, and nothing else needs to know about timing.
 
 There is also a warning in the Python source worth heeding, on
 `SentientAnimat._attacked`: _"This should not be overridden if the inheriting

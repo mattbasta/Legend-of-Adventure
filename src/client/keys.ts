@@ -10,6 +10,9 @@ export const keys = {
   downArrow: false,
 };
 
+/** Pressed while the game had the keyboard, and not let go of since. */
+const pressed = new Set<string>();
+
 function keypress(e: KeyboardEvent, set: boolean) {
   switch (e.code) {
     case "ArrowLeft":
@@ -30,7 +33,14 @@ function keypress(e: KeyboardEvent, set: boolean) {
       break;
 
     default:
-      (set ? keyDownHandler : keyUpHandler).fire(e.code, e);
+      if (set) {
+        pressed.add(e.code);
+        keyDownHandler.fire(e.code, e);
+      } else if (pressed.delete(e.code)) {
+        // Any other release ends a press that was not meant for the game. The
+        // last letter typed into chat is often let go of after Enter.
+        keyUpHandler.fire(e.code, e);
+      }
   }
 }
 window.addEventListener("keydown", function (e) {

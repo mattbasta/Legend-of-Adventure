@@ -20,6 +20,8 @@ Run the sections a change touches. Start the server with `npm run dev` (set
 - [ ] `/spn sheep`, stand on it, and hammer Space: it bleeds at most once every
       0.75 seconds
 - [ ] Chat (T): multi-word message reaches a second client intact
+- [ ] Say something that ends in T or Q, pressing Enter before letting go of the
+      letter: the chat stays closed and nothing is dropped. T then opens it, empty
 - [ ] Slash command (e.g. `/bogus`): server stays alive, replies "Unknown command"
 
 ## NPCs (Phases 4-6, grows per phase)

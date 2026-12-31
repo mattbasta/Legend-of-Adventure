@@ -7,7 +7,11 @@ import type { RNG } from "../rng.ts";
 import type { EntityRecord } from "../shared/messages.ts";
 import type { EntityType } from "../types.ts";
 import { absurd } from "../util.ts";
-import { ATTACK_WIGGLE_ROOM, TICKLING_FINGERS } from "./constants.ts";
+import {
+  ATTACK_WIGGLE_ROOM,
+  CREATURE_WEAPON,
+  TICKLING_FINGERS,
+} from "./constants.ts";
 import { EventInbox } from "./inbox.ts";
 import type {
   AttackEvent,
@@ -48,6 +52,22 @@ const DAMAGE_PER_BLOW = 10;
  */
 export const damageOf = (weapon: string | null): number =>
   weapon === TICKLING_FINGERS ? 0 : DAMAGE_PER_BLOW;
+
+/** For anything that can be picked up and swung, so in effect for players. */
+const ITEM_COOLDOWN_MS = 750;
+/** As it was in the Python version; the Go one struck on every tick. */
+const CREATURE_COOLDOWN_MS = 1_500;
+
+/**
+ * How long whoever strikes with `weapon` has to wait before striking again,
+ * where null means bare hands.
+ *
+ * TODO: tell the items apart, along with `damageOf`.
+ */
+export const cooldownOf = (weapon: string | null): number =>
+  weapon === null || weapon.startsWith(CREATURE_WEAPON)
+    ? CREATURE_COOLDOWN_MS
+    : ITEM_COOLDOWN_MS;
 
 const blowFrom = (weapon: string | null): Blow => ({
   damage: damageOf(weapon),
