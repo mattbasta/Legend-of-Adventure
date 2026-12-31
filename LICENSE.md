@@ -38,3 +38,18 @@ Adventure by:
 
 Please contact me@mattbasta.com for more information on the licenses and
 copyrights of game assets.
+
+# Fonts
+
+The fonts in `www/fonts/` are not covered by the license above. Both were
+converted to WOFF2 and are otherwise unchanged.
+
+- **Pixelify Sans** (`PixelifySans.woff2`): Copyright 2021 The Pixelify Sans
+  Project Authors (https://github.com/eifetx/Pixelify-Sans). Designed by Stefie
+  Justprince. Licensed under the
+  [SIL Open Font License 1.1](www/fonts/PixelifySans-OFL.txt). Taken from
+  https://github.com/google/fonts/tree/main/ofl/pixelifysans.
+- **Pixel Operator Bold** (`PixelOperator-Bold.woff2`): made by Jayvee Enaguas
+  (HarvettFox96), 2009-2018, and released under
+  [Creative Commons Zero 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+  Version 2018.10.04-1, taken from https://www.dafont.com/pixel-operator.font.

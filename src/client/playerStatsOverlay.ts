@@ -1,6 +1,12 @@
 import * as comm from "./comm.ts";
 import * as inventory from "./inventory.ts";
 import * as images from "./images.ts";
+import {
+  canDrawLabels,
+  LABEL_CAP_HEIGHT,
+  LABEL_FONT,
+  labelFontSettled,
+} from "./labelFont.ts";
 import * as level from "./level.ts";
 import * as keys from "./keys.ts";
 import * as player from "./player.ts";
@@ -8,8 +14,6 @@ import * as player from "./player.ts";
 const canvas = document.getElementById("canvas_inventory") as HTMLCanvasElement;
 const ctx = canvas.getContext("2d")!;
 ctx.imageSmoothingEnabled = false;
-ctx.font = "20px VT323";
-ctx.fillStyle = "white";
 
 let selected = false;
 let hovering = -1;
@@ -76,6 +80,18 @@ const weapon_prefixes_order = [
   "ancie",
 ];
 
+/** Writes how many or how strong, on a shade that ends at `right`. */
+function drawLabel(text: string, right: number, top: number) {
+  if (!canDrawLabels()) return;
+  ctx.font = LABEL_FONT;
+  const width = Math.ceil(ctx.measureText(text).width) + 10;
+  const left = Math.max(0, right - width);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+  ctx.fillRect(left, top, width, LABEL_CAP_HEIGHT + 6);
+  ctx.fillStyle = "#fff";
+  ctx.fillText(text, left + 5, top + LABEL_CAP_HEIGHT + 3);
+}
+
 function doRedraw(inventoryImg: HTMLImageElement, itemsImg: HTMLImageElement) {
   ctx.clearRect(0, 0, 374, 85);
 
@@ -107,18 +123,7 @@ function doRedraw(inventoryImg: HTMLImageElement, itemsImg: HTMLImageElement) {
     }
     ctx.drawImage(itemsImg, sx, sy, 24, 24, x, y, w, h);
 
-    if (modifier) {
-      const modifierWidth = ctx.measureText(modifier);
-      ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-      ctx.fillRect(
-        34 + x - modifierWidth.width - 19,
-        51,
-        modifierWidth.width + 9,
-        19,
-      );
-      ctx.fillStyle = "#fff";
-      ctx.fillText(modifier, 34 + x - modifierWidth.width - 15, 66);
-    }
+    if (modifier) drawLabel(modifier, 24 + x, 49);
   }
 
   const slots = inventory.getContents();
@@ -126,11 +131,7 @@ function doRedraw(inventoryImg: HTMLImageElement, itemsImg: HTMLImageElement) {
   for (let i = 0; i < 5; i++) {
     let sx = 0;
 
-    let countWidth = { width: 0 };
     const count = inventory.getCount(i);
-    if (count > 0) {
-      countWidth = ctx.measureText(String(count));
-    }
 
     if (i === 0) {
       if (hovering === 0) sx = selected ? 240 : 160;
@@ -140,17 +141,7 @@ function doRedraw(inventoryImg: HTMLImageElement, itemsImg: HTMLImageElement) {
       ctx.drawImage(inventoryImg, sx, 0, 80, 80, 0, 0, 80, 80);
       if (slots[i]) {
         draw_item(10, 10, 60, 60, slots[i]!);
-        if (count && count !== 1) {
-          ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-          ctx.fillRect(
-            10 + 76 - countWidth.width - 25,
-            9,
-            countWidth.width + 10,
-            19,
-          );
-          ctx.fillStyle = "#fff";
-          ctx.fillText(String(count), 10 + 76 - countWidth.width - 20, 24);
-        }
+        if (count > 1) drawLabel(String(count), 71, 9);
       }
     } else {
       if (hovering === i) sx = selected ? 192 : 128;
@@ -180,21 +171,7 @@ function doRedraw(inventoryImg: HTMLImageElement, itemsImg: HTMLImageElement) {
       );
       if (slots[i]) {
         draw_item(34 + i * 64, 22, 48, 48, slots[i]!);
-        if (count && count !== 1) {
-          ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-          ctx.fillRect(
-            34 + i * 64 + 64 - countWidth.width - 20,
-            19,
-            countWidth.width + 10,
-            19,
-          );
-          ctx.fillStyle = "#fff";
-          ctx.fillText(
-            String(count),
-            34 + i * 64 + 64 - countWidth.width - 15,
-            34,
-          );
-        }
+        if (count > 1) drawLabel(String(count), 88 + i * 64, 19);
       }
     }
   }
@@ -244,5 +221,6 @@ export async function redraw() {
 }
 
 redraw();
+labelFontSettled.then(redraw);
 
 level.on("redraw", redraw);

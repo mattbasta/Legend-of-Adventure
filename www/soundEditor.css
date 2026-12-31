@@ -14,11 +14,10 @@ body {
   color: #eee;
   display: grid;
   font:
-    22px/1.2 VT323,
-    "Courier New",
+    22px/1.2 "Pixelify Sans",
     monospace;
   gap: 1rem 1.5rem;
-  grid-template: "header header" auto "nav editor" 1fr / 14rem minmax(0, 1fr);
+  grid-template: "header header" auto "nav editor" 1fr / 15rem minmax(0, 1fr);
   margin: 0 auto;
   max-width: 80rem;
   padding: 1rem;
@@ -38,13 +37,13 @@ h3 {
   font-weight: normal;
 }
 h1 {
-  font-size: 2.25rem;
+  font-size: 33px;
 }
 h2 {
-  font-size: 2rem;
+  font-size: 33px;
 }
 h3 {
-  font-size: 1.5rem;
+  font-size: 22px;
 }
 a {
   color: #5d6;
@@ -94,6 +93,7 @@ nav button {
   background: none;
   border-color: transparent;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   text-align: left;
   width: 100%;
@@ -126,6 +126,13 @@ main > .tools {
   display: block;
   height: 80px;
   width: 100%;
+}
+/* Labels are in a font whose 2, 5 and 8 look much alike. */
+.wave span,
+.slider output {
+  font:
+    bold 16px/1.2 "Pixel Operator",
+    monospace;
 }
 .wave span {
   bottom: 0;
@@ -173,7 +180,7 @@ legend {
   align-items: center;
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: 7rem minmax(0, 1fr) 5rem;
+  grid-template-columns: 8rem minmax(0, 1fr) 5rem;
   min-height: 2rem;
 }
 .slider.off {

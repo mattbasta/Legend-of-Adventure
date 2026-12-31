@@ -20,6 +20,11 @@ Run the sections a change touches. Start the server with `npm run dev` (set
 - [ ] `/spn sheep`, stand on it, and hammer Space: it bleeds at most once every
       0.75 seconds
 - [ ] Chat (T): multi-word message reaches a second client intact
+- [ ] Chat is white, on a shade that follows each line of text and is not one big
+      box; the box to type in ends where the chat does
+- [ ] Reload with the cache off and the network throttled: names and item counts
+      appear a little later than the rest, and never in another font. No request
+      goes to another host, on `/`, `/spectate/EID` or `/editor/sounds`
 - [ ] Say something that ends in T or Q, pressing Enter before letting go of the
       letter: the chat stays closed and nothing is dropped. T then opens it, empty
 - [ ] Slash command (e.g. `/bogus`): server stays alive, replies "Unknown command"

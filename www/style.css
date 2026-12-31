@@ -34,21 +34,18 @@ body.loading {
   max-width: 50%;
   padding: 0.5em;
   z-index: 6;
-  font-size: 2em;
-  letter-spacing: 2px;
 }
 #chatbox,
 #talkbar {
-  font-family:
-    "VT323",
-    Courier,
-    Courier New,
+  font:
+    bold 32px "Pixel Operator",
     monospace;
-  font-size: 25px;
 }
 #chatbox p {
+  color: #fff;
+  line-height: 36px;
   opacity: 0;
-  text-shadow: 1px 1px #fff;
+  overflow-wrap: break-word;
 }
 #chatbox p + p {
   opacity: 0.4;
@@ -59,14 +56,18 @@ body.loading {
 #chatbox p + p + p + p {
   opacity: 1;
 }
-#chatbox p span {
-  color: #a00;
+/* The padding fills the line, so that the shades of two lines meet. */
+#chatbox .text {
+  background: rgba(0, 0, 0, 0.6);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 2px 8px;
 }
-#chatbox p span.nametag {
-  color: blue;
+#chatbox .text span {
+  color: #f88;
 }
-#chatbox p small {
-  color: #888;
+#chatbox .text span.nametag {
+  color: #8cf;
 }
 #talkbar {
   background: #000;
@@ -74,11 +75,10 @@ body.loading {
   bottom: 100px;
   color: #fff;
   display: none;
-  font-size: 20px;
   left: 0.5em;
-  letter-spacing: 0.2ex;
-  padding: 0.1em 0.25em;
+  padding: 0 8px;
   position: absolute;
+  width: calc(50% - 1em);
   z-index: 1000;
 }
 
