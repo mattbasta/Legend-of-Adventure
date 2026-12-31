@@ -90,6 +90,8 @@ combat, and every creature and townsperson.
 - [PLAN.md](PLAN.md) covers known issues and ideas for later.
 - [docs/sounds.md](docs/sounds.md) lists every sound, how to put in a recording,
   and which are still missing.
+- [docs/sound-system.md](docs/sound-system.md) proposes a synthesizer to replace
+  the recordings, with voices, echoes and ambience.
 - [docs/deployment.md](docs/deployment.md) covers the Docker image and deployment.
 - The [TypeScript Rewrite Tracking](https://github.com/users/mattbasta/projects/1)
   project tracks progress. The project is private.
