@@ -34,7 +34,7 @@ player it is told directly, under the name `"local"` (`LOCAL_EID`).
 | `entityOverridden` | `key`, `value`                   | `epu` as well                           | `Player`, for the `/epu` cheat            | `entities.ts`               |
 | `entityDied`       |                                  | `ded`, empty                            | `Animat.die`                              | `deaths.ts`, entity inbox   |
 | `entityRemoved`    |                                  | `del` `<eid>`                           | `Region.remove`                           | `entities.ts`, entity inbox |
-| `chat`             | `x`, `y`, `text`                 | `cha` `<x> <y>\n<text>`                 | `Player`, `Speech`                        | `chat.ts`, entity inbox     |
+| `chat`             | `x`, `y`, `text`                 | `cha` `<x> <y>\n<text>`                 | `Player`, `Speech`                        | `chatLog.ts`, entity inbox  |
 | `sound`            | `sound`, `x`, `y`                | `snd` `<sound>:<x>:<y>`                 | `Entity.sound`, `Inventory.use` (potions) | `sound.ts`                  |
 | `particles`        | `macro`, `count`, `x`, `y`, `on` | `pma` `<x> <y> <macro> <count>[ <eid>]` | `Animat`, `Player`                        | `drawing.ts`                |
 
@@ -55,15 +55,15 @@ player it is told directly, under the name `"local"` (`LOCAL_EID`).
 
 About that client's own player or its connection, so there is no `origin`.
 
-| `type`         | Other fields | Was                                 | Sent by                            | Read by                                 |
-| -------------- | ------------ | ----------------------------------- | ---------------------------------- | --------------------------------------- |
-| `hello`        | `version`    | `haldo`                             | `Player`, on connecting            | `comm.ts`                               |
-| `leavingLevel` |              | `flv`                               | `Player.enter`                     | `level.ts`                              |
-| `level`        | `level`      | `lev<level json>`                   | `Player`, on arriving              | `level.ts`                              |
-| `inventory`    | `slots`      | `inv` `<slot>:<code>:<count>[\n…]`  | `Player.updateInventory`           | `inventory.ts`, `playerStatsOverlay.ts` |
-| `health`       | `health`     | `hea<health>`                       | `Player.sendHealth`                | `player.ts`                             |
-| `youDied`      |              | `dea`                               | `Player.die`                       | `deaths.ts`                             |
-| `effect`       | `effect`     | `efx` `<effect>`, `efc` to clear it | `Player.showEffect`, `clearEffect` | `effects.ts`                            |
+| `type`         | Other fields | Was                                 | Sent by                              | Read by                                 |
+| -------------- | ------------ | ----------------------------------- | ------------------------------------ | --------------------------------------- |
+| `hello`        | `version`    | `haldo`                             | `Player`, `Spectator`, on connecting | `comm.ts`                               |
+| `leavingLevel` |              | `flv`                               | `Player.enter`                       | `level.ts`                              |
+| `level`        | `level`      | `lev<level json>`                   | `Player`, on arriving                | `level.ts`                              |
+| `inventory`    | `slots`      | `inv` `<slot>:<code>:<count>[\n…]`  | `Player.updateInventory`             | `inventory.ts`, `playerStatsOverlay.ts` |
+| `health`       | `health`     | `hea<health>`                       | `Player.sendHealth`                  | `player.ts`                             |
+| `youDied`      |              | `dea`                               | `Player.die`                         | `deaths.ts`, `chat.ts`, `spectate.ts`   |
+| `effect`       | `effect`     | `efx` `<effect>`, `efc` to clear it | `Player.showEffect`, `clearEffect`   | `effects.ts`                            |
 
 - `hello` comes first. Its `version` is the server's `PROTOCOL_VERSION`
   (`src/shared/protocolVersion.ts`), which goes up with every change to the
@@ -81,17 +81,22 @@ About that client's own player or its connection, so there is no `origin`.
 
 ## From the client
 
-| `type`  | Other fields                      | Was                             | Sent by        | Handled by                    |
-| ------- | --------------------------------- | ------------------------------- | -------------- | ----------------------------- |
-| `move`  | `x`, `y`, `velocity`, `direction` | `loc` `x:y:velX:velY:dirX:dirY` | `timing.ts`    | `Player.moveTo`               |
-| `slide` | `x`, `y` of the region next door  | `lev` `x:y`                     | `level.ts`     | `Player.slideTo`              |
-| `chat`  | `text`                            | `cha` `<text>`                  | `chat.ts`      | `handleCheat`, else broadcast |
-| `cycle` | `to`: `"forward"` or `"back"`     | `cyc` `f` or `b`                | `inventory.ts` | `Inventory.cycle`             |
-| `use`   | `slot`                            | `use` `<slot>`                  | `inventory.ts` | `Inventory.use`               |
-| `drop`  |                                   | `dro` `0`, which was ignored    | `inventory.ts` | `Inventory.drop`              |
+| `type`  | Other fields                                | Was                             | Sent by        | Handled by                    |
+| ------- | ------------------------------------------- | ------------------------------- | -------------- | ----------------------------- |
+| `move`  | `x`, `y`, `velocity`, `direction`           | `loc` `x:y:velX:velY:dirX:dirY` | `timing.ts`    | `Player.moveTo`               |
+| `slide` | `x`, `y` of the region next door, `arrival` | `lev` `x:y`                     | `level.ts`     | `Player.slideTo`              |
+| `chat`  | `text`                                      | `cha` `<text>`                  | `chat.ts`      | `handleCheat`, else broadcast |
+| `cycle` | `to`: `"forward"` or `"back"`               | `cyc` `f` or `b`                | `inventory.ts` | `Inventory.cycle`             |
+| `use`   | `slot`                                      | `use` `<slot>`                  | `inventory.ts` | `Inventory.use`               |
+| `drop`  |                                             | `dro` `0`, which was ignored    | `inventory.ts` | `Inventory.drop`              |
 
 - Each part of `velocity` and `direction` is -1, 0 or 1. Whether `x` and `y` are
   inside the level is for `Player` to say, since that depends on the level.
+- `arrival` is the `x` and `y` at which the player comes in, on the side it is
+  coming from. It is part of the `slide` because a `move` there would be about
+  the region that the player is leaving.
+- The client sends a `move` on every new level but the first. The last one it
+  sent may have been about the level before.
 - A `use` of an empty slot is ignored, and so is one of a weapon less than
   0.75 s after the player's last swing. The client is not told.
 - Slash commands are chat. `text` stays as the player typed it, and
@@ -103,12 +108,17 @@ The page at `/spectate/EID` shows what the player with that eid sees. It connect
 to `/socket/spectate/EID`, while the game connects to `/socket`. Nothing links to
 the page yet: `/get #eid` in chat tells players their own eid.
 
+The eid of a player ends in random characters, unlike others. So nobody finds
+players by counting, and after a restart an old address leads to nobody rather
+than to somebody else. It is not a secret, though: `entityAdded` tells it to
+everyone who has been in a region with the player.
+
 The feed comes from `Player.watch`, which takes any `Viewer` (`src/viewer.ts`).
 `Spectator` (`src/spectator.ts`) is the one that passes it on to a socket. There
 are no messages of its own. A viewer gets:
 
 - `hello` first, from `Spectator`, and then how things stand: `entityAdded` for
-  everyone near the player, `entityUpdated` with the looks, position and course of
+  everyone in the player's region, `entityUpdated` with the looks, position and course of
   `"local"`, the current `effect`, and `level`.
 - From then on, everything about the region that the player's client gets, along
   with `leavingLevel`, `level`, `effect` and `youDied`. So it follows the player
@@ -124,9 +134,9 @@ are only for whoever is playing, and the page has nowhere to show them.
 
 A spectator is not in the region and nobody is told about it. It cannot say
 anything: any text frame it sends, valid or not, ends its connection, and binary
-ones are ignored as they are from players. These close codes
-(`src/shared/closeCodes.ts`) come with a reason, which the page shows. From 4000
-up it does not try to reconnect.
+ones are ignored as they are from players. The page does not try to reconnect
+after a close code from 4000 up (`src/shared/closeCodes.ts`), and shows the
+reason that comes with it.
 
 | Code | When                                                              |
 | ---- | ----------------------------------------------------------------- |

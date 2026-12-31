@@ -221,7 +221,8 @@ function registerLocal() {
       eid: LOCAL_EID,
       x: 0,
       y: 0,
-      direction: [0, 0],
+      // As on the server, which hears of it once there is a second level.
+      direction: [0, 1],
       speed: 0.0075,
       image: "avatar",
       width: 1,

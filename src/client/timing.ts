@@ -17,6 +17,10 @@ level.on("newLevel", (width, height, hitmap) => {
     avatar.x = width / 2;
     avatar.y = height / 2;
     firstLevel = false;
+  } else {
+    // What we said on our way here may have been about the last level, and the
+    // server cannot know whether we are still walking.
+    updateLocation();
   }
   hitmapping.updateAvatarX(avatar, hitmap);
   hitmapping.updateAvatarY(avatar, hitmap);
@@ -39,6 +43,16 @@ function updateLocation() {
   });
 }
 
+/**
+ * Walks off the edge into the region that is `dx`, `dy` further, and comes in
+ * at `x`, `y`. That goes in one message with the rest: said on its own, it
+ * would be about the region we are still in.
+ */
+function slide(dx: number, dy: number, x: number, y: number) {
+  const arrival = { x: rounded(x), y: rounded(y) };
+  level.load(level.getX() + dx, level.getY() + dy, arrival);
+}
+
 function tick(ms: number) {
   // Move Avatar
   let _x: Heading[0] = 0;
@@ -55,27 +69,19 @@ function tick(ms: number) {
     // If the user can navigate to adjacent regions by walking off the
     // edge, perform those calculations now.
     // TODO: This should be moved to the server.
-    // TODO: This should also update location
     if (level.canSlide()) {
+      const { width, height } = settings.entityPrototypes.avatar;
       if (_y < 0 && avatar.y < 1.25) {
-        avatar.y = level.getH() - 0.5;
-        updateLocation();
-        level.load(level.getX(), level.getY() - 1);
+        slide(0, -1, avatar.x, level.getH() - 0.5);
         return;
       } else if (_y > 0 && avatar.y >= level.getH() - 0.5) {
-        avatar.y = settings.entityPrototypes.avatar.height + 0.5;
-        updateLocation();
-        level.load(level.getX(), level.getY() + 1);
+        slide(0, 1, avatar.x, height + 0.5);
         return;
       } else if (_x < 0 && avatar.x < 0.25) {
-        avatar.x = level.getW() - settings.entityPrototypes.avatar.width - 0.5;
-        updateLocation();
-        level.load(level.getX() - 1, level.getY());
+        slide(-1, 0, level.getW() - width - 0.5, avatar.y);
         return;
       } else if (_x > 0 && avatar.x >= level.getW() - 1.25) {
-        avatar.x = 0.5;
-        updateLocation();
-        level.load(level.getX() + 1, level.getY());
+        slide(1, 0, 0.5, avatar.y);
         return;
       }
     }

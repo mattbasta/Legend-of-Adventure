@@ -220,8 +220,16 @@ export const clientMessage = z.discriminatedUnion("type", [
     velocity: heading,
     direction: heading,
   }),
-  /** Walks off the edge, into the region at these coordinates. */
-  z.object({ type: z.literal("slide"), x: z.number(), y: z.number() }),
+  /**
+   * Walks off the edge, into the region at these coordinates. That is where we
+   * come in, on the side we are coming from.
+   */
+  z.object({
+    type: z.literal("slide"),
+    x: z.number(),
+    y: z.number(),
+    arrival: point,
+  }),
   /** Said out loud, or a slash command, just as it was typed. */
   z.object({ type: z.literal("chat"), text: z.string() }),
   z.object({ type: z.literal("cycle"), to: z.enum(["forward", "back"]) }),

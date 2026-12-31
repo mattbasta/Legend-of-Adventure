@@ -1,12 +1,14 @@
 import { once } from "node:events";
+import { connect as connectTcp, type Socket } from "node:net";
 import { describe, it } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import * as assert from "assert";
 
 import { WebSocket } from "ws";
 
 import { Player } from "../src/entities/player.ts";
 import { getRegion } from "../src/regions.ts";
-import { startServer } from "../src/server/index.ts";
+import { limitFrom, startServer } from "../src/server/index.ts";
 import { CloseCode } from "../src/shared/closeCodes.ts";
 
 async function withServer(
@@ -210,13 +212,97 @@ describe("server lifecycle", () => {
     });
   });
 
+  it("lets go of whoever it refuses, even if they hold on", async () => {
+    const handle = await startServer({ port: 0, bundleClient: false });
+    const client = connectTcp({ port: handle.port, allowHalfOpen: true });
+    try {
+      client.write(
+        "GET /nope HTTP/1.1\r\nHost: localhost\r\n" +
+          "Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n",
+      );
+      const [answer] = (await once(client, "data")) as [Buffer];
+      assert.match(answer.toString(), /^HTTP\/1\.1 404 /);
+      const deadline = Date.now() + 2_000;
+      const count = () =>
+        new Promise((resolve) =>
+          handle.server.getConnections((_error, open) => resolve(open)),
+        );
+      while ((await count()) !== 0) {
+        assert.ok(Date.now() < deadline, "still holding on");
+        await delay(10);
+      }
+    } finally {
+      client.destroy();
+      await handle.shutdown("test");
+    }
+  });
+
+  it("tells a spectator of nobody so, however full it is", async () => {
+    const handle = await startServer({
+      port: 0,
+      maxSpectators: 0,
+      bundleClient: false,
+    });
+    try {
+      const url = `ws://localhost:${handle.port}/socket`;
+      const { spectateUrl } = await connectPlayer(url);
+      for (const [address, expected] of [
+        [spectateUrl, 1013],
+        [`${url}/spectate/nobody`, CloseCode.noSuchPlayer],
+      ] as const) {
+        const [code] = (await once(new WebSocket(address), "close")) as [
+          number,
+          Buffer,
+        ];
+        assert.strictEqual(code, expected);
+      }
+    } finally {
+      await handle.shutdown("test");
+    }
+  });
+
+  it("sends what one message leads to before it handles the next", async () => {
+    await withServer(2, async (url) => {
+      const { player, spectateUrl } = await connectPlayer(url);
+      const spectator = await connect(spectateUrl);
+      const frames: string[] = [];
+      spectator.on("message", (frame: Buffer) => frames.push(frame.toString()));
+      spectator.ping();
+      await once(spectator, "pong");
+      frames.length = 0;
+
+      // Both in one packet, as a burst would be.
+      const socket = (player as unknown as { _socket: Socket })._socket;
+      socket.cork();
+      player.send('{"type":"chat","text":"one"}');
+      player.send('{"type":"chat","text":"two"}');
+      socket.uncork();
+      while (!frames.some((frame) => frame.includes('"two"'))) {
+        await once(spectator, "message");
+      }
+      assert.ok(
+        !frames.some((f) => f.includes('"one"') && f.includes('"two"')),
+      );
+    });
+  });
+
+  it("takes zero for a limit, and nonsense for none given", () => {
+    assert.strictEqual(limitFrom("0"), 0);
+    assert.strictEqual(limitFrom("12"), 12);
+    for (const value of [undefined, "", " ", "many", "-1"]) {
+      assert.strictEqual(limitFrom(value), 256, value);
+    }
+  });
+
   it("tells spectators not to come back after a restart", async () => {
     await withServer(2, async (url, shutdown) => {
       const { spectateUrl } = await connectPlayer(url);
       const closed = once(await connect(spectateUrl), "close");
       await shutdown();
-      const [code] = (await closed) as [number, Buffer];
+      const [code, reason] = (await closed) as [number, Buffer];
       assert.strictEqual(code, CloseCode.playerLeft);
+      // Not merely because the player it watched got disconnected.
+      assert.match(reason.toString(), /restarting/);
     });
   });
 

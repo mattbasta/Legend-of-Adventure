@@ -6,7 +6,7 @@ import { WebSocketServer } from "ws";
 
 import { logger } from "../logger.ts";
 import { Player } from "../entities/player.ts";
-import { disposeAllRegions } from "../regions.ts";
+import { disposeAllRegions, findEntity } from "../regions.ts";
 import { CloseCode } from "../shared/closeCodes.ts";
 import { Spectator } from "../spectator.ts";
 import { createApp } from "./app.ts";
@@ -15,15 +15,23 @@ import { SocketConnection } from "./socketConnection.ts";
 const PORT = Number(process.env["PORT"]) || 8080;
 const isProduction = process.env["NODE_ENV"] === "production";
 
+/**
+ * A limit from the environment. Zero is one too: it lets nobody in. Without a
+ * number we go by the default.
+ */
+export const limitFrom = (value: string | undefined): number => {
+  const limit = Number(value);
+  return value?.trim() && limit >= 0 ? limit : 256;
+};
+
 /** Connections past this are refused. Overridable for tests. */
-const MAX_CONNECTED_PLAYERS =
-  Number(process.env["MAX_CONNECTED_PLAYERS"]) || 256;
+const MAX_CONNECTED_PLAYERS = limitFrom(process.env["MAX_CONNECTED_PLAYERS"]);
 
 /**
  * The same for spectators. They have places of their own, so that they never
  * take a player's, and as many, since each costs about what a player does.
  */
-const MAX_SPECTATORS = Number(process.env["MAX_SPECTATORS"]) || 256;
+const MAX_SPECTATORS = limitFrom(process.env["MAX_SPECTATORS"]);
 
 /** Where the page at `/spectate/EID` connects to. */
 const SPECTATE_PATH = /^\/socket\/spectate\/([^/]+)$/;
@@ -69,15 +77,16 @@ export async function startServer(
 
   const app = createApp();
   const server = http.createServer(app.callback());
+  const socketOptions = {
+    noServer: true,
+    maxPayload: MAX_MESSAGE_BYTES,
+    // One message at a time, so that all that one leads to is sent before the
+    // next. Otherwise a burst of them piles up in memory, for every spectator.
+    allowSynchronousEvents: false,
+  };
   // One for each kind of client, so that each counts its own.
-  const players = new WebSocketServer({
-    noServer: true,
-    maxPayload: MAX_MESSAGE_BYTES,
-  });
-  const spectators = new WebSocketServer({
-    noServer: true,
-    maxPayload: MAX_MESSAGE_BYTES,
-  });
+  const players = new WebSocketServer(socketOptions);
+  const spectators = new WebSocketServer(socketOptions);
   const connected = () => players.clients.size + spectators.clients.size;
 
   // A client that vanishes without sending a close frame leaves a half-open
@@ -122,7 +131,16 @@ export async function startServer(
     const eid = SPECTATE_PATH.exec(path)?.[1];
     if (eid !== undefined) {
       spectators.handleUpgrade(request, socket, head, (ws) => {
-        if (admit(ws, "spectator", spectators.clients.size, maxSpectators)) {
+        // Not those that are on their way out, which can take a while.
+        const watching = [...spectators.clients].filter(
+          ({ readyState }) => readyState === ws.OPEN,
+        );
+        // Whoever asks for nobody is let in regardless, to be told so and shown
+        // out. The page would keep trying if it heard that we are full, or if
+        // we refused to shake hands: browsers do not say why that failed.
+        const isPlayer = findEntity(eid) instanceof Player;
+        const limit = isPlayer ? maxSpectators : Infinity;
+        if (admit(ws, "spectator", watching.length, limit)) {
           new Spectator(new SocketConnection(ws), eid);
         }
       });
@@ -131,6 +149,8 @@ export async function startServer(
 
     // Nobody else listens to this socket, so an error on it would be fatal.
     socket.on("error", () => socket.destroy());
+    // Nor does anything else let go of it if the client holds on to its end.
+    socket.once("finish", () => socket.destroy());
     socket.end(
       "HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n",
     );

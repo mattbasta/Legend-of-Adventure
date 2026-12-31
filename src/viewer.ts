@@ -8,6 +8,10 @@ import type { ServerMessage } from "./shared/messages.ts";
  * having decided that itself; a viewer is.
  */
 export interface Viewer {
+  /**
+   * Comes in the middle of whatever is going on, so take note and act later.
+   * Anything thrown ends up with whoever caused the message.
+   */
   see(message: ServerMessage): void;
   /** The player is gone for good, and there will be nothing more to see. */
   playerLeft(): void;

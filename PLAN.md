@@ -66,7 +66,7 @@ Deliberately left alone so far, roughly in priority order:
   carries the TODO).
 - **`ether` world** is half-designed: referenced throughout region validation
   and art exists, but `getTileset` throws for it and no generation path
-  exists.
+  exists. Until then `isValidRegionID` turns it down, `/tel` included.
 - **The `sak` (splash attack) and `giv` events** are specified in the protocol
   and emitted by nobody, as in Go.
 - **Conversational NPCs** are below Python parity: `MarkovBot` generated

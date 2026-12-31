@@ -8,6 +8,8 @@ import { socketPath } from "./socketPath.ts";
 const connectionEvents = new EventTarget<{
   /** The server has greeted us. Its other messages follow. */
   connected: [];
+  /** Something has come in, and is about to be handled. */
+  receiving: [];
   /**
    * The connection is gone, and the player and world it was about with it:
    * the next one starts over with a new player. Forget everything.
@@ -60,6 +62,7 @@ conn.open();
 let outdated = false;
 
 function receive(data: string) {
+  connectionEvents.fire("receiving");
   // The server is ours, so its messages are not checked.
   for (const message of JSON.parse(data) as ServerMessage[]) {
     if (message.type === "hello") checkVersion(message.version);

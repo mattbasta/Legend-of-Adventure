@@ -16,6 +16,12 @@ const json = z.string().transform((text, context): unknown => {
   }
 });
 
+/**
+ * How many bytes a client may have waiting for it before we give up on it.
+ * That is about twenty levels, or minutes of ordinary play.
+ */
+const MAX_BACKLOG = 1024 * 1024;
+
 /** One frame off the wire. The only place where a message gets validated. */
 const clientFrame = json.pipe(clientMessage);
 
@@ -48,6 +54,11 @@ export class SocketConnection implements SpectatorConnection {
     }
     const frame = `[${this.unsent.join(",")}]`;
     this.unsent = [];
+    if (this.ws.bufferedAmount > MAX_BACKLOG) {
+      // Not `close`, which would wait in line behind all of that.
+      this.ws.terminate();
+      return;
+    }
     this.ws.send(frame);
   }
 

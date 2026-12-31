@@ -128,6 +128,14 @@ side by side.
       nothing, and the others go on
 - [ ] Close the player's tab: "The player has left the game." and no spinner. The
       network panel shows no further tries
+- [ ] Walk off all four edges of the field: the spectator never sees the far side of
+      the old field before the new one
+- [ ] Let go of the arrow just as you walk out of a house, and `/tel 30 90` with an
+      arrow held: the spectator ends up where you are
+- [ ] Put another tab over the spectator's, walk ten tiles or more in a straight
+      line and say something: it is there when you come back
+- [ ] `kill -9` the server while watching, start it again and join: the spectator
+      says "There is no such player.", and does not show the new one
 - [ ] `/spectate/nobody`: "There is no such player." and no further tries
 - [ ] Restart the server while watching: "The server is restarting." and no further
       tries, since the player will be a new one

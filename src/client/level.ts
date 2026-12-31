@@ -6,6 +6,11 @@ import EventTarget from "./events.ts";
 import type { GameImages } from "./images.ts";
 import settings from "./settings.ts";
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 let offsetX = 0;
 let offsetY = 0;
 let offsetW = document.body.offsetWidth;
@@ -151,10 +156,11 @@ function unload() {
 
 leaveLevel();
 
-export const load = (x: number, y: number) => {
+/** Leaves for the region at `x`, `y`, to come in at `arrival`. */
+export const load = (x: number, y: number, arrival: Point) => {
   if (betweenLevels) return;
   leaveLevel();
-  comm.send({ type: "slide", x, y });
+  comm.send({ type: "slide", x, y, arrival });
 };
 export const canSlide = () => levelData.can_slide;
 export const getTileset = () => levelData.tileset as GameImages;

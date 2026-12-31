@@ -52,6 +52,34 @@ const lastSeen = (spectator: FakeClient) =>
     .filter(({ origin }) => origin === LOCAL_EID)
     .at(-1)?.changes;
 
+describe("a player's eid", () => {
+  it("is not to be guessed, unlike those that seed what NPCs do", () => {
+    const region = emptyRegion();
+    const eids = [join().player.eid, join().player.eid];
+    for (const eid of eids) {
+      assert.match(eid, /^e\d+-[a-z2-9]{8}$/);
+      const { closed } = spectate(eid.split("-")[0]!);
+      assert.strictEqual(closed?.code, CloseCode.noSuchPlayer);
+    }
+    assert.notStrictEqual(eids[0]!.split("-")[1], eids[1]!.split("-")[1]);
+    assert.match(region.spawn("sheep", 40, 40)!, /^e\d+$/);
+  });
+});
+
+describe("whoever watches a player", () => {
+  it("hears that it is gone, even if it was before", () => {
+    emptyRegion();
+    const alice = join();
+    alice.leave();
+    const heard: string[] = [];
+    alice.player.watch({
+      see: ({ type }) => heard.push(type),
+      playerLeft: () => heard.push("left"),
+    });
+    assert.deepStrictEqual(heard, ["left"]);
+  });
+});
+
 describe("a spectator", () => {
   it("arriving late learns how things stand", () => {
     const region = emptyRegion();
@@ -129,6 +157,26 @@ describe("a spectator", () => {
     ]);
   });
 
+  it("sees effects come and go, and what the player does to its looks", () => {
+    emptyRegion();
+    const alice = join();
+    const spectator = spectate(alice.player.eid);
+    spectator.forget();
+    for (const command of ["/efx flip", "/efc", "/epu image wolf"]) {
+      alice.chat(command);
+    }
+    assert.deepStrictEqual(spectator.messages, [
+      { type: "effect", effect: "flip" },
+      { type: "effect", effect: null },
+      {
+        type: "entityOverridden",
+        origin: LOCAL_EID,
+        key: "image",
+        value: "wolf",
+      },
+    ]);
+  });
+
   it("sees and hears what goes on around the player", () => {
     const region = emptyRegion();
     const alice = join();
@@ -188,10 +236,10 @@ describe("a spectator", () => {
     const wolf = to.spawn("wolf", 10, 10)!;
     const { player, say } = join();
     const spectator = spectate(player.eid);
-    say({ type: "move", x: 99, y: 40, velocity: [1, 0], direction: [1, 0] });
+    say({ type: "move", x: 98, y: 40, velocity: [1, 0], direction: [1, 0] });
     spectator.forget();
 
-    say({ type: "slide", x: 1, y: 0 });
+    say({ type: "slide", x: 1, y: 0, arrival: { x: 0.5, y: 40 } });
     assert.strictEqual(player.region, to);
     assert.deepStrictEqual(spectator.order(), [
       "leavingLevel",
@@ -201,7 +249,7 @@ describe("a spectator", () => {
     ]);
     assert.strictEqual(spectator.ofType("entityAdded")[0]!.entity.eid, wolf);
     assert.deepStrictEqual(lastSeen(spectator), {
-      x: 99,
+      x: 0.5,
       y: 40,
       velocity: [1, 0],
       direction: [1, 0],
@@ -216,6 +264,25 @@ describe("a spectator", () => {
       spectator.ofType("sound").map(({ sound }) => sound),
       ["here"],
     );
+  });
+
+  it("hears once that the player is elsewhere in the same region", () => {
+    const region = emptyRegion();
+    region.spawn("sheep", 40, 40);
+    const alice = join();
+    const bob = join();
+    const spectator = spectate(alice.player.eid);
+    spectator.forget();
+    bob.forget();
+    alice.chat("/tel 30 31");
+    assert.deepStrictEqual(spectator.order(), [
+      "leavingLevel",
+      "entityAdded",
+      "entityUpdated",
+      "level",
+    ]);
+    assert.strictEqual(spectator.ofType("entityUpdated").length, 1);
+    assert.deepStrictEqual(bob.order(), ["entityUpdated"]);
   });
 
   it("follows the player through a portal", () => {
@@ -291,7 +358,8 @@ describe("a spectator", () => {
 
     const attempts: Array<(spectator: FakeClient) => void> = [
       ({ goTo }) => goTo(10, 10),
-      ({ say }) => say({ type: "slide", x: 1, y: 0 }),
+      ({ say }) =>
+        say({ type: "slide", x: 1, y: 0, arrival: { x: 0.5, y: 40 } }),
       ({ chat }) => chat("hello"),
       ({ chat }) => chat("/hea 0"),
       ({ say }) => say({ type: "cycle", to: "forward" }),

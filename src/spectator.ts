@@ -11,7 +11,7 @@ import type { Viewer } from "./viewer.ts";
  * is in it. It follows the player, not a region, and is not an entity: nobody
  * in the game can tell that it is there.
  *
- * Whatever it says ends the connection. The page never says anything.
+ * Any text it sends ends the connection. The page never says anything.
  */
 export class Spectator implements Viewer {
   private readonly connection: SpectatorConnection;

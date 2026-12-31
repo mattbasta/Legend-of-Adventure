@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 import {
   type CheatTarget,
   handleCheat,
@@ -25,6 +27,7 @@ import { Inert } from "./components/dispositions/inert.ts";
 import type { TaskId } from "./entity.ts";
 import type {
   EntityDescription,
+  EntityId,
   Point,
   RegionView,
   SpeciesTraits,
@@ -38,6 +41,10 @@ export const PLAYER_INVENTORY_SIZE = 5;
 export const PLAYER_SPEED = 0.0075;
 
 const STARTING_ITEMS = ["wsw.sharp.12", "f5", "f5"];
+
+/** Without those that look alike, since people type eids into address bars. */
+const EID_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
+const EID_RANDOM_LENGTH = 8;
 
 /** Where the dead wake up, in the spawn region. */
 const RESPAWN_POINT: Point = { x: 50, y: 50 };
@@ -125,6 +132,20 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.showLevel();
   }
 
+  /**
+   * Whoever has our eid can watch us, so it must be hard to guess, and never
+   * belong to somebody else after a restart. That goes for players only: an eid
+   * also seeds the randomness of its owner, and that of everything else is to
+   * stay the same from run to run.
+   */
+  protected override createEid(): EntityId {
+    const random = Array.from(
+      { length: EID_RANDOM_LENGTH },
+      () => EID_LETTERS[randomInt(EID_LETTERS.length)],
+    );
+    return `${super.createEid()}-${random.join("")}`;
+  }
+
   get region(): Region {
     return this.host;
   }
@@ -195,14 +216,18 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   }
 
   /** Walks off the edge of one region and into the one beside it. */
-  private slideTo({ x, y }: Point): void {
+  private slideTo({ x, y, arrival }: OfType<ClientMessage, "slide">): void {
     const { parentID, type, instance } = this.region;
     const dx = Math.abs(this.region.x - x);
     const dy = Math.abs(this.region.y - y);
     if (dx > 1 || dy > 1 || (dx && dy)) {
       return;
     }
-    this.sendToLocation(parentID, type, x, y, instance, this);
+    // Regions next to each other are of the same size.
+    this.sendToLocation(parentID, type, x, y, instance, {
+      x: clamp(arrival.x, 0, this.region.width),
+      y: clamp(arrival.y, 0, this.region.height),
+    });
   }
 
   // ----- to the client ----------------------------------------------------
@@ -256,14 +281,21 @@ export class Player extends Animat implements CheatTarget, ItemUser {
    * carry, and the replies to slash commands.
    */
   watch(viewer: Viewer): void {
-    for (const introduction of this.region.introductionsFor(this)) {
-      viewer.see(introduction);
+    if (this.gone) {
+      viewer.playerLeft();
+      return;
     }
     const changes = { ...this.describe(), ...this.locationUpdate() };
-    viewer.see({ type: "entityUpdated", origin: LOCAL_EID, changes });
-    viewer.see({ type: "effect", effect: this.currentEffect });
-    viewer.see(this.levelMessage());
+    const howThingsStand: ServerMessage[] = [
+      ...this.region.introductionsFor(this),
+      { type: "entityUpdated", origin: LOCAL_EID, changes },
+      { type: "effect", effect: this.currentEffect },
+      this.levelMessage(),
+    ];
     this.viewers.add(viewer);
+    for (const message of howThingsStand) {
+      viewer.see(message);
+    }
   }
 
   unwatch(viewer: Viewer): void {
@@ -423,7 +455,9 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.movement.discardElapsed(this.clock());
 
     if (staying) {
-      this.broadcastLocation();
+      // Not to our viewers, who are told below, after they have forgotten and
+      // met everybody.
+      super.emit({ type: "entityUpdated", changes: this.locationUpdate() });
       region.introduce(this);
     } else {
       region.add(this);

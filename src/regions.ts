@@ -623,7 +623,11 @@ function isTownPos(x: number, y: number): boolean {
 
 function isValidRegionID(id: string): boolean {
   const [parent, type, x, y] = getRegionData(id);
-  if (parent === WorldType.Overworld || parent === WorldType.Ether) {
+  if (parent === WorldType.Ether) {
+    // There is no tileset for it, so nobody could be shown what is there.
+    return false;
+  }
+  if (parent === WorldType.Overworld) {
     return type === RegionType.Field;
   }
 
@@ -640,10 +644,7 @@ function isValidRegionID(id: string): boolean {
     );
   }
   if (type === RegionType.Field) {
-    return (
-      parentWorldType === WorldType.Overworld ||
-      parentWorldType === WorldType.Ether
-    );
+    return parentWorldType === WorldType.Overworld;
   }
 
   return true;

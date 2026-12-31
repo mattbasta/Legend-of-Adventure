@@ -1,3 +1,4 @@
+import * as comm from "./comm.ts";
 import * as drawing from "./drawing.ts";
 import * as entities from "./entities.ts";
 import { FixedStep } from "./fixedStep.ts";
@@ -20,18 +21,25 @@ export function runGame({ step, steered }: GameLoopOptions): FrameLoop {
     performance.now(),
   );
 
-  const loop = new FrameLoop({
+  const update = (now: number) => {
+    const { steps, skippedMs } = clock.advance(now);
+    if (skippedMs) entities.catchUp(skippedMs, steered);
+    // A step can walk off the edge of the level, which stops the loop.
+    for (let i = 0; i < steps && loop.running; i++) {
+      step(settings.stepMs);
+    }
+  };
+  const loop: FrameLoop = new FrameLoop({
     requestFrame: (callback) => requestAnimationFrame(callback),
     cancelFrame: (frame) => cancelAnimationFrame(frame),
-    update(now) {
-      const { steps, skippedMs } = clock.advance(now);
-      if (skippedMs) entities.catchUp(skippedMs, steered);
-      // A step can walk off the edge of the level, which stops the loop.
-      for (let i = 0; i < steps && loop.running; i++) {
-        step(settings.stepMs);
-      }
-    },
+    update,
     draw: drawing.draw,
+  });
+
+  // A hidden tab gets no frames, but what comes in is about where everything is
+  // now: what is said nearby, for one.
+  comm.connection.on("receiving", () => {
+    if (document.hidden && loop.running) update(performance.now());
   });
 
   level.on("pause", () => loop.stop());

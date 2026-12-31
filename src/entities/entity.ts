@@ -31,12 +31,6 @@ import type {
 let nextEid = 0;
 
 /**
- * Names a new entity, uniquely for the life of the process: an eid is how a
- * region, its view and the client all tell entities apart.
- */
-const allocateEid = (): EntityId => `e${nextEid++}`;
-
-/**
  * The source of an event that names no origin. Never a real eid, so tracking
  * it finds nobody — but the event still counts, because damage always lands.
  */
@@ -114,9 +108,18 @@ export abstract class Entity {
   abstract get type(): EntityType;
 
   constructor(host: EntityHost) {
-    this.eid = allocateEid();
+    this.eid = this.createEid();
     this.host = host;
     this.rng = host.rngFor(this.eid);
+  }
+
+  /**
+   * Names us, uniquely for the life of the process: an eid is how a region, its
+   * view and the client all tell entities apart. This runs while the base
+   * constructor does, so an override cannot use any fields.
+   */
+  protected createEid(): EntityId {
+    return `e${nextEid++}`;
   }
 
   /** Built lazily: `type` is abstract and unreadable during construction. */
