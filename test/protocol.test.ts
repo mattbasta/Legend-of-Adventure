@@ -42,11 +42,12 @@ const CLIENT_MESSAGES: {
     ],
   },
   slide: {
-    good: [{ type: "slide", x: 3, y: -4 }],
+    good: [{ type: "slide", x: 3, y: -4, arrival: { x: 0.5, y: 50 } }],
     bad: [
       { type: "slide" },
       { type: "slide", x: 3 },
-      { type: "slide", x: "3", y: "4" },
+      { type: "slide", x: 3, y: -4 },
+      { type: "slide", x: "3", y: "4", arrival: { x: 0.5, y: 50 } },
     ],
   },
   chat: {
@@ -83,7 +84,7 @@ const CLIENT_MESSAGES: {
 };
 
 /** The version, and what the messages looked like when it became that. */
-const RECORDED = { version: 2, digest: "245b70cc3e85a202" };
+const RECORDED = { version: 3, digest: "0942e0de852477b4" };
 
 describe("the protocol version", () => {
   it("goes up when the messages change", () => {

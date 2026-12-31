@@ -18,6 +18,9 @@ document.body.appendChild(banner);
 comm.connection.on("waiting", (outage) => {
   banner.textContent = outage;
 });
+comm.connection.on("ended", (reason) => {
+  banner.textContent = reason;
+});
 comm.connection.on("connected", () => {
   banner.textContent = "";
 });

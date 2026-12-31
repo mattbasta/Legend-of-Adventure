@@ -30,6 +30,8 @@ replaces the beeps for `eat`. No code has to change.
   with distance, to nothing at 25 tiles. They come from both ears alike.
 - **Private** sounds are played by the client on its own, at full volume, and
   nobody else hears them.
+- **Spectators** hear the world as the player they watch does, and as loud, but
+  none of the private sounds.
 
 The names are in `src/client/soundTable.ts`, along with their beeps. Those the
 server can announce are in `src/shared/worldSounds.ts` as well, and leaving one
@@ -49,7 +51,8 @@ out of the table does not compile.
 | `item_drop`         | a player drops something with Q or U                | world        | 0.2-0.4 s  | a soft toss and a thud on the ground           | 1-2      |
 
 `door` and `portal` are heard at both ends: by those left behind, and by those
-where the player comes out. The player hears them once.
+where the player comes out. The player, and whoever is spectating it, hears them
+once.
 
 ## Already recorded
 

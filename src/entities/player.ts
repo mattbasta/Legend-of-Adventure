@@ -1,10 +1,12 @@
+import { randomInt } from "node:crypto";
+
 import {
   type CheatTarget,
   handleCheat,
   type TeleportResult,
 } from "../cheats.ts";
 import type { ClientConnection } from "../clientConnection.ts";
-import type { RegionEvent } from "../events.ts";
+import type { RegionEvent, Unsigned } from "../events.ts";
 import { middleOf } from "../geometry.ts";
 import { Inventory, type ItemUser, type OwnParticles } from "../inventory.ts";
 import { getRegion, getRegionData, type Region } from "../regions.ts";
@@ -20,11 +22,13 @@ import type { WorldSound } from "../shared/worldSounds.ts";
 import { RegionType, WorldType } from "../terrainGen/constants.ts";
 import { EntityType } from "../types.ts";
 import { absurd, clamp } from "../util.ts";
+import type { Viewer } from "../viewer.ts";
 import { Animat } from "./animat.ts";
 import { Inert } from "./components/dispositions/inert.ts";
 import type { TaskId } from "./entity.ts";
 import type {
   EntityDescription,
+  EntityId,
   Point,
   RegionView,
   SpeciesTraits,
@@ -38,6 +42,10 @@ export const PLAYER_INVENTORY_SIZE = 5;
 export const PLAYER_SPEED = 0.0075;
 
 const STARTING_ITEMS = ["wsw.sharp.12", "f5", "f5"];
+
+/** Without those that look alike, since people type eids into address bars. */
+const EID_LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
+const EID_RANDOM_LENGTH = 8;
 
 /** Where the dead wake up, in the spawn region. */
 const RESPAWN_POINT: Point = { x: 50, y: 50 };
@@ -92,6 +100,10 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   private readonly entrances: Point[] = [];
   /** The end of whatever effect we are under, if it is going to have one. */
   private effectEnd: TaskId | null = null;
+  private currentEffect: string | null = null;
+
+  /** Whoever is looking over our shoulder. */
+  private readonly viewers = new Set<Viewer>();
 
   override get type(): EntityType {
     return EntityType.player;
@@ -124,7 +136,21 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       this.inventory.give(code);
     }
     this.region.add(this);
-    this.sendLevel();
+    this.showLevel();
+  }
+
+  /**
+   * Whoever has our eid can watch us, so it must be hard to guess, and never
+   * belong to somebody else after a restart. That goes for players only: an eid
+   * also seeds the randomness of its owner, and that of everything else is to
+   * stay the same from run to run.
+   */
+  protected override createEid(): EntityId {
+    const random = Array.from(
+      { length: EID_RANDOM_LENGTH },
+      () => EID_LETTERS[randomInt(EID_LETTERS.length)],
+    );
+    return `${super.createEid()}-${random.join("")}`;
   }
 
   get region(): Region {
@@ -199,14 +225,18 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   }
 
   /** Walks off the edge of one region and into the one beside it. */
-  private slideTo({ x, y }: Point): void {
+  private slideTo({ x, y, arrival }: OfType<ClientMessage, "slide">): void {
     const { parentID, type, instance } = this.region;
     const dx = Math.abs(this.region.x - x);
     const dy = Math.abs(this.region.y - y);
     if (dx > 1 || dy > 1 || (dx && dy)) {
       return;
     }
-    this.sendToLocation(parentID, type, x, y, instance, this);
+    // Regions next to each other are of the same size.
+    this.sendToLocation(parentID, type, x, y, instance, {
+      x: clamp(arrival.x, 0, this.region.width),
+      y: clamp(arrival.y, 0, this.region.height),
+    });
   }
 
   // ----- to the client ----------------------------------------------------
@@ -216,8 +246,24 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.connection.send(message);
   }
 
-  private sendLevel(): void {
-    this.send({ type: "level", level: this.region.describe() });
+  private showViewers(message: ServerMessage): void {
+    for (const viewer of this.viewers) {
+      viewer.see(message);
+    }
+  }
+
+  /** Tells our own client something that it sees, so our viewers do too. */
+  private show(message: ServerMessage): void {
+    this.send(message);
+    this.showViewers(message);
+  }
+
+  private showLevel(): void {
+    this.show(this.levelMessage());
+  }
+
+  private levelMessage(): OfType<ServerMessage, "level"> {
+    return { type: "level", level: this.region.describe() };
   }
 
   /** What reaches us, our client gets to see. */
@@ -228,7 +274,66 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     super.receive(event);
     // Clients have no use for blows, only for what comes of them.
     if (event.type !== "attack") {
-      this.send(event);
+      this.show(event);
+    }
+  }
+
+  // ----- to whoever is watching -------------------------------------------
+
+  /**
+   * Shows somebody everything that our client gets to see, and us with it,
+   * from now until they stop watching or we are gone. They follow us from
+   * region to region.
+   *
+   * It begins with how things stand, like the messages on entering a region.
+   * What only concerns whoever is playing us is left out: our health, what we
+   * carry, and the replies to slash commands.
+   */
+  watch(viewer: Viewer): void {
+    if (this.gone) {
+      viewer.playerLeft();
+      return;
+    }
+    const changes = { ...this.describe(), ...this.locationUpdate() };
+    const howThingsStand: ServerMessage[] = [
+      ...this.region.introductionsFor(this),
+      { type: "entityUpdated", origin: LOCAL_EID, changes },
+      { type: "effect", effect: this.currentEffect },
+      this.levelMessage(),
+    ];
+    this.viewers.add(viewer);
+    for (const message of howThingsStand) {
+      viewer.see(message);
+    }
+  }
+
+  unwatch(viewer: Viewer): void {
+    this.viewers.delete(viewer);
+  }
+
+  /** Our client knows what we do before we do it, but our viewers do not. */
+  override emit(event: Unsigned<RegionEvent>): void {
+    super.emit(event);
+    if (event.type === "attack") {
+      return;
+    }
+    const isOnUs = event.type === "particles" && event.on === this.eid;
+    this.showViewers({
+      ...event,
+      origin: LOCAL_EID,
+      ...(isOnUs && { on: LOCAL_EID }),
+    });
+  }
+
+  override remove(): void {
+    if (this.gone) {
+      return;
+    }
+    super.remove();
+    const viewers = [...this.viewers];
+    this.viewers.clear();
+    for (const viewer of viewers) {
+      viewer.playerLeft();
     }
   }
 
@@ -321,8 +426,10 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       const sound = passageSound(this.region.type, region[1]);
       this.announceSound(sound);
       this.sendToLocation(...region, destination);
-      // For those at the other end. We have only just heard it.
-      this.sound(sound);
+      // For those at the other end. We have only just heard it, and so have
+      // our viewers, hence past our own `emit`.
+      const { x, y } = this;
+      super.emit({ type: "sound", sound, x, y });
       return;
     }
   }
@@ -354,7 +461,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   private enter(region: Region, { x, y }: Point): void {
     // Makes the client forget every entity it knows and wait for a level, so
     // it always has to be followed by both.
-    this.send({ type: "leavingLevel" });
+    this.show({ type: "leavingLevel" });
 
     const staying = region === this.region;
     if (!staying) {
@@ -370,14 +477,20 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.movement.discardElapsed(this.clock());
 
     if (staying) {
-      this.broadcastLocation();
+      // Not to our viewers, who are told below, after they have forgotten and
+      // met everybody.
+      super.emit({ type: "entityUpdated", changes: this.locationUpdate() });
       region.introduce(this);
     } else {
       region.add(this);
     }
 
-    this.send({ type: "entityUpdated", origin: LOCAL_EID, changes: { x, y } });
-    this.sendLevel();
+    const arrival = { type: "entityUpdated", origin: LOCAL_EID } as const;
+    this.send({ ...arrival, changes: { x, y } });
+    // Our client goes on walking if its keys are down. The others have to be
+    // told whether we do.
+    this.showViewers({ ...arrival, changes: this.locationUpdate() });
+    this.showLevel();
   }
 
   // ----- health -----------------------------------------------------------
@@ -417,7 +530,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.entrances.length = 0;
     this.enter(spawnRegion(), RESPAWN_POINT);
     this.vitals.restore();
-    this.send({ type: "youDied" });
+    this.show({ type: "youDied" });
     this.sendHealth();
   }
 
@@ -524,12 +637,17 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   showEffect(effect: string): void {
     this.cancelEffectEnd();
-    this.send({ type: "effect", effect });
+    this.changeEffect(effect);
   }
 
   clearEffect(): void {
     this.cancelEffectEnd();
-    this.send({ type: "effect", effect: null });
+    this.changeEffect(null);
+  }
+
+  private changeEffect(effect: string | null): void {
+    this.currentEffect = effect;
+    this.show({ type: "effect", effect });
   }
 
   /** Calls off the end of the current effect, which is about to be replaced. */

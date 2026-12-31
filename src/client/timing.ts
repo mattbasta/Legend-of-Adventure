@@ -1,20 +1,33 @@
+import { LOCAL_EID } from "../shared/localEid.ts";
 import type { Heading } from "../shared/messages.ts";
 import * as comm from "./comm.ts";
-import * as drawing from "./drawing.ts";
 import * as entities from "./entities.ts";
-import { FixedStep } from "./fixedStep.ts";
-import { FrameLoop } from "./frameLoop.ts";
+import { runGame } from "./gameLoop.ts";
 import * as hitmapping from "./hitmapping.ts";
 import * as keys from "./keys.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
 import { steer, walk } from "./steering.ts";
 
-const clock = new FixedStep(
-  settings.stepMs,
-  settings.maxCatchUpMs,
-  performance.now(),
-);
+// A new player starts in the middle of the first level, which goes unsaid.
+let firstLevel = true;
+level.on("newLevel", (width, height, hitmap) => {
+  const avatar = entities.getLocal();
+  if (firstLevel) {
+    avatar.x = width / 2;
+    avatar.y = height / 2;
+    firstLevel = false;
+  } else {
+    // What we said on our way here may have been about the last level, and the
+    // server cannot know whether we are still walking.
+    updateLocation();
+  }
+  hitmapping.updateAvatarX(avatar, hitmap);
+  hitmapping.updateAvatarY(avatar, hitmap);
+});
+comm.connection.on("disconnected", () => {
+  firstLevel = true;
+});
 
 /** Two decimals are plenty, and a lot shorter. */
 const rounded = (coordinate: number) => Number(coordinate.toFixed(2));
@@ -28,6 +41,16 @@ function updateLocation() {
     velocity,
     direction,
   });
+}
+
+/**
+ * Walks off the edge into the region that is `dx`, `dy` further, and comes in
+ * at `x`, `y`. That goes in one message with the rest: said on its own, it
+ * would be about the region we are still in.
+ */
+function slide(dx: number, dy: number, x: number, y: number) {
+  const arrival = { x: rounded(x), y: rounded(y) };
+  level.load(level.getX() + dx, level.getY() + dy, arrival);
 }
 
 function tick(ms: number) {
@@ -46,27 +69,19 @@ function tick(ms: number) {
     // If the user can navigate to adjacent regions by walking off the
     // edge, perform those calculations now.
     // TODO: This should be moved to the server.
-    // TODO: This should also update location
     if (level.canSlide()) {
+      const { width, height } = settings.entityPrototypes.avatar;
       if (_y < 0 && avatar.y < 1.25) {
-        avatar.y = level.getH() - 0.5;
-        updateLocation();
-        level.load(level.getX(), level.getY() - 1);
+        slide(0, -1, avatar.x, level.getH() - 0.5);
         return;
       } else if (_y > 0 && avatar.y >= level.getH() - 0.5) {
-        avatar.y = settings.entityPrototypes.avatar.height + 0.5;
-        updateLocation();
-        level.load(level.getX(), level.getY() + 1);
+        slide(0, 1, avatar.x, height + 0.5);
         return;
       } else if (_x < 0 && avatar.x < 0.25) {
-        avatar.x = level.getW() - settings.entityPrototypes.avatar.width - 0.5;
-        updateLocation();
-        level.load(level.getX() - 1, level.getY());
+        slide(-1, 0, level.getW() - width - 0.5, avatar.y);
         return;
       } else if (_x > 0 && avatar.x >= level.getW() - 1.25) {
-        avatar.x = 0.5;
-        updateLocation();
-        level.load(level.getX() + 1, level.getY());
+        slide(1, 0, 0.5, avatar.y);
         return;
       }
     }
@@ -95,37 +110,12 @@ function tick(ms: number) {
   if (_x) hitmapping.updateAvatarX(avatar);
 
   // Perform entity processing
-  entities.tick(ms);
+  entities.tick(ms, LOCAL_EID);
 
   if (_x || _y) level.setCenterPosition();
 }
 
-const loop = new FrameLoop({
-  requestFrame: (callback) => requestAnimationFrame(callback),
-  cancelFrame: (frame) => cancelAnimationFrame(frame),
-  update(now) {
-    const { steps, skippedMs } = clock.advance(now);
-    if (skippedMs) entities.catchUp(skippedMs);
-    // A step can walk off the edge of the level, which stops the loop.
-    for (let i = 0; i < steps && loop.running; i++) {
-      tick(settings.stepMs);
-    }
-  },
-  draw: drawing.draw,
-});
-
-export function start() {
-  if (loop.running) return;
-  clock.reset(performance.now());
-  loop.start();
-  tick(settings.stepMs);
-}
-export function stop() {
-  loop.stop();
-}
-
-level.on("pause", stop);
-level.on("unpause", start);
+const loop = runGame({ step: tick, steered: LOCAL_EID });
 
 // There are no frames in a hidden tab, but the server keeps a player going in
 // the direction it last heard of, through walls and all. So stop first.

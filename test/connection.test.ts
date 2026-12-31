@@ -33,6 +33,7 @@ function setUp() {
     onMessage: (data) => void log.push(`message ${data}`),
     onDisconnected: () => void log.push("disconnected"),
     onWaiting: () => void log.push("waiting"),
+    onEnded: (reason) => void log.push(`ended ${reason}`),
   });
   connection.open();
 
@@ -43,10 +44,10 @@ function setUp() {
     log,
     socket: () => sockets.at(-1)!,
     /** Closes the current socket. */
-    drop(code: number) {
+    drop(code: number, reason = "") {
       const socket = sockets.at(-1)!;
       socket.open = false;
-      socket.handlers.close(code);
+      socket.handlers.close(code, reason);
     },
     /** Lets the wait for the next try pass. */
     retry: () => timers.at(-1)!.callback(),
@@ -128,6 +129,15 @@ describe("Connection", () => {
     retry();
     drop(1006);
     assert.deepEqual(log, ["disconnected", "waiting", "waiting", "waiting"]);
+  });
+
+  it("does not come back when told that there is no point", () => {
+    const { drop, log, socket, timers } = setUp();
+    socket().handlers.message("hello");
+    log.length = 0;
+    drop(4001, "They left.");
+    assert.deepEqual(log, ["disconnected", "ended They left."]);
+    assert.equal(timers.length, 0);
   });
 
   it("opens one socket per wait", () => {

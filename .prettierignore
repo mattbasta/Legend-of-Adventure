@@ -3,5 +3,7 @@ resources/
 test/golden/
 www/client.js
 www/client.js.map
+www/spectate.js
+www/spectate.js.map
 www/jgame.assets.js
 package-lock.json

@@ -18,6 +18,7 @@ services:
       - PORT=8080
       - LOG_LEVEL=${LOG_LEVEL:-info}
       - MAX_CONNECTED_PLAYERS=${MAX_CONNECTED_PLAYERS:-256}
+      - MAX_SPECTATORS=${MAX_SPECTATORS:-256}
     healthcheck:
       # node:26-slim has no curl or wget.
       test:

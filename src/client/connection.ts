@@ -1,3 +1,5 @@
+import { FIRST_FINAL_CODE } from "../shared/closeCodes.ts";
+
 /** Close codes the server gives a reason with; see `src/server/index.ts`. */
 const GOING_AWAY = 1001;
 const TRY_AGAIN_LATER = 1013;
@@ -38,7 +40,7 @@ export interface Transport {
 export interface TransportHandlers {
   message(data: string): void;
   /** Called exactly once, also when the connection never opened. */
-  close(code: number): void;
+  close(code: number, reason: string): void;
 }
 
 export interface ConnectionOptions {
@@ -52,10 +54,13 @@ export interface ConnectionOptions {
   onDisconnected(): void;
   /** We are not connected and will try again. Called for every failed try. */
   onWaiting(outage: string): void;
+  /** The server has said that there is no point in trying again, and why. */
+  onEnded(reason: string): void;
 }
 
 /**
- * Keeps a connection to the server, opening a new one whenever it closes.
+ * Keeps a connection to the server, opening a new one whenever it closes, until
+ * the server says not to.
  *
  * It counts as connected once the server has said something. A full server
  * accepts the socket and then closes it, so an open socket proves nothing, and
@@ -78,7 +83,7 @@ export class Connection {
   open(): void {
     this.transport = this.options.open({
       message: (data) => this.handleMessage(data),
-      close: (code) => this.handleClose(code),
+      close: (code, reason) => this.handleClose(code, reason),
     });
   }
 
@@ -103,11 +108,16 @@ export class Connection {
     this.options.onMessage(data);
   }
 
-  private handleClose(code: number): void {
+  private handleClose(code: number, reason: string): void {
     this.transport = null;
     if (this.connected) {
       this.connected = false;
       this.options.onDisconnected();
+    }
+
+    if (code >= FIRST_FINAL_CODE) {
+      this.options.onEnded(reason);
+      return;
     }
 
     this.outage = describeOutage(code, this.outage);

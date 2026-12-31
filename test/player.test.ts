@@ -473,18 +473,18 @@ describe("getting from one region to another", () => {
     const { player, say, forget, messages, ofType, order } = join();
     const bob = join();
     to.spawn("sheep", 40, 40);
-    say({ type: "move", x: 0.5, y: 50, velocity: [1, 0], direction: [1, 0] });
+    say({ type: "move", x: 99, y: 50, velocity: [1, 0], direction: [1, 0] });
     forget();
     for (const [x, y] of [
       [2, 0],
       [1, 1],
       [0, -2],
     ] as const) {
-      say({ type: "slide", x, y });
+      say({ type: "slide", x, y, arrival: { x: 0.5, y: 50 } });
     }
     assert.strictEqual(messages.length, 0);
 
-    say({ type: "slide", x: 1, y: 0 });
+    say({ type: "slide", x: 1, y: 0, arrival: { x: 0.5, y: 50 } });
     assert.strictEqual(player.region, to);
     assert.deepStrictEqual(order(), [
       "leavingLevel",
@@ -532,9 +532,33 @@ describe("getting from one region to another", () => {
     const { player, say } = join();
     strike(from, middleOf(player));
     // To the very same spot, one region over.
-    say({ type: "slide", x: 1, y: 0 });
+    say({ type: "slide", x: 1, y: 0, arrival: { x: player.x, y: player.y } });
     tick(to);
     assert.strictEqual(player.health, MAX_HEALTH);
+  });
+
+  it("comes in at the edge at the furthest", () => {
+    emptyRegion();
+    emptyRegion(1, 0);
+    const { player, say } = join();
+    say({ type: "slide", x: 1, y: 0, arrival: { x: -5, y: 1e9 } });
+    const { width, height } = player.region;
+    assert.deepStrictEqual([player.x, player.y], [0, height]);
+    assert.ok(width > 0);
+  });
+
+  it("stays out of the ether, of which there is nothing to show", () => {
+    const region = emptyRegion();
+    const { player, chat, forget, messages } = join();
+    for (const id of ["ether,field:0:0", "ether,field:0:0,shop:0:0:0"]) {
+      forget();
+      chat(`/tel 10 10 ${id}`);
+      assert.strictEqual(player.region, region, id);
+      assert.deepStrictEqual(
+        messages.map((message) => message.type === "chat" && message.text),
+        ["No such region"],
+      );
+    }
   });
 });
 
@@ -833,8 +857,9 @@ describe("what a player can be heard doing", () => {
 
   it("is not walking into the next field, or teleporting", () => {
     const { alice, bob } = pair();
-    emptyRegion(1, 0);
-    alice.say({ type: "slide", x: 1, y: 0 });
+    const next = emptyRegion(1, 0);
+    alice.say({ type: "slide", x: 1, y: 0, arrival: { x: 0.5, y: 40 } });
+    assert.strictEqual(alice.player.region, next);
     alice.chat(`/tel 40 40 ${SPAWN}`);
     assert.deepStrictEqual([...heard(alice), ...heard(bob)], []);
   });

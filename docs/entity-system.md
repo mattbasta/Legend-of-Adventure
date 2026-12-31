@@ -84,6 +84,9 @@ It differs from other `Animat`s in a few more ways, all in
   as well as filling the inbox. The exception is a blow, since clients only
   care what came of it. Its own client is told about it directly, under the name
   `local`, because broadcasts skip their origin.
+- **It can be watched.** `watch()` shows a `Viewer` what its client gets to see,
+  and the player itself as well, wherever it goes. Spectators use that. See
+  [protocol.md](protocol.md#spectators).
 - **Its client says where it is**, but only when it turns or stops. In between
   the server walks it on at the same speed, which is what hunters go by. It may
   go right up to the edge of a level, where creatures may not.

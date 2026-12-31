@@ -20,3 +20,9 @@ export interface ClientConnection {
   /** Called once, before anything is sent. */
   listen(handlers: ClientHandlers): void;
 }
+
+/** The same for a spectator, whom we may have to show out. */
+export interface SpectatorConnection extends ClientConnection {
+  /** Whatever was sent before still gets across. */
+  close(code: number, reason: string): void;
+}

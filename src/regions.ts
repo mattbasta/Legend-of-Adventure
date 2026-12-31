@@ -12,7 +12,7 @@ import type {
 import type { RegionEvent } from "./events.ts";
 import { type Body, distanceBetween, middleOf } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
-import type { LevelData } from "./shared/messages.ts";
+import type { LevelData, OfType, RegionMessage } from "./shared/messages.ts";
 import {
   getCoordOption,
   getCoordRNG,
@@ -493,16 +493,20 @@ export class Region implements EntityHost {
    * for their clients to draw; the rest look around for themselves.
    */
   introduce(newcomer: Entity) {
-    for (const entity of this.entities) {
-      if (entity === newcomer) {
-        continue;
-      }
-      newcomer.receive({
+    for (const introduction of this.introductionsFor(newcomer)) {
+      newcomer.receive(introduction);
+    }
+  }
+
+  /** Everyone who is here but for one, who knows about itself. */
+  introductionsFor(self: Entity): Array<OfType<RegionMessage, "entityAdded">> {
+    return [...this.entities]
+      .filter((entity) => entity !== self)
+      .map((entity) => ({
         type: "entityAdded",
         origin: null,
         entity: entity.snapshot(),
-      });
-    }
+      }));
   }
 
   getEntity(eid: string) {
@@ -553,6 +557,17 @@ export function disposeAllRegions() {
   for (const region of Object.values(regionCache)) {
     region.dispose();
   }
+}
+
+/** Finds an entity by its eid alone, whichever region it is in. */
+export function findEntity(eid: EntityId): Entity | null {
+  for (const region of Object.values(regionCache)) {
+    const entity = region.getEntity(eid);
+    if (entity) {
+      return entity;
+    }
+  }
+  return null;
 }
 
 export function getRegion(
@@ -608,7 +623,11 @@ function isTownPos(x: number, y: number): boolean {
 
 function isValidRegionID(id: string): boolean {
   const [parent, type, x, y] = getRegionData(id);
-  if (parent === WorldType.Overworld || parent === WorldType.Ether) {
+  if (parent === WorldType.Ether) {
+    // There is no tileset for it, so nobody could be shown what is there.
+    return false;
+  }
+  if (parent === WorldType.Overworld) {
     return type === RegionType.Field;
   }
 
@@ -625,10 +644,7 @@ function isValidRegionID(id: string): boolean {
     );
   }
   if (type === RegionType.Field) {
-    return (
-      parentWorldType === WorldType.Overworld ||
-      parentWorldType === WorldType.Ether
-    );
+    return parentWorldType === WorldType.Overworld;
   }
 
   return true;

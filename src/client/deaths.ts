@@ -1,5 +1,4 @@
 import { LOCAL_EID } from "../shared/localEid.ts";
-import * as chat from "./chat.ts";
 import * as comm from "./comm.ts";
 import * as drawing from "./drawing.ts";
 import * as entities from "./entities.ts";
@@ -23,5 +22,4 @@ comm.messages.on("entityDied", ({ origin }) => {
 comm.messages.on("youDied", () => {
   drawing.spawnMacro(0, 0, DEATH_MACRO, DEATH_PARTICLES, LOCAL_EID);
   sound.playSound("hit_grunt");
-  chat.showMessage("<span>You have died.</span>");
 });

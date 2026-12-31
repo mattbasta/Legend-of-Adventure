@@ -301,6 +301,11 @@ comm.connection.on("disconnected", () => {
   output.clearRect(0, 0, output.canvas.width, output.canvas.height);
 });
 
+// Nothing is coming, so there is nothing to wait for either.
+comm.connection.on("ended", () => {
+  document.body.className = "";
+});
+
 level.on("pause", stop);
 level.on("unpause", start);
 level.on("stateUpdated", setState);

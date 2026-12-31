@@ -104,6 +104,42 @@ both consoles open; neither should show an error.
 - [ ] `/tel 40 40`: gone from one spot and standing at the other
 - [ ] Go through a door, or close the tab: gone from the other's screen
 
+## Spectating
+
+Type `/get #eid` into chat in one tab, and open `/spectate/EID` in a second one,
+side by side.
+
+- [ ] The level, everyone in it (people and animals too) and the player show at once, with the player in
+      the middle or, near an edge, where it is in its own tab. No inventory, no
+      hearts, and no errors in either console
+- [ ] Walk about, along walls too, stop and turn: the spectator's camera stays on
+      the player, which walks and faces the same way
+- [ ] Press the arrows, Space, Q, 2 and T in the spectator's tab: nothing happens
+      in either
+- [ ] Go through a door and out, and off the edge of the field: the spectator comes
+      along every time
+- [ ] Chat: the spectator shows what the player says, and what people near it say,
+      but not slash commands or their replies
+- [ ] `/spn wolf` and fight it: blood on both, and the wolf's death. Let it bite
+      you ten times: "The player has died.", and the spectator goes on watching in
+      the spawn town
+- [ ] `/efx flip`, then reload the spectator: still upside down. `/efc` ends it
+- [ ] Open the spectator in two more tabs and close one: the player notices
+      nothing, and the others go on
+- [ ] Close the player's tab: "The player has left the game." and no spinner. The
+      network panel shows no further tries
+- [ ] Walk off all four edges of the field: the spectator never sees the far side of
+      the old field before the new one
+- [ ] Let go of the arrow just as you walk out of a house, and `/tel 30 90` with an
+      arrow held: the spectator ends up where you are
+- [ ] Put another tab over the spectator's, walk ten tiles or more in a straight
+      line and say something: it is there when you come back
+- [ ] `kill -9` the server while watching, start it again and join: the spectator
+      says "There is no such player.", and does not show the new one
+- [ ] `/spectate/nobody`: "There is no such player." and no further tries
+- [ ] Restart the server while watching: "The server is restarting." and no further
+      tries, since the player will be a new one
+
 ## Town species and the death waker
 
 Same open ground, and `/god on` for anything to do with guards or zombies.
@@ -215,3 +251,6 @@ and listen there too, muting one tab at a time.
 - [ ] Copy any mp3 to `www/sounds/eat.mp3` and reload: that is what eating sounds
       like now. Replace it with an empty file and reload: beeps again, and one
       warning in the console. Remove it
+- [ ] Open `/spectate/EID` of the player, click in it once (browsers want that),
+      and go through the list again: it sounds the same as the player's own tab,
+      a door or portal once each way, but K and J are silent

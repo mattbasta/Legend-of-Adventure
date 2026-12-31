@@ -1,7 +1,10 @@
 import type { WebSocket } from "ws";
 import { z } from "zod";
 
-import type { ClientConnection, ClientHandlers } from "../clientConnection.ts";
+import type {
+  ClientHandlers,
+  SpectatorConnection,
+} from "../clientConnection.ts";
 import { clientMessage, type ServerMessage } from "../shared/messages.ts";
 
 const json = z.string().transform((text, context): unknown => {
@@ -13,11 +16,17 @@ const json = z.string().transform((text, context): unknown => {
   }
 });
 
+/**
+ * How many bytes a client may have waiting for it before we give up on it.
+ * That is about twenty levels, or minutes of ordinary play.
+ */
+const MAX_BACKLOG = 1024 * 1024;
+
 /** One frame off the wire. The only place where a message gets validated. */
 const clientFrame = json.pipe(clientMessage);
 
-/** The only place where messages are strings: one player's websocket. */
-export class SocketConnection implements ClientConnection {
+/** The only place where messages are strings: one client's websocket. */
+export class SocketConnection implements SpectatorConnection {
   private readonly ws: WebSocket;
   /** What to say in the next frame, as JSON. */
   private unsent: string[] = [];
@@ -40,9 +49,22 @@ export class SocketConnection implements ClientConnection {
   }
 
   private flush(): void {
+    if (!this.unsent.length) {
+      return;
+    }
     const frame = `[${this.unsent.join(",")}]`;
     this.unsent = [];
+    if (this.ws.bufferedAmount > MAX_BACKLOG) {
+      // Not `close`, which would wait in line behind all of that.
+      this.ws.terminate();
+      return;
+    }
     this.ws.send(frame);
+  }
+
+  close(code: number, reason: string): void {
+    this.flush();
+    this.ws.close(code, reason);
   }
 
   listen({ message, rejected, close }: ClientHandlers): void {

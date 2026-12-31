@@ -32,6 +32,7 @@ These environment variables are optional:
 | `PORT`                  | `8080`                                   | port to listen on                 |
 | `LOG_LEVEL`             | `debug` in development, otherwise `info` | log level, or `silent`            |
 | `MAX_CONNECTED_PLAYERS` | `256`                                    | connections past this are refused |
+| `MAX_SPECTATORS`        | `256`                                    | the same for spectators           |
 
 ### Controls
 
@@ -43,6 +44,11 @@ These environment variables are optional:
 | J / K              | select the previous / next item  |
 | Q or U             | drop the selected item           |
 | T, Enter, Escape   | open chat, send, cancel          |
+
+### Spectating
+
+`/spectate/EID` shows what a player sees, without taking part. Type `/get #eid`
+into chat to find out your own EID, which changes whenever you reconnect.
 
 ## Commands
 
@@ -68,7 +74,7 @@ These environment variables are optional:
 | `src/`                | players, regions, items and the wire protocol         |
 | `src/terrainGen/`     | world generation                                      |
 | `src/entities/`       | entities and NPC behavior                             |
-| `src/client/`         | browser client, bundled to `www/client.js`            |
+| `src/client/`         | browser client, bundled to `www/`                     |
 | `www/`                | static files: page, styles, images, sounds and music  |
 | `test/`               | tests, terrain snapshots and a manual smoke checklist |
 | `resources/tilesets/` | tileset data used by world generation                 |

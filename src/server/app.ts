@@ -9,6 +9,14 @@ import { logger } from "../logger.ts";
 
 const WWW = path.join(import.meta.dirname, "../../www");
 
+/** Which page to serve. Whether there is such a player, it finds out itself. */
+function pageAt(urlPath: string): string | null {
+  if (urlPath === "/") {
+    return "index.html";
+  }
+  return /^\/spectate\/[^/]+$/.test(urlPath) ? "spectate.html" : null;
+}
+
 export function createApp() {
   const app = new Koa();
 
@@ -27,9 +35,10 @@ export function createApp() {
   });
 
   app.use(async (ctx, next) => {
-    if (ctx.path === "/") {
+    const page = pageAt(ctx.path);
+    if (page) {
       ctx.type = "html";
-      ctx.body = await fs.readFile(path.join(WWW, "index.html"), "utf-8");
+      ctx.body = await fs.readFile(path.join(WWW, page), "utf-8");
       return;
     }
     await next();

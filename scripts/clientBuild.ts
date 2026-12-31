@@ -1,16 +1,20 @@
 import * as esbuild from "esbuild";
 
 export const clientBuildOptions = {
-  entryPoints: ["src/client/index.ts"],
+  entryPoints: {
+    client: "src/client/index.ts",
+    // The page at /spectate/EID.
+    spectate: "src/client/spectate.ts",
+  },
   bundle: true,
   format: "iife",
   platform: "browser",
   target: ["es2020"],
-  outfile: "www/client.js",
+  outdir: "www",
   sourcemap: true,
 } satisfies esbuild.BuildOptions;
 
 if (import.meta.main) {
   await esbuild.build({ ...clientBuildOptions, minify: true });
-  console.log("Built www/client.js");
+  console.log("Built www/client.js and www/spectate.js");
 }
