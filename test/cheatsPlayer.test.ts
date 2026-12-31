@@ -12,6 +12,7 @@ import type {
   ServerMessage,
 } from "../src/shared/messages.ts";
 import { Player } from "../src/entities/player.ts";
+import type { Sheep } from "../src/entities/species/sheep.ts";
 
 /** Commands typed over a real socket, against the real player class. */
 describe("slash commands in a running server", () => {
@@ -246,9 +247,9 @@ describe("slash commands in a running server", () => {
     const sheep = [...spawnRegion().entities].at(-1)!;
     assert.strictEqual(sheep.type, "sheep");
 
-    // Within reach of the sword in slot 0, which takes two swings.
+    // Within reach of the sword in slot 0, and one swing from death.
     [sheep.x, sheep.y] = [onlyPlayer().x, onlyPlayer().y];
-    send({ type: "use", slot: 0 });
+    (sheep as Sheep).vitals.set(1);
     send({ type: "use", slot: 0 });
 
     await waitFor("entityRemoved", sheep.eid);

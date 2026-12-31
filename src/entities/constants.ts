@@ -50,6 +50,9 @@ export const ATTACK_WIGGLE_ROOM: Point = { x: 0.5, y: 0.5 };
 // Python version; the Go one struck on every tick.
 export const ATTACK_COOLDOWN_MS = 1_500;
 
+// The same for players, who are twice as quick.
+export const PLAYER_ATTACK_COOLDOWN_MS = 750;
+
 // How far away an entity notices other entities' movement (in tiles).
 export const ENTITY_VISION = 20;
 

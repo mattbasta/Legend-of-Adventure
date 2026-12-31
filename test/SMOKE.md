@@ -14,6 +14,11 @@ Run the sections a change touches. Start the server with `npm run dev` (set
 - [ ] Chest: attack (Space/L) a shop chest → items drop; walk over item → picked up
 - [ ] Pot: smash a pot → item or ambush spawns, smash sound plays
 - [ ] Inventory: cycle (J/K), use food (heals), drop (Q/U)
+- [ ] `/hea 20`, then press 2: the food in the second slot is eaten and the sword
+      stays in the first. Holding 2 eats only once, pressing the number of an
+      empty slot does nothing, and typing numbers into chat uses nothing
+- [ ] `/spn sheep`, stand on it, and hammer Space: it bleeds at most once every
+      0.75 seconds
 - [ ] Chat (T): multi-word message reaches a second client intact
 - [ ] Slash command (e.g. `/bogus`): server stays alive, replies "Unknown command"
 

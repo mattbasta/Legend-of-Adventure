@@ -39,6 +39,7 @@ These environment variables are optional:
 | ------------------ | -------------------------------- |
 | WASD or arrow keys | move                             |
 | Space or L         | use the selected item, or attack |
+| 1 to 5             | use the item in that slot        |
 | J / K              | select the previous / next item  |
 | Q or U             | drop the selected item           |
 | T, Enter, Escape   | open chat, send, cancel          |

@@ -1,7 +1,7 @@
 import EventTarget from "./events.ts";
 
-const keyUpHandler = new EventTarget<Record<string, []>>();
-const keyDownHandler = new EventTarget<Record<string, []>>();
+const keyUpHandler = new EventTarget<Record<string, [KeyboardEvent]>>();
+const keyDownHandler = new EventTarget<Record<string, [KeyboardEvent]>>();
 
 export const keys = {
   leftArrow: false,
@@ -30,7 +30,7 @@ function keypress(e: KeyboardEvent, set: boolean) {
       break;
 
     default:
-      (set ? keyDownHandler : keyUpHandler).fire(e.code);
+      (set ? keyDownHandler : keyUpHandler).fire(e.code, e);
   }
 }
 window.addEventListener("keydown", function (e) {

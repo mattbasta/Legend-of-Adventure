@@ -423,7 +423,8 @@ Fights between allies stay accidents because of how a blow works:
 - A creature strikes from up to a tile away (`HURT_DISTANCE`), which is also as
   far as a player's swing reaches. What can bite you, you can hit.
 - It then needs a second and a half (`ATTACK_COOLDOWN_MS`) before the next one,
-  as in Python. Go struck on every tick.
+  as in Python. Go struck on every tick. A player needs half as long
+  (`PLAYER_ATTACK_COOLDOWN_MS`), counted in `Player.attack` across all weapons.
 
 There is also a warning in the Python source worth heeding, on
 `SentientAnimat._attacked`: _"This should not be overridden if the inheriting

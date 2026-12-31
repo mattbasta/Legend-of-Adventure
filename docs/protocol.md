@@ -92,6 +92,8 @@ About that client's own player or its connection, so there is no `origin`.
 
 - Each part of `velocity` and `direction` is -1, 0 or 1. Whether `x` and `y` are
   inside the level is for `Player` to say, since that depends on the level.
+- A `use` of an empty slot is ignored, and so is one of a weapon less than
+  0.75 s after the player's last swing. The client is not told.
 - Slash commands are chat. `text` stays as the player typed it, and
   `src/cheats.ts` reads it.
 
@@ -99,7 +101,7 @@ About that client's own player or its connection, so there is no `origin`.
 
 | `type`   | Other fields       | Was                    | Sent by                                          | Read by      |
 | -------- | ------------------ | ---------------------- | ------------------------------------------------ | ------------ |
-| `attack` | `x`, `y`, `weapon` | `dak` `<x> <y> <code>` | `Inventory.use`, `Sentient.attack`, `Pot.spring` | entity inbox |
+| `attack` | `x`, `y`, `weapon` | `dak` `<x> <y> <code>` | `Player.attack`, `Sentient.attack`, `Pot.spring` | entity inbox |
 
 A blow is broadcast like the messages about the region, with an `origin`, but
 clients are only told what came of it. It is defined next to `RegionEvent` in

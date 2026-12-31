@@ -44,16 +44,27 @@ function useSelected() {
 keys.up.on("KeyL", useSelected);
 keys.up.on("Space", useSelected);
 
+/** Uses what is in a slot right where it is, if there is anything. */
+function useSlot(slot: number) {
+  if (!slots[slot]) return;
+  comm.send({ type: "use", slot });
+}
+slots.forEach((_, slot) => {
+  // On the way down, unlike the other keys. A browser that switches tabs with
+  // Ctrl or Cmd and a number lets the tab it switches to see only the release.
+  keys.down.on(`Digit${slot + 1}`, (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    useSlot(slot);
+  });
+});
+
 function dropSelected() {
   comm.send({ type: "drop" });
 }
 keys.up.on("KeyQ", dropSelected);
 keys.up.on("KeyU", dropSelected);
 
-export const activateSelected = () => {
-  if (!slots[selected]) return;
-  comm.send({ type: "use", slot: selected });
-};
+export const activateSelected = () => useSlot(selected);
 export const getSelected = () => {
   return selected;
 };

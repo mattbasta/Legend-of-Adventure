@@ -1,7 +1,6 @@
 import { Item } from "./entities/item.ts";
 import type { EntityHost, EntityId } from "./entities/types.ts";
-import type { RegionEvent, Unsigned } from "./events.ts";
-import { type Body, middleOf } from "./geometry.ts";
+import type { Body } from "./geometry.ts";
 import { logger } from "./logger.ts";
 import type {
   ClientMessage,
@@ -29,8 +28,8 @@ export interface ItemUser extends Body {
   readonly host: EntityHost;
   readonly movement: { readonly dirX: number; readonly dirY: number };
 
-  /** Tells everybody else in the region. */
-  emit(event: Unsigned<RegionEvent>): void;
+  /** Swings a weapon, unless it is too soon after the last time. */
+  attack(weapon: string): void;
   /** Returns whether there was anything to heal. */
   heal(amount: number): boolean;
   /** Puts us under an effect until it wears off or another replaces it. */
@@ -172,11 +171,9 @@ export class Inventory {
         holder.showParticles({ macro: "eatfood", count: 10, x: 0.5, y: -0.5 });
         break;
 
-      case "w": {
-        const from = middleOf(holder);
-        holder.emit({ type: "attack", ...from, weapon: contents });
+      case "w":
+        holder.attack(contents);
         break;
-      }
 
       case "p":
         this.remove(i);

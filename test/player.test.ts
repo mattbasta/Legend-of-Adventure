@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import * as assert from "assert";
 
-import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
+import {
+  PLAYER_ATTACK_COOLDOWN_MS,
+  SOLDIER_WEAPON,
+  TICKLING_FINGERS,
+} from "../src/entities/constants.ts";
 import { Item } from "../src/entities/item.ts";
 import { THROWER_PICK_UP_DELAY_MS } from "../src/entities/item.ts";
 import { MAX_HEALTH, Player, PLAYER_SPEED } from "../src/entities/player.ts";
@@ -174,6 +178,72 @@ describe("a player's connection", () => {
     tick(region);
     assert.strictEqual(bob.player.inventory.counts[0], 2);
     assert.deepStrictEqual(itemsIn(region), []);
+  });
+
+  it("swings no more than once per cooldown, however often it is told to", () => {
+    const region = emptyRegion();
+    const { player, say, chat } = join();
+    const swings: string[] = [];
+    region.broadcast = (event) => {
+      if (event.type === "attack") swings.push(event.weapon!);
+    };
+    chat("/giv wsw.plain.1");
+    assert.strictEqual(player.inventory.slots[2], "wsw.plain.1");
+
+    say({ type: "use", slot: 0 });
+    say({ type: "use", slot: 0 });
+    now += PLAYER_ATTACK_COOLDOWN_MS - 1;
+    say({ type: "use", slot: 0 });
+    say({ type: "use", slot: 2 });
+    assert.deepStrictEqual(swings, ["wsw.sharp.12"], "too soon, either sword");
+
+    // What was refused does not count as a swing, or this would be too soon.
+    now += 1;
+    say({ type: "use", slot: 2 });
+    say({ type: "use", slot: 0 });
+    assert.deepStrictEqual(swings, ["wsw.sharp.12", "wsw.plain.1"]);
+  });
+
+  it("eats and drinks without waiting for its sword, or the reverse", () => {
+    const region = emptyRegion();
+    const { player, say, chat } = join();
+    let swings = 0;
+    const broadcast = region.broadcast.bind(region);
+    region.broadcast = (event) => {
+      if (event.type === "attack") swings++;
+      broadcast(event);
+    };
+    chat("/giv p1");
+    player.setHealth(10);
+
+    say({ type: "use", slot: 1 });
+    say({ type: "use", slot: 0 });
+    say({ type: "use", slot: 1 });
+    assert.strictEqual(swings, 1, "the food did not hold up the sword");
+    assert.strictEqual(player.health, MAX_HEALTH, "nor the sword the food");
+    assert.deepStrictEqual(carrying(player), ["wsw.sharp.12", "p1"]);
+    say({ type: "use", slot: 1 });
+    assert.deepStrictEqual(carrying(player), ["wsw.sharp.12"]);
+  });
+
+  it("uses any slot where it is, without reordering the others", () => {
+    emptyRegion();
+    const { player, say, chat } = join();
+    for (const code of ["p1", "p2", "wsw.plain.1"]) chat(`/giv ${code}`);
+    const before = ["wsw.sharp.12", "f5", "p1", "p2", "wsw.plain.1"];
+    assert.deepStrictEqual(player.inventory.slots, before);
+
+    say({ type: "use", slot: 4 });
+    assert.deepStrictEqual(player.inventory.slots, before);
+    // The rest close up behind the last of something.
+    say({ type: "use", slot: 2 });
+    assert.deepStrictEqual(player.inventory.slots, [
+      "wsw.sharp.12",
+      "f5",
+      "p2",
+      "wsw.plain.1",
+      null,
+    ]);
   });
 
   it("eats when hurt, and saves the food when not", () => {

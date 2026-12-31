@@ -1,7 +1,11 @@
 import { after, afterEach, beforeEach, describe, it, mock } from "node:test";
 import * as assert from "assert";
 
-import { SOLDIER_WEAPON, TICKLING_FINGERS } from "../src/entities/constants.ts";
+import {
+  PLAYER_ATTACK_COOLDOWN_MS,
+  SOLDIER_WEAPON,
+  TICKLING_FINGERS,
+} from "../src/entities/constants.ts";
 import { Entity } from "../src/entities/entity.ts";
 import { Item } from "../src/entities/item.ts";
 import { MAX_HEALTH, Player } from "../src/entities/player.ts";
@@ -27,6 +31,8 @@ import { EntityType } from "../src/types.ts";
 import { FakeClient } from "./support/fakeClient.ts";
 
 const TICK_MS = 100;
+/** How long a player who has swung waits before the next one counts. */
+const SWING_TICKS = Math.ceil(PLAYER_ATTACK_COOLDOWN_MS / TICK_MS);
 
 /**
  * The spawn region for real, with its own timer stopped, its residents sent
@@ -309,7 +315,8 @@ describe("players among other entities", () => {
     );
     assert.strictEqual(sheep.behavior.current.kind, "fleeing");
 
-    // It has a head start on us now.
+    // It gets a head start on us.
+    tick(SWING_TICKS - 1);
     goTo(sheep.x, sheep.y);
     say({ type: "use", slot: 0 });
     tick();
@@ -350,9 +357,11 @@ describe("players among other entities", () => {
 
     for (let swing = 1; swing <= 4; swing++) {
       assert.ok(!wolf.gone, `dead before swing ${swing}`);
+      // Hurt enough, it runs, and has to be caught up with.
+      goTo(wolf.x, wolf.y);
       say({ type: "use", slot: 0 });
+      tick(SWING_TICKS);
     }
-    tick();
     assert.ok(wolf.gone);
     assert.ok([...region.entities].some((e) => e instanceof Item));
   });
@@ -380,6 +389,7 @@ describe("players among other entities", () => {
       assert.ok(far.vitals.full, `hit one at ${dx * 2},${dy * 2}`);
       region.remove(near);
       region.remove(far);
+      tick(SWING_TICKS - 1);
     }
   });
 
@@ -415,7 +425,7 @@ describe("players among other entities", () => {
     for (let swing = 1; swing <= 8; swing++) {
       assert.ok(!zombie.gone, `died before swing ${swing}`);
       say({ type: "use", slot: 0 });
-      tick();
+      tick(SWING_TICKS);
     }
     assert.ok(zombie.gone);
     assert.ok(![...region.entities].some((e) => e instanceof Item));
@@ -430,7 +440,7 @@ describe("players among other entities", () => {
     goTo(60, 60.5);
 
     say({ type: "use", slot: 0 });
-    tick();
+    tick(SWING_TICKS);
     assert.ok(!chest.gone);
     say({ type: "use", slot: 0 });
     tick();
@@ -460,6 +470,7 @@ describe("players among other entities", () => {
     assert.ok(ofType("sound").some(({ sound }) => sound === "pot_smash"));
     assert.strictEqual(carried(player, "p4"), 1);
 
+    tick(SWING_TICKS - 2);
     goTo(70, 70);
     say({ type: "use", slot: 0 });
     tick();
