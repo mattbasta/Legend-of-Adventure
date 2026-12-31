@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import * as assert from "assert";
 
 import { Player, PLAYER_SPEED } from "../src/entities/player.ts";
+import type { Point } from "../src/geometry.ts";
 import { disposeAllRegions, getRegion } from "../src/regions.ts";
+import type { Heading } from "../src/shared/messages.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
 import { FakeClient } from "./support/fakeClient.ts";
 
@@ -110,5 +112,117 @@ describe("a player between location reports", () => {
     });
     tick(3);
     assertAt(player, 42, 41);
+  });
+});
+
+describe("a player who walks through a portal", () => {
+  const FIELD = "overworld,field:1:0";
+  const DUNGEON = `${FIELD},dungeon:0:0`;
+  const UP: Heading = [0, -1];
+  const DOWN: Heading = [0, 1];
+  const STILL: Heading = [0, 0];
+
+  let now: number;
+  let player: Player;
+  let client: FakeClient;
+
+  beforeEach(() => {
+    now = 1_000_000;
+    mock.method(Date, "now", () => now);
+    client = new FakeClient();
+    player = new Player(client);
+  });
+  afterEach(() => {
+    disposeAllRegions();
+    mock.restoreAll();
+  });
+
+  /** Reports a new course from wherever the server has the player by now. */
+  const head = (velocity: Heading, { x, y }: Point = player) =>
+    client.say({ type: "move", x, y, velocity, direction: UP });
+
+  /** Every region the player gets to over so many ticks. */
+  const crossings = (ticks: number) => {
+    const visited: string[] = [];
+    for (let i = 0; i < ticks; i++) {
+      const { region } = player;
+      now += TICK_MS;
+      player.tick(now, region.view());
+      if (player.region !== region) {
+        visited.push(player.region.id);
+      }
+    }
+    return visited;
+  };
+
+  /** Goes in from `x`, `y`, which has to be on the entrance, and stops. */
+  const enterDungeon = (x: number, y: number) => {
+    client.chat(`/tel ${x} ${y} ${FIELD}`);
+    assert.deepStrictEqual(crossings(1), [DUNGEON]);
+  };
+
+  it("goes into a dungeon once, however long the key is held", () => {
+    client.chat(`/tel 37 77 ${FIELD}`);
+    head(UP);
+    assert.deepStrictEqual(crossings(20), [DUNGEON]);
+  });
+
+  it("comes out of a dungeon once, however long the key is held", () => {
+    enterDungeon(37, 74);
+    head(UP, { x: 12, y: 16 });
+    assert.deepStrictEqual(crossings(20), [FIELD]);
+  });
+
+  it("stays out when that is on the portal itself", () => {
+    // In from the side, and so out at the height they went in at.
+    enterDungeon(36, 72);
+    head(UP, { x: 12, y: 13 });
+    assert.deepStrictEqual(crossings(2), [FIELD]);
+    head(STILL);
+    assert.deepStrictEqual(crossings(10), []);
+  });
+
+  it("is not thrown back for pressing a second key", () => {
+    client.chat(`/tel 37 77 ${FIELD}`);
+    head(UP);
+    assert.deepStrictEqual(crossings(6), [DUNGEON]);
+    head([-1, -1]);
+    assert.deepStrictEqual(crossings(5), []);
+  });
+
+  it("can go back after letting go of the key", () => {
+    client.chat(`/tel 37 77 ${FIELD}`);
+    head(UP);
+    assert.deepStrictEqual(crossings(6), [DUNGEON]);
+    head(STILL);
+    assert.deepStrictEqual(crossings(3), []);
+    head(UP);
+    assert.deepStrictEqual(crossings(5), [FIELD]);
+  });
+
+  it("can go back after walking past the way out and turning around", () => {
+    client.chat(`/tel 37 77 ${FIELD}`);
+    head(UP);
+    assert.deepStrictEqual(crossings(6), [DUNGEON]);
+    head(UP, { x: 13, y: 8 });
+    assert.deepStrictEqual(crossings(1), []);
+    head(DOWN);
+    assert.deepStrictEqual(crossings(5), [FIELD]);
+  });
+
+  it("keeps walking on the other side of a house door", () => {
+    const region = getRegion(WorldType.Overworld, RegionType.Field, 0, 0)!;
+    const door = [...region.terrain.portals].find(({ target }) =>
+      target.startsWith("house"),
+    )!;
+    const house = `${region.id},${door.target}`;
+    client.chat(`/tel ${door.x} ${door.y + 4} ${region.id}`);
+    head(UP);
+    assert.deepStrictEqual(crossings(10), [house]);
+    assert.ok(player.y < door.destY - 1, `stopped at ${player.y}`);
+
+    head(DOWN);
+    assert.deepStrictEqual(crossings(20), [region.id]);
+    assert.ok(player.y > door.y + 4, `stopped at ${player.y}`);
   });
 });

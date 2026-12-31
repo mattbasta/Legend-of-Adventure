@@ -31,6 +31,7 @@ import type {
   Point,
   RegionView,
   SpeciesTraits,
+  Step,
 } from "./types.ts";
 
 export const MAX_HEALTH = 100;
@@ -91,6 +92,11 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   /** Where to come out again, one for each portal gone through. */
   private readonly entrances: Point[] = [];
+  /**
+   * The way we were walking when a portal brought us here. No portal takes us
+   * for as long as this is set: see `settleIn`.
+   */
+  private arrivalCourse: Step | null = null;
   /** The end of whatever effect we are under, if it is going to have one. */
   private effectEnd: TaskId | null = null;
   private currentEffect: string | null = null;
@@ -207,6 +213,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.y = y;
     this.movement.adopt(velocity, direction);
     this.movement.discardElapsed(this.clock());
+    this.settleIn();
     this.broadcastLocation();
   }
 
@@ -379,7 +386,34 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.y = clamp(y, 0, this.region.height);
   }
 
+  /**
+   * Lets portals take us again after one has, once we have stopped or turned
+   * and are clear of them.
+   *
+   * Both ends of a dungeon's portals are walked into going up, and each puts us
+   * right below the other. Whoever has yet to let go of the key would be thrown
+   * straight back.
+   */
+  private settleIn(): void {
+    if (!this.arrivalCourse) {
+      return;
+    }
+    const { velX, velY } = this.movement;
+    const [arrivalX, arrivalY] = this.arrivalCourse;
+    // Sliding along a wall, or pressing another key as well, is no turn.
+    const walkingOn = velX * arrivalX + velY * arrivalY > 0;
+    const onPortal = [...this.region.terrain.portals].some((portal) =>
+      portal.collidingWithEntity(this),
+    );
+    if (!walkingOn && !onPortal) {
+      this.arrivalCourse = null;
+    }
+  }
+
   private checkPortals(): void {
+    if (this.arrivalCourse) {
+      return;
+    }
     for (const portal of this.region.terrain.portals) {
       if (!portal.collidingWithEntity(this)) {
         continue;
@@ -408,6 +442,8 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       }
 
       this.sendToLocation(...getRegionData(target), destination);
+      this.arrivalCourse = [this.movement.velX, this.movement.velY];
+      this.settleIn();
       return;
     }
   }
@@ -453,6 +489,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.x = x;
     this.y = y;
     this.movement.discardElapsed(this.clock());
+    this.arrivalCourse = null;
 
     if (staying) {
       // Not to our viewers, who are told below, after they have forgotten and

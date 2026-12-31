@@ -88,6 +88,9 @@ second and a half. For open ground with nothing else about, use
       and pay no attention to the death waker
 - [ ] Hold a direction through a house door and out again: you keep walking on
       the other side, and are not thrown back through
+- [ ] `/tel 37 77 overworld,field:1:0`, then hold up: you go into the dungeon and
+      on to the wall behind the way out. Let go, walk back down onto it: you are
+      out, and holding on does not take you in again
 
 ## Two players
 
