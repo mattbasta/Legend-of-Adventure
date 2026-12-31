@@ -10,6 +10,7 @@ import entitymovement from "./entitymovement.ts";
 import { removeEntity } from "./entityRemoval.ts";
 import { flightOffset } from "./flight.ts";
 import * as images from "./images.ts";
+import { canDrawLabels, LABEL_CAP_HEIGHT, LABEL_FONT } from "./labelFont.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
 import type { Particle } from "./particles.ts";
@@ -390,28 +391,23 @@ export function drawAll(
       context.globalCompositeOperation = origCO;
     }
 
-    if (entity.nametag) {
-      context.font = "30px VT323";
-      const temp = context.measureText(entity.nametag);
+    if (entity.nametag && canDrawLabels()) {
+      context.font = LABEL_FONT;
+      const width = Math.ceil(context.measureText(entity.nametag).width);
+      // Whole pixels, or the edges of the letters blur.
+      const x = Math.round(entity.width / 2 + destX - width / 2);
+      const y = Math.round(destY) - 20;
       context.fillStyle = "rgba(0, 0, 0, 0.2)";
       context.fillRect(
-        entity.width / 2 + destX - (temp.width + 20) / 2,
-        destY - 10 - 15 - 20,
-        temp.width + 20,
-        15 + 20,
+        x - 10,
+        y - LABEL_CAP_HEIGHT - 8,
+        width + 20,
+        LABEL_CAP_HEIGHT + 18,
       );
       context.fillStyle = "#000";
-      context.fillText(
-        entity.nametag,
-        entity.width / 2 + destX - temp.width / 2 + 2,
-        destY - 10 - 10 + 2,
-      );
+      context.fillText(entity.nametag, x + 2, y + 2);
       context.fillStyle = "#fff";
-      context.fillText(
-        entity.nametag,
-        entity.width / 2 + destX - temp.width / 2,
-        destY - 10 - 10,
-      );
+      context.fillText(entity.nametag, x, y);
     }
 
     if (entity.particles.length) {

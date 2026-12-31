@@ -9,7 +9,7 @@ Object.assign(banner.style, {
   width: "100%",
   textAlign: "center",
   color: "#fff",
-  font: '25px "VT323", Courier, monospace',
+  font: 'bold 32px "Pixel Operator", monospace',
   zIndex: "7",
   pointerEvents: "none",
 });

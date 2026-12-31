@@ -15,8 +15,12 @@ export function showMessage(message: string) {
     chatbox.removeChild(chatbox.childNodes[0]!);
   }
   const p = document.createElement("p");
-  if (message[0] == "/") p.style.color = "#5d6";
-  p.appendChild(sanitizeToFragment(message));
+  // Inline, so that its background is behind the text only, line by line.
+  const text = document.createElement("span");
+  text.className = "text";
+  if (message[0] == "/") text.style.color = "#5d6";
+  text.appendChild(sanitizeToFragment(message));
+  p.appendChild(text);
   chatbox.appendChild(p);
 }
 

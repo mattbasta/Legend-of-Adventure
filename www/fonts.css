@@ -1,0 +1,21 @@
+/*
+ * The game's fonts, for every page. Both are pixel fonts, which are only sharp
+ * at whole multiples of the size they were drawn at. LICENSE.md says where they
+ * are from.
+ */
+
+/* For labels: names, item counts and controls. Drawn at 11px. */
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url(/static/fonts/PixelifySans.woff2) format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* For sentences: chat, and what the game has to say. Drawn at 16px. */
+@font-face {
+  font-family: "Pixel Operator";
+  src: url(/static/fonts/PixelOperator-Bold.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
