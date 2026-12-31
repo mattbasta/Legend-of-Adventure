@@ -401,7 +401,11 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       }
 
       this.log.debug("in contact with portal");
-      const here = { x: this.x, y: this.y };
+      // A tile clear of the portal, or it would take us right back.
+      const doorstep = {
+        x: this.x,
+        y: portal.y + portal.height + this.height + 1,
+      };
       let destination = { x: portal.destX, y: portal.destY };
       let target: string;
 
@@ -411,20 +415,22 @@ export class Player extends Animat implements CheatTarget, ItemUser {
         // own destination has to do.
         const entrance = this.entrances.pop();
         if (entrance) {
-          destination = { x: entrance.x, y: entrance.y + 1 };
+          destination = entrance;
         }
       } else if (portal.target === ".") {
         target = this.region.id;
         this.entrances.pop();
-        this.entrances.push(here);
+        this.entrances.push(doorstep);
       } else {
         target = `${this.region.id},${portal.target}`;
-        this.entrances.push(here);
+        this.entrances.push(doorstep);
       }
 
       const region = getRegionData(target);
       const sound = passageSound(this.region.type, region[1]);
       this.announceSound(sound);
+      // Our client lets go of its keys, but we would walk on until it said so.
+      this.halt();
       this.sendToLocation(...region, destination);
       // For those at the other end. We have only just heard it, and so have
       // our viewers, hence past our own `emit`.
@@ -435,6 +441,12 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   }
 
   // ----- getting about ----------------------------------------------------
+
+  /** Stands still, without telling anybody. */
+  private halt(): void {
+    const { dirX, dirY } = this.movement;
+    this.movement.adopt([0, 0], [dirX, dirY]);
+  }
 
   private sendToLocation(
     parentID: string,
@@ -487,8 +499,8 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
     const arrival = { type: "entityUpdated", origin: LOCAL_EID } as const;
     this.send({ ...arrival, changes: { x, y } });
-    // Our client goes on walking if its keys are down. The others have to be
-    // told whether we do.
+    // Our client goes on walking if we got here on foot and its keys are down.
+    // The others have to be told whether we do.
     this.showViewers({ ...arrival, changes: this.locationUpdate() });
     this.showLevel();
   }
@@ -613,8 +625,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       return "out-of-bounds";
     }
 
-    const { dirX, dirY } = this.movement;
-    this.movement.adopt([0, 0], [dirX, dirY]);
+    this.halt();
     this.enter(target, { x, y });
     return "ok";
   }

@@ -60,7 +60,7 @@ About that client's own player or its connection, so there is no `origin`.
 | `type`         | Other fields | Was                                 | Sent by                              | Read by                                 |
 | -------------- | ------------ | ----------------------------------- | ------------------------------------ | --------------------------------------- |
 | `hello`        | `version`    | `haldo`                             | `Player`, `Spectator`, on connecting | `comm.ts`                               |
-| `leavingLevel` |              | `flv`                               | `Player.enter`                       | `level.ts`                              |
+| `leavingLevel` |              | `flv`                               | `Player.enter`                       | `level.ts`, `timing.ts`                 |
 | `level`        | `level`      | `lev<level json>`                   | `Player`, on arriving                | `level.ts`                              |
 | `inventory`    | `slots`      | `inv` `<slot>:<code>:<count>[\n…]`  | `Player.updateInventory`             | `inventory.ts`, `playerStatsOverlay.ts` |
 | `health`       | `health`     | `hea<health>`                       | `Player.sendHealth`                  | `player.ts`                             |

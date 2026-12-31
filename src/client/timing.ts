@@ -9,9 +9,13 @@ import * as level from "./level.ts";
 import settings from "./settings.ts";
 import { steer, walk } from "./steering.ts";
 
+/** Whether we are on our way over the edge, into the region beside this one. */
+let sliding = false;
+
 // A new player starts in the middle of the first level, which goes unsaid.
 let firstLevel = true;
 level.on("newLevel", (width, height, hitmap) => {
+  sliding = false;
   const avatar = entities.getLocal();
   if (firstLevel) {
     avatar.x = width / 2;
@@ -27,6 +31,13 @@ level.on("newLevel", (width, height, hitmap) => {
 });
 comm.connection.on("disconnected", () => {
   firstLevel = true;
+});
+
+// Coming out of a portal, the way we were going can lead straight back into it.
+// So we stop there, and wherever we did not walk to at all, until a key is
+// pressed anew. Walking off the edge is just walking on.
+comm.messages.on("leavingLevel", () => {
+  if (!sliding) keys.releaseArrows();
 });
 
 /** Two decimals are plenty, and a lot shorter. */
@@ -50,6 +61,7 @@ function updateLocation() {
  */
 function slide(dx: number, dy: number, x: number, y: number) {
   const arrival = { x: rounded(x), y: rounded(y) };
+  sliding = true;
   level.load(level.getX() + dx, level.getY() + dy, arrival);
 }
 
@@ -118,7 +130,8 @@ function tick(ms: number) {
 const loop = runGame({ step: tick, steered: LOCAL_EID });
 
 // There are no frames in a hidden tab, but the server keeps a player going in
-// the direction it last heard of, through walls and all. So stop first.
+// the direction it last heard of, through walls and all. So stop first. A key
+// that is let go of meanwhile is never reported either.
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   keys.releaseArrows();

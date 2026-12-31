@@ -520,7 +520,7 @@ describe("getting from one region to another", () => {
     goTo(exit!.x, exit!.y);
     tick(inside);
     assert.strictEqual(player.region, outside);
-    assert.deepStrictEqual([player.x, player.y], [door.x, door.y + 2.5]);
+    assert.deepStrictEqual([player.x, player.y], [door.x, door.y + 3]);
     // And stays out.
     tick(outside, 3);
     assert.strictEqual(player.region, outside);

@@ -86,8 +86,10 @@ second and a half. For open ground with nothing else about, use
       second and a half
 - [ ] `/tel 14 14 overworld,field:0:0,dungeon:1:1`: the zombies come for you
       and pay no attention to the death waker
-- [ ] Hold a direction through a house door and out again: you keep walking on
-      the other side, and are not thrown back through
+- [ ] Hold a direction through a house door and out again: each time you stop on
+      the other side until you press a key anew, and are not thrown back through
+- [ ] `/tel 37 77 overworld,field:1:0`: the same goes for the dungeon there
+- [ ] Hold a direction off the edge of a field: you keep walking in the next one
 
 ## Two players
 
