@@ -208,6 +208,18 @@ describe("slash commands in a running server", () => {
     assert.ok([...there.entities].some(({ type }) => type === "player"));
   });
 
+  it("/tel refuses a dungeon room that is not there", async () => {
+    const { cheat } = await join();
+    // Left of, above, right of and below any grid there could be.
+    for (const room of ["-9:0", "0:-9", "9:0", "0:9"]) {
+      const region = `overworld,field:1:0,dungeon:${room}`;
+      const messages = await cheat(`/tel 14 14 ${region}`);
+      assert.deepStrictEqual(texts(messages), ["No such region"], room);
+      assert.ok(!has(messages, "leavingLevel"), room);
+    }
+    assert.ok(onlyPlayer());
+  });
+
   it("survives leaving a building that was teleported into", async () => {
     const { cheat } = await join();
     const house = "overworld,field:0:0,house:1:1";
