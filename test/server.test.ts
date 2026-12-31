@@ -1,6 +1,8 @@
 import { once } from "node:events";
+import * as http from "node:http";
 import { connect as connectTcp, type Socket } from "node:net";
-import { describe, it } from "node:test";
+import { text } from "node:stream/consumers";
+import { after, before, describe, it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import * as assert from "assert";
 
@@ -8,7 +10,11 @@ import { WebSocket } from "ws";
 
 import { Player } from "../src/entities/player.ts";
 import { getRegion } from "../src/regions.ts";
-import { limitFrom, startServer } from "../src/server/index.ts";
+import {
+  limitFrom,
+  startServer,
+  type ServerHandle,
+} from "../src/server/index.ts";
 import { CloseCode } from "../src/shared/closeCodes.ts";
 
 async function withServer(
@@ -48,33 +54,114 @@ const connect = async (url: string) => {
   return ws;
 };
 
+describe("HTTP routes", () => {
+  let handle: ServerHandle;
+  before(async () => {
+    handle = await startServer({ port: 0, bundleClient: false });
+  });
+  after(() => handle.shutdown("test"));
+
+  /** Not `fetch`, which asks caches not to answer when we ask for a 304. */
+  const ask = async (
+    method: string,
+    path: string,
+    headers: http.OutgoingHttpHeaders = {},
+  ) => {
+    const { port } = handle;
+    const request = http.request({ port, method, path, headers }).end();
+    const [response] = (await once(request, "response")) as [
+      http.IncomingMessage,
+    ];
+    return {
+      status: response.statusCode,
+      headers: response.headers,
+      body: await text(response),
+    };
+  };
+
+  const ROUTES = [
+    ["/", "text/html; charset=utf-8", /client\.js/],
+    ["/spectate/e1", "text/html; charset=utf-8", /spectate\.js/],
+    ["/sounds.json", "application/json; charset=utf-8", /"bleat\.mp3"/],
+    ["/static/style.css", "text/css; charset=utf-8", /canvas/],
+    ["/static/sounds/bleat.mp3", "audio/mpeg", /./],
+  ] as const;
+
+  for (const [path, type, content] of ROUTES) {
+    it(`serves ${path}`, async () => {
+      const got = await ask("GET", path);
+      assert.strictEqual(got.status, 200);
+      assert.strictEqual(got.headers["content-type"], type);
+      assert.match(got.body, content);
+
+      const head = await ask("HEAD", path);
+      assert.strictEqual(head.status, 200);
+      assert.strictEqual(
+        head.headers["content-length"],
+        got.headers["content-length"],
+      );
+      assert.strictEqual(head.body, "");
+    });
+
+    it(`sends ${path} again only once it has changed`, async () => {
+      const { etag } = (await ask("GET", path)).headers;
+      assert.ok(etag);
+      const same = await ask("GET", path, { "If-None-Match": etag });
+      assert.strictEqual(same.status, 304);
+      assert.strictEqual(same.body, "");
+      const other = await ask("GET", path, { "If-None-Match": '"other"' });
+      assert.strictEqual(other.status, 200);
+    });
+
+    it(`lets nobody write to ${path}`, async () => {
+      for (const method of ["POST", "PUT", "DELETE"]) {
+        const { status, headers } = await ask(method, path);
+        assert.strictEqual(status, 405, method);
+        assert.strictEqual(headers.allow, "HEAD, GET");
+      }
+      const options = await ask("OPTIONS", path);
+      assert.strictEqual(options.status, 200);
+      assert.strictEqual(options.headers.allow, "HEAD, GET");
+    });
+  }
+
+  it("goes by the ETag of a file, not by which is newer", async () => {
+    // As after going back to an older version of the game.
+    const { status } = await ask("GET", "/static/style.css", {
+      "If-None-Match": '"newer"',
+      "If-Modified-Since": new Date(Date.now() + 60_000).toUTCString(),
+    });
+    assert.strictEqual(status, 200);
+  });
+
+  it("has nothing anywhere else", async () => {
+    for (const path of [
+      "/nope",
+      "/index.html",
+      "/spectate",
+      "/spectate/",
+      "/spectate/e1/",
+      "/spectate/e1/e2",
+      "/SPECTATE/e1",
+      "/sounds.json/",
+      "/static/nope",
+      "/staticx",
+      // Only for WebSockets.
+      "/socket",
+    ]) {
+      assert.strictEqual((await ask("GET", path)).status, 404, path);
+    }
+    assert.strictEqual((await ask("POST", "/nope")).status, 404);
+  });
+
+  it("serves no files from outside of www", async () => {
+    for (const path of ["/static/../package.json", "/static/..%2findex.ts"]) {
+      assert.strictEqual((await ask("GET", path)).status, 403, path);
+    }
+  });
+});
+
 describe("server lifecycle", () => {
-  it("serves the client over HTTP", async () => {
-    const handle = await startServer({ port: 0, bundleClient: false });
-    try {
-      const index = await fetch(`http://localhost:${handle.port}/`);
-      assert.strictEqual(index.status, 200);
-      assert.match(index.headers.get("content-type") ?? "", /text\/html/);
-    } finally {
-      await handle.shutdown("test");
-    }
-  });
-
-  it("lists the sounds there are recordings of", async () => {
-    const handle = await startServer({ port: 0, bundleClient: false });
-    try {
-      const url = `http://localhost:${handle.port}`;
-      const files = (await (
-        await fetch(`${url}/sounds.json`)
-      ).json()) as string[];
-      assert.ok(files.includes("bleat.mp3"));
-      const bleat = await fetch(`${url}/static/sounds/bleat.mp3`);
-      assert.strictEqual(bleat.status, 200);
-    } finally {
-      await handle.shutdown("test");
-    }
-  });
-
   it("refuses connections past the player limit", async () => {
     await withServer(2, async (url) => {
       const first = await connect(url);
@@ -134,21 +221,6 @@ describe("server lifecycle", () => {
       // 1001 "Going Away" - a deliberate disconnect, not a network failure.
       assert.strictEqual(code, 1001);
     });
-  });
-
-  it("serves a page for spectators, and nothing below it", async () => {
-    const handle = await startServer({ port: 0, bundleClient: false });
-    try {
-      const url = `http://localhost:${handle.port}/spectate`;
-      const page = await fetch(`${url}/e1`);
-      assert.strictEqual(page.status, 200);
-      assert.match(await page.text(), /spectate\.js/);
-      for (const other of [url, `${url}/`, `${url}/e1/e2`]) {
-        assert.strictEqual((await fetch(other)).status, 404, other);
-      }
-    } finally {
-      await handle.shutdown("test");
-    }
   });
 
   it("counts players and spectators separately", async () => {
