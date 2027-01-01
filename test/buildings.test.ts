@@ -12,7 +12,6 @@ import {
   RoomType,
 } from "../src/terrainGen/buildings/floorPlan.ts";
 import { INTERIORS } from "../src/terrainGen/buildings/interiors.ts";
-import { Region } from "../src/regions.ts";
 
 const SIZE = 52;
 const CELLS = [...Array(GRID * GRID).keys()];
@@ -71,9 +70,8 @@ describe("building windows", () => {
           parentID: `${WorldType.Overworld},${RegionType.Field}:${n}:0`,
           x: n,
           y: 0,
-          isTown: () => false,
-          isDungeonEntrance: () => false,
-        } as unknown as Region);
+          instance: null,
+        });
 
         const rooms = terrain.areas.filter(isRoom);
         const bare: string[] = [];

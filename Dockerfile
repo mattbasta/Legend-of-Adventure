@@ -25,8 +25,6 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --omit=dev --prefer-offline --registry="$NPM_REGISTRY"
 COPY index.ts ./
 COPY src ./src
-# Tileset data read by src/terrainGen/featureTiles.ts at startup.
-COPY resources/tilesets ./resources/tilesets
 COPY --from=client /app/www ./www
 
 ENV NODE_ENV=production \

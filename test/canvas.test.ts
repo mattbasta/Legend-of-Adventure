@@ -9,6 +9,8 @@ import {
   rows,
   type Canvas,
 } from "../src/terrainGen/canvas.ts";
+import * as rng from "../src/rng.ts";
+import { EntityType } from "../src/types.ts";
 
 // Tiles 1 and 2 can be walked on, and nothing else.
 const TABLE = { walkable: [1, 2] };
@@ -248,6 +250,110 @@ describe("a canvas", () => {
   });
 });
 
+describe("who is on a canvas", () => {
+  it("is kept in the region's coordinates, with what they hold", () => {
+    const { entities } = drawn(10, 10, (canvas) => {
+      const room = canvas.child(2, 3, 6, 6);
+      room.addEntity(EntityType.sheep, 1.5, 2.25);
+      room
+        .child(1, 1, 2, 2)
+        .addEntity(EntityType.chest, 0, 0.75, { holds: ["f1", "p2"] });
+      room.addEntity(EntityType.pot, 5, 6, {
+        variant: 2,
+        hides: { ambush: EntityType.soldier },
+      });
+    });
+    assert.deepStrictEqual(entities, [
+      { type: EntityType.sheep, x: 3.5, y: 5.25 },
+      { type: EntityType.chest, x: 3, y: 4.75, holds: ["f1", "p2"] },
+      {
+        type: EntityType.pot,
+        x: 7,
+        y: 9,
+        variant: 2,
+        hides: { ambush: EntityType.soldier },
+      },
+    ]);
+  });
+
+  it("cannot be put off the canvas", () => {
+    drawn(10, 10, (canvas) => {
+      const room = canvas.child(2, 2, 4, 4);
+      room.addEntity(EntityType.sheep, 0, 0);
+      room.addEntity(EntityType.sheep, 4, 4);
+      for (const [x, y] of [
+        [-0.5, 1],
+        [1, -0.5],
+        [4.5, 1],
+        [1, 4.5],
+        [NaN, 1],
+      ] as const) {
+        assert.throws(() => room.addEntity(EntityType.sheep, x, y), RangeError);
+      }
+    });
+  });
+
+  it("says whether a body fits: on the canvas, and out of the walls", () => {
+    drawn(6, 6, (canvas) => {
+      canvas.fill(1);
+      canvas.set(3, 2, 9);
+      // The bottom of a body is its y, so one at 1 is in the top row.
+      assert.ok(canvas.fits(0, 1));
+      assert.ok(canvas.fits(5, 6));
+      assert.ok(!canvas.fits(0, 0.5), "sticks out of the top");
+      assert.ok(!canvas.fits(5.5, 3), "sticks out of the right");
+      assert.ok(!canvas.fits(-0.1, 3));
+      assert.ok(!canvas.fits(2, 6.1));
+
+      assert.ok(!canvas.fits(3, 3), "in the wall");
+      assert.ok(!canvas.fits(2.5, 3.5), "a corner in the wall");
+      assert.ok(canvas.fits(2, 3), "right beside the wall");
+      assert.ok(canvas.fits(3, 4), "right below the wall");
+      assert.ok(canvas.fits(2.5, 3.5, { width: 0.5, height: 0.5 }));
+
+      const room = canvas.child(1, 1, 3, 3);
+      assert.ok(room.fits(0, 1));
+      assert.ok(!room.fits(2, 2), "the wall, in the room's coordinates");
+      assert.ok(!room.fits(2.5, 3), "sticks out of the room");
+    });
+  });
+
+  it("puts a creature somewhere that it fits", () => {
+    const r = new rng.MT(7);
+    const { entities } = drawn(12, 12, (canvas) => {
+      canvas.fill(1);
+      canvas.child(4, 0, 2, 12).fill(9);
+      const room = canvas.child(6, 2, 5, 5);
+      room.set(2, 2, 9);
+      for (let i = 0; i < 200; i++) {
+        const { x, y } = room.addEntityAnywhere(EntityType.zombie, r);
+        assert.ok(room.fits(x, y), `${x}, ${y}`);
+      }
+    });
+    assert.strictEqual(entities.length, 200);
+    for (const { type, x, y } of entities) {
+      assert.strictEqual(type, EntityType.zombie);
+      assert.ok(x >= 6 && x <= 10 && y >= 3 && y <= 7, `${x}, ${y}`);
+    }
+    // All over the room and not in one spot, but for along the bottom.
+    const cells = new Set(
+      entities.map(({ x, y }) => `${Math.floor(x)},${Math.floor(y - 0.5)}`),
+    );
+    assert.ok(cells.size >= 10, `${cells.size} cells`);
+    assert.ok(entities.every(({ y }) => y < 6));
+  });
+
+  it("gives up where there is no room for one", () => {
+    drawn(6, 6, (canvas) => {
+      canvas.fill(9);
+      assert.throws(
+        () => canvas.addEntityAnywhere(EntityType.zombie, new rng.MT(1)),
+        /nowhere/,
+      );
+    });
+  });
+});
+
 describe("a drawing", () => {
   it("has a wall wherever the tile is not one to walk on", () => {
     const drawing = drawn(3, 2, (canvas) => {
@@ -262,6 +368,29 @@ describe("a drawing", () => {
       [false, true, false],
       [true, true, false],
     ]);
+  });
+
+  it("has a wall where a canvas was blocked, whatever is drawn there", () => {
+    const solid = (drawing: Drawing) =>
+      [0, 1, 2].map((x) => drawing.isSolid(x, 0));
+    const drawing = drawn(3, 1, (canvas) => {
+      canvas.fill(1);
+      const middle = canvas.child(1, 0, 1, 1);
+      assert.strictEqual(middle.isSolid(0, 0), false);
+      middle.block();
+      assert.strictEqual(middle.isSolid(0, 0), true);
+      assert.strictEqual(canvas.isFree(1, 0), false);
+      // Drawing over it does not open it again.
+      canvas.fill(2);
+    });
+    assert.deepStrictEqual(solid(drawing), [false, true, false]);
+
+    drawing.canvas.child(0, 0, 2, 1).unblock();
+    assert.deepStrictEqual(solid(drawing), [false, false, false]);
+    // Unblocking leaves a wall that is a wall by its tile.
+    drawing.canvas.set(0, 0, 9);
+    drawing.canvas.unblock();
+    assert.deepStrictEqual(solid(drawing), [true, false, false]);
   });
 
   it("can be made over tiles that are already there", () => {

@@ -6,6 +6,8 @@
 // where on the region it is, and none can draw outside what it was given.
 
 import type { Point } from "../geometry.ts";
+import type { RNG } from "../rng.ts";
+import { EntityType } from "../types.ts";
 import { Portal } from "./portal.ts";
 
 /** A tile's number in its tileset. */
@@ -128,6 +130,48 @@ export interface Area {
   height: number;
 }
 
+/** What is put in a chest: the code of each item, oldest first. */
+export interface ChestContents {
+  holds: string[];
+}
+
+/** Which of the pots it looks like, and what falls or jumps out of it. */
+export interface PotContents {
+  variant: number;
+  /** An item's code, or who jumps out. Null for a pot with nothing in it. */
+  hides: { item: string } | { ambush: EntityType } | null;
+}
+
+/** Whoever needs no more said about them than what they are. */
+export type Creature = Exclude<
+  EntityType,
+  typeof EntityType.player | typeof EntityType.chest | typeof EntityType.pot
+>;
+
+/**
+ * Someone or something that is in a region from the start, in the region's
+ * coordinates. As for every entity, `x` is the left of its body and `y` the
+ * bottom.
+ */
+export type AddedEntity = Point &
+  (
+    | { type: Creature }
+    | ({ type: typeof EntityType.chest } & ChestContents)
+    | ({ type: typeof EntityType.pot } & PotContents)
+  );
+
+/** How big a body is taken to be when looking for somewhere to put it. */
+const BODY = { width: 1, height: 1 };
+
+/** How often to look for somewhere that fits before giving up. */
+const TRIES = 10_000;
+
+/**
+ * How far inside its body a corner is tested, so that one standing right
+ * against a wall is not taken to be in it. The hitmap does the same.
+ */
+const INSIDE = 0.00001;
+
 /**
  * A region as it is being drawn: its tiles, and what was declared on its
  * canvases along the way. Where the walls are is not drawn. It follows from
@@ -141,11 +185,15 @@ export class Drawing {
   readonly portals: Portal[] = [];
   /** Every child canvas that was given a label. */
   readonly areas: Area[] = [];
+  /** Who and what is there from the start, in the order they were added. */
+  readonly entities: AddedEntity[] = [];
   /** The whole of it. */
   readonly canvas: Canvas;
 
   /** The cells nothing may be put on, whatever their tile. */
   readonly reserved: Uint8Array;
+  /** The cells that are a wall, whatever their tile. */
+  readonly blocked: Uint8Array;
   readonly walkable: ReadonlySet<Tile>;
 
   constructor(
@@ -161,13 +209,15 @@ export class Drawing {
     this.height = height;
     this.tiles = tiles;
     this.reserved = new Uint8Array(width * height);
+    this.blocked = new Uint8Array(width * height);
     this.walkable = new Set(table.walkable);
     this.canvas = new Canvas(this, 0, 0, width, height);
   }
 
   /** Whether there is a wall here, x and y being the region's own. */
   isSolid(x: number, y: number): boolean {
-    return !this.walkable.has(this.tiles[y * this.width + x]!);
+    const index = y * this.width + x;
+    return this.blocked[index] === 1 || !this.walkable.has(this.tiles[index]!);
   }
 }
 
@@ -316,11 +366,16 @@ export class Canvas {
     return this.inset(insets, label);
   }
 
-  /** Whether something could be put here: walkable, and not spoken for. */
-  isFree(x: number, y: number): boolean {
+  /** Whether there is a wall here. */
+  isSolid(x: number, y: number): boolean {
     const index = this.#index(x, y);
-    const { walkable, tiles, reserved } = this.#drawing;
-    return walkable.has(tiles[index]!) && !reserved[index];
+    const { width } = this.#drawing;
+    return this.#drawing.isSolid(index % width, Math.floor(index / width));
+  }
+
+  /** Whether something could be put here: no wall, and not spoken for. */
+  isFree(x: number, y: number): boolean {
+    return !this.isSolid(x, y) && !this.#drawing.reserved[this.#index(x, y)];
   }
 
   /** Every free cell, row after row. */
@@ -338,11 +393,20 @@ export class Canvas {
 
   /** Nothing may be put on this canvas: it is the way through a door, say. */
   reserve(): void {
-    for (let y = 0; y < this.height; y++) {
-      for (let x = 0; x < this.width; x++) {
-        this.#drawing.reserved[this.#index(x, y)] = 1;
-      }
-    }
+    this.#mark(this.#drawing.reserved, 1);
+  }
+
+  /**
+   * All of this canvas is a wall, whatever is drawn on it now or later: the
+   * grass between two headstones, which nobody can squeeze through.
+   */
+  block(): void {
+    this.#mark(this.#drawing.blocked, 1);
+  }
+
+  /** Where the walls are on this canvas is up to its tiles again. */
+  unblock(): void {
+    this.#mark(this.#drawing.blocked, 0);
   }
 
   /**
@@ -362,6 +426,106 @@ export class Canvas {
         arriveAt.y,
       ),
     );
+  }
+
+  /**
+   * Puts someone or something on this canvas, to be there when the region
+   * is. `x` is the left of its body and `y` the bottom, and neither has to be
+   * a whole number. Throws if that is not on this canvas.
+   */
+  addEntity(type: Creature, x: number, y: number): void;
+  addEntity(
+    type: typeof EntityType.chest,
+    x: number,
+    y: number,
+    contents: ChestContents,
+  ): void;
+  addEntity(
+    type: typeof EntityType.pot,
+    x: number,
+    y: number,
+    contents: PotContents,
+  ): void;
+  addEntity(
+    type: Exclude<EntityType, typeof EntityType.player>,
+    x: number,
+    y: number,
+    contents?: ChestContents | PotContents,
+  ): void {
+    if (!(x >= 0 && x <= this.width && y >= 0 && y <= this.height)) {
+      throw new RangeError(
+        `${type} at ${x}, ${y} is off a canvas ${this.width} by ${this.height}`,
+      );
+    }
+    // The overloads say which contents go with which type.
+    this.#drawing.entities.push({
+      type,
+      x: this.#left + x,
+      y: this.#top + y,
+      ...contents,
+    } as AddedEntity);
+  }
+
+  /**
+   * Whether a body with its left at `x` and its bottom at `y` would be wholly
+   * on this canvas with none of its corners in a wall.
+   */
+  fits(x: number, y: number, { width, height } = BODY): boolean {
+    return this.#fits(this.#left + x, this.#top + y, width, height);
+  }
+
+  /**
+   * Puts a creature somewhere on this canvas that it fits, and returns where.
+   * Two can end up in the same place. Throws if nowhere was found.
+   *
+   * Nobody is put along the bottom of the canvas. The place is rolled as if
+   * `y` were the top of a body and tested with it as the bottom, which is how
+   * regions have always been filled, and who is where depends on it.
+   */
+  addEntityAnywhere(type: Creature, r: RNG, body = BODY): Point {
+    for (let tries = 0; tries < TRIES; tries++) {
+      const x = r.uniform() * (this.width - body.width);
+      const y = r.uniform() * (this.height - body.height);
+      // Worked out as the region's coordinates only once, so that what is
+      // tested is what is kept to the last bit.
+      const left = this.#left + x;
+      const bottom = this.#top + y;
+      if (this.#fits(left, bottom, body.width, body.height)) {
+        this.#drawing.entities.push({ type, x: left, y: bottom });
+        return { x: left - this.#left, y: bottom - this.#top };
+      }
+    }
+    throw new Error(`nowhere on this canvas for a ${type}`);
+  }
+
+  /** `fits`, with `left` and `bottom` in the region's coordinates. */
+  #fits(left: number, bottom: number, width: number, height: number) {
+    if (
+      left < this.#left ||
+      bottom - height < this.#top ||
+      left > this.#left + this.width - width ||
+      bottom > this.#top + this.height
+    ) {
+      return false;
+    }
+    const solid = (x: number, y: number) =>
+      this.#drawing.isSolid(Math.trunc(x), Math.trunc(y));
+    const right = left + width - INSIDE;
+    const top = bottom - height + INSIDE;
+    return !(
+      solid(left, bottom - INSIDE) ||
+      solid(left, top) ||
+      solid(right, bottom - INSIDE) ||
+      solid(right, top)
+    );
+  }
+
+  #mark(cells: Uint8Array, as: 0 | 1): void {
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        cells[this.#index(x, y)] = as;
+      }
+    }
   }
 
   #index(x: number, y: number): number {

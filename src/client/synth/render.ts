@@ -5,6 +5,7 @@ import {
   settingOf,
   type Tweak,
   TWEAK_NAMES,
+  VOWELS,
 } from "./patch.ts";
 
 const TAU = Math.PI * 2;
@@ -15,6 +16,31 @@ const MAX_SECONDS = 5;
 const CUT_SECONDS = 0.01;
 /** Samples between two looks at where a sliding filter has got to. */
 const FILTER_STEP = 16;
+
+/**
+ * What tells one vowel from another: the three pitches at which a mouth of that
+ * shape resonates, in hertz. These are the averages for men that Peterson and
+ * Barney measured in 1952.
+ */
+const FORMANTS: Record<
+  (typeof VOWELS)[number],
+  readonly [first: number, second: number, third: number]
+> = {
+  oo: [300, 870, 2240],
+  oh: [570, 840, 2410],
+  ah: [730, 1090, 2440],
+  eh: [530, 1840, 2480],
+  ee: [270, 2290, 3010],
+};
+/**
+ * How wide each of the three is, in hertz, and how loud. They take turns in sign,
+ * or they would cancel each other out in between.
+ */
+const FORMANT_SHAPES = [
+  { width: 90, level: 2.2 },
+  { width: 120, level: -1.5 },
+  { width: 180, level: 0.8 },
+];
 
 /** Somewhere within how far a patch may vary, and different each time. */
 export function chance(vary: Tweak = {}): Tweak {
@@ -28,6 +54,73 @@ export function chance(vary: Tweak = {}): Tweak {
 
 const octaves = (n: number) => 2 ** n;
 const semitones = (n: number) => 2 ** (n / 12);
+
+/** One of the three pitches of a vowel, or of something between two of them. */
+function formant(vowel: number, which: number): number {
+  const at = Math.min(Math.max(vowel, 0), VOWELS.length - 1);
+  const before = Math.min(Math.floor(at), VOWELS.length - 2);
+  const from = FORMANTS[VOWELS[before]!][which]!;
+  const to = FORMANTS[VOWELS[before + 1]!][which]!;
+  return from * (to / from) ** (at - before);
+}
+
+/** A state variable filter, which stays stable whatever it is set to. */
+class Filter {
+  /** What is below the cutoff. */
+  low = 0;
+  /** What is around it: the less damping, the more and the narrower. */
+  band = 0;
+  private lowState = 0;
+  private bandState = 0;
+  private a1 = 0;
+  private a2 = 0;
+  private a3 = 0;
+
+  /** Takes the cutoff in turns per sample. */
+  tune(cutoff: number, damping: number): void {
+    const g = Math.tan(Math.PI * Math.min(Math.max(cutoff, 0.0005), 0.45));
+    this.a1 = 1 / (1 + g * (g + damping));
+    this.a2 = g * this.a1;
+    this.a3 = g * this.a2;
+  }
+
+  run(sample: number): void {
+    const rest = sample - this.lowState;
+    this.band = this.a1 * this.bandState + this.a2 * rest;
+    this.low = this.lowState + this.a2 * this.bandState + this.a3 * rest;
+    this.bandState = 2 * this.band - this.bandState;
+    this.lowState = 2 * this.low - this.lowState;
+  }
+}
+
+/** Three filters side by side, which let through what makes up a vowel. */
+class Mouth {
+  private readonly formants = FORMANT_SHAPES.map(({ width, level }) => ({
+    filter: new Filter(),
+    width,
+    level,
+    gain: 0,
+  }));
+
+  /** `size` is in turns per sample for each hertz of the vowels. */
+  shape(vowel: number, size: number): void {
+    this.formants.forEach((each, i) => {
+      const pitch = formant(vowel, i);
+      const damping = each.width / pitch;
+      each.filter.tune(pitch * size, damping);
+      each.gain = each.level * damping;
+    });
+  }
+
+  run(sample: number): number {
+    let sum = 0;
+    for (const { filter, gain } of this.formants) {
+      filter.run(sample);
+      sum += filter.band * gain;
+    }
+    return sum;
+  }
+}
 
 /** The numbers of a layer once a tweak has been at them, in samples. */
 function prepare(layer: Layer, tweak: Tweak, sampleRate: number) {
@@ -47,6 +140,7 @@ function prepare(layer: Layer, tweak: Tweak, sampleRate: number) {
     start: Math.round(get("at") * stretch),
     every: Math.round(get("every") * stretch),
     times: Math.round(get("times")),
+    uneven: get("uneven"),
     length: Math.ceil(attack + hold + decay),
     attack,
     hold,
@@ -61,6 +155,10 @@ function prepare(layer: Layer, tweak: Tweak, sampleRate: number) {
     wobble: get("wobble") / 12,
     wobbleTurn: (TAU * get("wobbleRate")) / sampleRate,
     width: get("width"),
+    mouth: get("mouth"),
+    vowel: get("vowel"),
+    vowelSlide: get("vowelSlide"),
+    mouthSize: bright / get("throat") / sampleRate,
     low: isLowOff ? null : (low * bright) / sampleRate,
     lowSlide: get("lowSlide"),
     damping: 2 - 2 * get("resonance"),
@@ -75,21 +173,30 @@ type Prepared = ReturnType<typeof prepare>;
 
 const noise = () => Math.random() * 2 - 1;
 
+/** When a layer sounds, in samples, and how many times higher than it says. */
+function repeats({ start, every, times, uneven }: Prepared) {
+  return Array.from({ length: times }, (_, i) => ({
+    start: Math.round(start + (i + Math.random() * uneven) * every),
+    higher: octaves(noise() * uneven),
+  }));
+}
+
 /** Adds a layer to `out`, from sample `start`, once. */
-function addLayer(out: Float32Array, start: number, layer: Prepared) {
-  const { wave, attack, hold, decay, length, damping, high, grit } = layer;
+function addLayer(
+  out: Float32Array,
+  start: number,
+  higher: number,
+  layer: Prepared,
+) {
+  const { wave, attack, hold, decay, length, high, grit } = layer;
   const end = Math.min(length, out.length - start);
   const slide = semitones(layer.slide / length);
   const top = hold ? 1 + layer.punch : 1;
-  let turn = layer.pitch;
+  let turn = layer.pitch * higher;
   let phase = 0;
   let held = noise();
-  // A state variable filter, which stays stable whatever it is set to.
-  let a1 = 0;
-  let a2 = 0;
-  let a3 = 0;
-  let band = 0;
-  let low = 0;
+  const mouth = layer.mouth ? new Mouth() : null;
+  const low = layer.low === null ? null : new Filter();
   let highIn = 0;
   let highOut = 0;
 
@@ -123,20 +230,15 @@ function addLayer(out: Float32Array, start: number, layer: Prepared) {
     }
     if (grit) sample += (noise() - sample) * grit;
 
-    if (layer.low !== null) {
-      if (i % FILTER_STEP === 0) {
-        const cutoff = layer.low * octaves((layer.lowSlide * i) / length);
-        const g = Math.tan(Math.PI * Math.min(Math.max(cutoff, 0.0005), 0.45));
-        a1 = 1 / (1 + g * (g + damping));
-        a2 = g * a1;
-        a3 = g * a2;
-      }
-      const rest = sample - low;
-      const newBand = a1 * band + a2 * rest;
-      const newLow = low + a2 * band + a3 * rest;
-      band = 2 * newBand - band;
-      low = 2 * newLow - low;
-      sample = newLow;
+    if (i % FILTER_STEP === 0) {
+      const progress = i / length;
+      mouth?.shape(layer.vowel + layer.vowelSlide * progress, layer.mouthSize);
+      low?.tune(layer.low! * octaves(layer.lowSlide * progress), layer.damping);
+    }
+    if (mouth) sample += (mouth.run(sample) - sample) * layer.mouth;
+    if (low) {
+      low.run(sample);
+      sample = low.low;
     }
     if (high !== null) {
       highOut = high * (highOut + sample - highIn);
@@ -157,26 +259,24 @@ function addLayer(out: Float32Array, start: number, layer: Prepared) {
 }
 
 /**
- * Makes the samples of a sound, with nothing beyond -1 to 1. Noise is different
- * every time; `tweak` is for everything else that is to be.
+ * Makes the samples of a sound, with nothing beyond -1 to 1. Noise and uneven
+ * repeats are different every time; `tweak` is for everything else that is to be.
  */
 export function render(
   patch: Patch,
   tweak: Tweak,
   sampleRate: number,
 ): Float32Array<ArrayBuffer> {
-  const layers = patch.layers.map((layer) => prepare(layer, tweak, sampleRate));
+  const parts = patch.layers.flatMap((each) => {
+    const layer = prepare(each, tweak, sampleRate);
+    return repeats(layer).map((repeat) => ({ ...repeat, layer }));
+  });
   const wanted = Math.max(
-    ...layers.map(
-      ({ start, times, every, length }) => start + (times - 1) * every + length,
-    ),
+    ...parts.map(({ start, layer }) => start + layer.length),
   );
   const out = new Float32Array(Math.min(wanted, MAX_SECONDS * sampleRate));
-  for (const layer of layers) {
-    for (let time = 0; time < layer.times; time++) {
-      const start = layer.start + time * layer.every;
-      if (start < out.length) addLayer(out, start, layer);
-    }
+  for (const { start, higher, layer } of parts) {
+    if (start < out.length) addLayer(out, start, higher, layer);
   }
 
   if (out.length < wanted) {

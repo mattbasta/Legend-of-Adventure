@@ -1,7 +1,7 @@
 import { afterEach, describe, it } from "node:test";
 import * as assert from "assert";
 
-import { disposeAllRegions, getRegion, Region } from "../src/regions.ts";
+import { disposeAllRegions, getRegion } from "../src/regions.ts";
 import { Terrain } from "../src/terrain.ts";
 import { RegionType } from "../src/terrainGen/constants.ts";
 import {
@@ -36,9 +36,8 @@ function draw(parentID: string, x: number, y: number) {
     parentID,
     x,
     y,
-    isTown: () => false,
-    isDungeonEntrance: () => false,
-  } as unknown as Region);
+    instance: null,
+  });
 }
 
 /**

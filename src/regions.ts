@@ -1,4 +1,3 @@
-import { WEAPON_RAW_PREFIXES } from "./entities/constants.ts";
 import type { Entity } from "./entities/entity.ts";
 import { Chest } from "./entities/props/chest.ts";
 import { Pot } from "./entities/props/pot.ts";
@@ -13,17 +12,11 @@ import type { RegionEvent } from "./events.ts";
 import { type Body, distanceBetween, middleOf } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
 import type { LevelData, OfType, RegionMessage } from "./shared/messages.ts";
-import {
-  getCoordOption,
-  getCoordRNG,
-  getNameRNG,
-  getTileset,
-  type Hitmap,
-  Terrain,
-} from "./terrain.ts";
+import { getNameRNG, getTileset, type Hitmap, Terrain } from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import { isInDungeon } from "./terrainGen/dungeons/index.ts";
-import { INTERIORS } from "./terrainGen/buildings/interiors.ts";
+import { isDungeonEntrance } from "./terrainGen/fields/dungeonEntrance.ts";
+import type { AddedEntity } from "./terrainGen/canvas.ts";
 import { EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
 
@@ -42,26 +35,7 @@ const DEFAULT_REGION_DATA: RegionData = [
   0,
   null,
 ];
-const ODDS_DUNGEON = 14;
-const ODDS_TOWN = 9;
 const CLEANUP_TTL = 60 * 1000;
-
-export const MAX_ENTITIES_PER_FIELD = 5;
-export const MAX_ENTITIES_PER_DUNGEON = 4;
-export const MAX_SOLDIERS_PER_TOWN = 3;
-export const MIN_SOLDIERS_PER_TOWN = 1;
-export const SOLDIER_IN_HOUSE_ODDS = 2;
-export const TRADER_IN_HOUSE_ODDS = 4;
-export const WOLF_ODDS = 4;
-export const DEATH_WAKER_ODDS = 4;
-
-export const MAX_ITEMS_PER_SHOP_CHEST = 10;
-export const MIN_ITEMS_PER_SHOP_CHEST = 1;
-export const ODDS_SHOP_CHEST_EMPTY = 2; // out of 10
-export const ODDS_SHOP_CHEST_POTION = 2; // out of 10
-export const ODDS_SHOP_CHEST_SWORD = 2; // out of 10
-export const ODDS_SHOP_CHEST_GUARD = 1; // out of 10
-export const SHOP_CHEST_SWORD_MAX_LEV = 10;
 
 export const TICK_INTERVAL = 100;
 
@@ -141,7 +115,9 @@ export class Region implements EntityHost {
 
     this.terrain = new Terrain(this);
 
-    this.populateEntities();
+    for (const drawn of this.terrain.entities) {
+      this.addDrawn(drawn);
+    }
 
     this.ticker = setInterval(this.tick, TICK_INTERVAL);
   }
@@ -315,177 +291,34 @@ export class Region implements EntityHost {
     return ent.eid;
   }
 
-  // ----- population -------------------------------------------------------
-
-  isDungeonEntrance() {
-    if (
-      this.parentID !== WorldType.Overworld &&
-      this.parentID !== WorldType.Ether
-    ) {
-      return false;
-    }
-
-    return isDungeonPos(this.x, this.y);
-  }
-  isTown() {
-    if (
-      this.parentID !== WorldType.Overworld &&
-      this.parentID !== WorldType.Ether &&
-      this.type !== RegionType.Field
-    ) {
-      return false;
-    }
-
-    return isTownPos(this.x, this.y);
-  }
-  populateEntities() {
-    const rng = getCoordRNG(this.x, this.y, this.instance);
-
-    const placeEntity = (entType: EntityType) => {
-      const entW = 1;
-      const entH = 1;
-      while (true) {
-        const x = rng.uniform() * (this.terrain.width - 2 - entW) + 1;
-        const y = rng.uniform() * (this.terrain.height - 2 - entH) + 1;
-        if (!this.terrain.hitmap.fits(x, y, entW, entH)) {
-          continue;
+  /**
+   * Brings to life someone or something that the terrain was drawn with.
+   * What they are and where was for the generator to say.
+   */
+  private addDrawn(drawn: AddedEntity) {
+    switch (drawn.type) {
+      case EntityType.chest: {
+        const chest = new Chest(this);
+        chest.x = drawn.x;
+        chest.y = drawn.y;
+        for (const code of drawn.holds) {
+          chest.give(code);
         }
-        this.spawn(entType, x, y);
+        this.add(chest);
         break;
       }
-    };
-
-    switch (this.type) {
-      case RegionType.Field:
-        this.populateFieldEntities(rng, placeEntity);
-        break;
-
-      case RegionType.Shop:
-        // Shops historically fell through into the House case, spawning two
-        // extra homelies before the shared House population logic.
-        placeEntity(EntityType.homely);
-        placeEntity(EntityType.homely);
-        placeEntity(EntityType.homely);
-        placeEntity(EntityType.homely);
-        this.populateHouseEntities(rng, placeEntity);
-        break;
-
-      case RegionType.House:
-        placeEntity(EntityType.homely);
-        placeEntity(EntityType.homely);
-        this.populateHouseEntities(rng, placeEntity);
-        break;
-
-      case RegionType.Dungeon:
-        this.populateDungeonEntities(rng, placeEntity);
-        break;
-    }
-  }
-
-  populateFieldEntities(rng: RNG, placeEntity: (type: EntityType) => void) {
-    const entCount = rng.uniform() * MAX_ENTITIES_PER_FIELD;
-    for (let i = 0; i < entCount; i++) {
-      placeEntity(i % WOLF_ODDS === 0 ? EntityType.wolf : EntityType.sheep);
-    }
-
-    if (this.isTown()) {
-      const soldierCount = rng.range(
-        MIN_SOLDIERS_PER_TOWN,
-        MAX_SOLDIERS_PER_TOWN,
-      );
-      for (let i = 0; i < soldierCount; i++) {
-        placeEntity(EntityType.soldier);
-      }
-
-      placeEntity(EntityType.bully);
-      placeEntity(EntityType.child);
-      placeEntity(EntityType.child);
-      placeEntity(EntityType.child);
-
-      placeEntity(EntityType.trader);
-    }
-  }
-
-  populateHouseEntities(rng: RNG, placeEntity: (type: EntityType) => void) {
-    if (rng.range(0, SOLDIER_IN_HOUSE_ODDS) === 0) {
-      placeEntity(EntityType.soldier);
-    }
-    if (rng.range(0, TRADER_IN_HOUSE_ODDS) === 0) {
-      placeEntity(EntityType.trader);
-    }
-
-    const totalTiles = this.terrain.tiles.length;
-
-    for (let i = 0; i < totalTiles; i++) {
-      const tile = this.terrain.tiles[i];
-      const x = i % this.terrain.width;
-      const y = Math.floor(i / this.terrain.width);
-      if (tile === INTERIORS.chest) {
-        this.placeChestShop(x, y + 0.75, rng);
-      } else if (tile === INTERIORS.pot) {
-        this.placePotShop(x, y + 1, rng);
-      }
-    }
-  }
-
-  populateDungeonEntities(rng: RNG, placeEntity: (type: EntityType) => void) {
-    const entCount = rng.range(0, MAX_ENTITIES_PER_DUNGEON);
-    for (let i = 0; i < entCount; i++) {
-      placeEntity(
-        i % DEATH_WAKER_ODDS === 0 ? EntityType.deathWaker : EntityType.zombie,
-      );
-    }
-  }
-
-  placeChestShop(x: number, y: number, rng: RNG) {
-    const chest = new Chest(this);
-    chest.x = x;
-    chest.y = y;
-
-    const items = rng.range(MIN_ITEMS_PER_SHOP_CHEST, MAX_ITEMS_PER_SHOP_CHEST);
-    for (let i = 0; i < items; i++) {
-      let code;
-      if (rng.range(0, 10) < ODDS_SHOP_CHEST_SWORD) {
-        code = `wsw.${
-          WEAPON_RAW_PREFIXES[rng.range(0, WEAPON_RAW_PREFIXES.length - 1)]
-        }.${rng.range(1, SHOP_CHEST_SWORD_MAX_LEV)}`;
-      } else {
-        if (rng.range(0, 10) < ODDS_SHOP_CHEST_POTION) {
-          code = `p${rng.range(0, 10)}`;
-        } else {
-          code = `f${rng.range(0, 9)}`;
+      case EntityType.pot: {
+        const pot = new Pot(this, drawn.variant);
+        pot.x = drawn.x;
+        pot.y = drawn.y;
+        if (drawn.hides) {
+          pot.hide(drawn.hides);
         }
+        this.add(pot);
+        break;
       }
-      chest.give(code);
-    }
-    this.add(chest);
-  }
-  placePotShop(x: number, y: number, rng: RNG) {
-    const pot = new Pot(this, rng.range(0, 3));
-    pot.x = x;
-    // The offset is where shop pots have stood since the start of this port.
-    pot.y = y + 0.25;
-    this.fillPot(pot, rng);
-    this.add(pot);
-  }
-  private fillPot(pot: Pot, rng: RNG) {
-    if (rng.range(0, 10) < ODDS_SHOP_CHEST_EMPTY) {
-      return;
-    } else if (rng.range(0, 10) < ODDS_SHOP_CHEST_GUARD) {
-      pot.hide({ ambush: EntityType.soldier });
-      return;
-    } else if (rng.range(0, 10) < ODDS_SHOP_CHEST_SWORD) {
-      pot.hide({
-        item: `wsw.${
-          WEAPON_RAW_PREFIXES[rng.range(0, WEAPON_RAW_PREFIXES.length - 1)]
-        }.${rng.range(0, SHOP_CHEST_SWORD_MAX_LEV)}`,
-      });
-    } else {
-      if (rng.range(0, 10) < ODDS_SHOP_CHEST_POTION) {
-        pot.hide({ item: `p${rng.range(0, 10)}` });
-      } else {
-        pot.hide({ item: `f${rng.range(0, 9)}` });
-      }
+      default:
+        this.spawn(drawn.type, drawn.x, drawn.y);
     }
   }
 
@@ -614,14 +447,6 @@ export function getRegionData(id: string): RegionData {
   return [parent, regSplit[0] as RegionData[1], x, y, instance];
 }
 
-function isDungeonPos(x: number, y: number): boolean {
-  return (x === 1 && y === 0) || getCoordOption(x, y, ODDS_DUNGEON);
-}
-
-function isTownPos(x: number, y: number): boolean {
-  return (x === 0 && y === 0) || getCoordOption(x, y, ODDS_TOWN);
-}
-
 function isValidRegionID(id: string): boolean {
   const [parent, type, x, y] = getRegionData(id);
   if (parent === WorldType.Ether) {
@@ -640,7 +465,8 @@ function isValidRegionID(id: string): boolean {
   if (type === RegionType.Dungeon) {
     return (
       (parentType === RegionType.Dungeon ||
-        (parentType === RegionType.Field && isDungeonPos(parentX, parentY))) &&
+        (parentType === RegionType.Field &&
+          isDungeonEntrance(parentX, parentY))) &&
       isInDungeon(parent, x, y)
     );
   }

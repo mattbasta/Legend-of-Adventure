@@ -185,6 +185,8 @@ export interface SpeciesTraits {
    */
   readonly packLeeway?: number;
   readonly hurtParticle: ParticleMacro;
+  /** Heard when it is hurt. Omit it for a person's grunt. */
+  readonly hurtSound?: WorldSound;
   readonly disposition: Disposition;
 }
 

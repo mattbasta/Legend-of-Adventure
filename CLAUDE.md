@@ -38,7 +38,6 @@ stripping. **There is no build step** — `tsc` only typechecks.
 | `src/client/synth/`                 | makes the sounds, from `patches.json`; see `docs/sounds.md`    |
 | `test/golden/`                      | terrain snapshots (see below)                                  |
 | `test/SMOKE.md`                     | manual checklist to play through in a browser                  |
-| `resources/tilesets/`               | tileset data world generation reads at startup                 |
 | `docs/`                             | design docs (entity system, protocol), deployment              |
 | `Dockerfile`, `docker-compose.yml`  | production image and the service Coolify runs                  |
 
@@ -85,13 +84,14 @@ Nobody depends on the live game yet, so a deploy costs nothing: don't hold a
 push back for the players' sake or because other work is still unfinished.
 
 A new file the server reads at runtime has to be copied into the image: the
-`Dockerfile` copies `src/`, `www/` and `resources/tilesets/` only.
+`Dockerfile` copies `src/` and `www/` only.
 
 ## Terrain golden masters
 
 World generation is deterministic (seeded by region coordinates), so
-`test/golden/*.json` snapshots pin the output of six representative regions.
-Any change to generation shows up as a failing test.
+`test/golden/*.json` snapshots pin the output of nine representative regions:
+the tiles, walls and portals of each, and in `*.entities.json` who and what
+it starts with. Any change to generation shows up as a failing test.
 
 If a diff is intentional, regenerate and **review the diff before committing**:
 

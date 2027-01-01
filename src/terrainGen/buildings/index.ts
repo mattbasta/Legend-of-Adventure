@@ -6,10 +6,11 @@
 // gets a carpet. None of them knows where in the building it is.
 
 import * as rng from "../../rng.ts";
+import { EntityType } from "../../types.ts";
 import * as pairing from "../pairing.ts";
-import type { Terrain } from "../../terrain.ts";
-import { Drawing, type Canvas } from "../canvas.ts";
+import type { Canvas } from "../canvas.ts";
 import { RegionType } from "../constants.ts";
+import type { RegionAddress, RegionKind } from "../regionKind.ts";
 import {
   planFloor,
   RoomType,
@@ -18,6 +19,7 @@ import {
   type Room,
 } from "./floorPlan.ts";
 import { INTERIORS as T } from "./interiors.ts";
+import { chestContents, potSecret } from "./stock.ts";
 
 /** A room is this many tiles each way, walls included. */
 export const ROOM_SIZE = 15;
@@ -49,6 +51,17 @@ const STORAGE_ROOM_CLEAR_COLUMN = 6; // the left side of the way up
 const SHOP_LOBBY_CRATE_ODDS = 3; // out of 10
 const SHOP_LOBBY_POT_ODDS = 6; // out of 10
 
+const HOUSE_HOMELIES = 2;
+const SHOP_HOMELIES = 4;
+const SOLDIER_ODDS = 2; // one building in this many has one
+const TRADER_ODDS = 4;
+
+/** How far below the top of its tile the bottom of a chest's body is. */
+const CHEST_BELOW_TILE = 0.75;
+/** A pot stands a quarter of a tile below its own, as shop pots always have. */
+const POT_BELOW_TILE = 1.25;
+const POT_VARIANTS = 3;
+
 /** What a room hands to whatever is put in it. */
 interface RoomParts {
   /** The whole room, walls included. */
@@ -59,19 +72,73 @@ interface RoomParts {
 
 const coin = (r: rng.RNG) => r.uniform() > 0.5;
 
-export function generateBuildings(
-  terrain: Terrain,
-  type: RegionType,
-  parent: string,
-  instance: number | null,
+/** A house and a shop are the same kind of region, furnished differently. */
+export const BUILDING_KIND: RegionKind = {
+  size: [52, 52],
+  tileset: "tileset_interiors",
+  tiles: T,
+  draw: drawBuilding,
+};
+
+/** Draws the house or shop at this address. */
+export function drawBuilding(
+  canvas: Canvas,
+  { type, parentID, x, y, instance }: RegionAddress,
 ) {
   // Every door in a town has its own instance, and so its own floor plan.
-  const name = parent + "." + type + (instance != null ? `:${instance}` : "");
+  const name = parentID + "." + type + (instance != null ? `:${instance}` : "");
   const r = new rng.MT(pairing.getNameInt(name));
+  drawFloor(canvas, planFloor(type, r), r);
 
-  const drawing = new Drawing(terrain.width, terrain.height, T, terrain.tiles);
-  drawFloor(drawing.canvas, planFloor(type, r), r);
-  terrain.adopt(drawing);
+  // Who and what is inside is rolled with other dice, and once everything is
+  // drawn. These know which door of the town this is and not which town, so
+  // the same people are behind the third door of every town.
+  const here = pairing.getCoordInt(x, y);
+  const inside = new rng.MT(
+    instance != null ? pairing.getCoordInt(here, instance) : here,
+  );
+  occupants(canvas.inset(1), type, inside);
+  stock(canvas, inside);
+}
+
+/** Who is in a building, wherever in it there is room for them. */
+function occupants(anywhere: Canvas, type: RegionType, r: rng.RNG) {
+  const family = type === RegionType.Shop ? SHOP_HOMELIES : HOUSE_HOMELIES;
+  for (let i = 0; i < family; i++) {
+    anywhere.addEntityAnywhere(EntityType.homely, r);
+  }
+  if (r.range(0, SOLDIER_ODDS) === 0) {
+    anywhere.addEntityAnywhere(EntityType.soldier, r);
+  }
+  if (r.range(0, TRADER_ODDS) === 0) {
+    anywhere.addEntityAnywhere(EntityType.trader, r);
+  }
+}
+
+/**
+ * Fills every chest and pot that was drawn. They are found by their tiles,
+ * row after row, as that is the order their contents have always been rolled
+ * in. Once whatever draws one has dice of its own, it can fill it as well.
+ */
+function stock(building: Canvas, r: rng.RNG) {
+  for (let y = 0; y < building.height; y++) {
+    for (let x = 0; x < building.width; x++) {
+      const tile = building.get(x, y);
+      if (tile === T.chest) {
+        building.addEntity(
+          EntityType.chest,
+          x,
+          y + CHEST_BELOW_TILE,
+          chestContents(r),
+        );
+      } else if (tile === T.pot) {
+        building.addEntity(EntityType.pot, x, y + POT_BELOW_TILE, {
+          variant: r.range(0, POT_VARIANTS),
+          hides: potSecret(r),
+        });
+      }
+    }
+  }
 }
 
 /** Draws every room of a floor and the ways between them. */

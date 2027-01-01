@@ -6,5 +6,5 @@
     "types": [],
     "lib": ["es2023", "dom", "dom.iterable"]
   },
-  "include": ["src/client/**/*"]
+  "include": ["src/client/**/*", "src/shared/**/*"]
 }

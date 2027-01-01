@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import type { Region } from "../src/regions.ts";
 import { MT } from "../src/rng.ts";
 import { Terrain } from "../src/terrain.ts";
 import type { Area } from "../src/terrainGen/canvas.ts";
@@ -30,9 +29,7 @@ function build(
     x: 0,
     y: 0,
     instance,
-    isTown: () => false,
-    isDungeonEntrance: () => false,
-  } as unknown as Region);
+  });
 }
 
 const layoutOf = ({ tiles, hitmap }: Terrain) =>

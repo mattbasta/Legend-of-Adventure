@@ -1,47 +1,24 @@
 import type { Body, Point } from "./geometry.ts";
-import type { Region } from "./regions.ts";
 import * as rng from "./rng.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 
 import * as pairing from "./terrainGen/pairing.ts";
-import * as perlin from "./terrainGen/perlin.ts";
-import * as rounding from "./terrainGen/rounding.ts";
-import type { Area, Drawing } from "./terrainGen/canvas.ts";
+import { Drawing, type AddedEntity, type Area } from "./terrainGen/canvas.ts";
 import { Portal } from "./terrainGen/portal.ts";
-import { FIELD } from "./terrainGen/tilesets.ts";
-import { generateBuildings } from "./terrainGen/buildings/index.ts";
-import { generateTown } from "./terrainGen/towns.ts";
-import { getFeatureTiles } from "./terrainGen/featureTiles.ts";
-import { generateDungeonRoom } from "./terrainGen/dungeons/index.ts";
-import { logger } from "./logger.ts";
+import { BUILDING_KIND } from "./terrainGen/buildings/index.ts";
+import { DUNGEON_KIND } from "./terrainGen/dungeons/index.ts";
+import { FIELD_KIND } from "./terrainGen/fields/index.ts";
+import type { RegionAddress, RegionKind } from "./terrainGen/regionKind.ts";
 import { clamp } from "./util.ts";
-
-export const getCoordOption = (x: number, y: number, odds: number) =>
-  pairing.getCoordInt(x, y) % odds === 0;
-export const getCoordRNG = (
-  x: number,
-  y: number,
-  instance: number | null = null,
-) => {
-  if (instance != null) {
-    return new rng.MT(pairing.getCoordInt(pairing.getCoordInt(x, y), instance));
-  } else {
-    return new rng.MT(pairing.getCoordInt(x, y));
-  }
-};
 
 export const getNameRNG = (name: string) =>
   new rng.MT(pairing.getNameInt(name));
-export const getNameChance = (name: string, odds: number) =>
-  pairing.getNameInt(name) % odds === 0;
 
-export const chance = (rng: rng.RNG) => rng.uniform() < 0.5;
-
-const regionSizes: Record<RegionType, [number, number]> = {
-  [RegionType.Field]: [100, 100],
-  [RegionType.Dungeon]: [28, 28],
-  [RegionType.Shop]: [52, 52],
-  [RegionType.House]: [52, 52],
+const KINDS: Record<RegionType, RegionKind> = {
+  [RegionType.Field]: FIELD_KIND,
+  [RegionType.Dungeon]: DUNGEON_KIND,
+  [RegionType.Shop]: BUILDING_KIND,
+  [RegionType.House]: BUILDING_KIND,
 };
 
 const HM_BUFF_DIST = 0.00001;
@@ -86,20 +63,6 @@ export class Hitmap {
       }
     }
   }
-  clearArea(x: number, y: number, width: number, height: number) {
-    x = x | 0;
-    y = y | 0;
-    width = width | 0;
-    height = height | 0;
-    const ey = y + height;
-    const ex = x + width;
-    for (let i = y; i < ey; i++) {
-      for (let j = x; j < ex; j++) {
-        this.unset(j, i);
-      }
-    }
-  }
-
   get(x: number, y: number): boolean {
     const linearIndex = y * this.width + x;
     return Boolean(
@@ -196,18 +159,6 @@ export class Hitmap {
     return { x: endX, y: endTop + height };
   }
 
-  apply(hitmap: Hitmap, x: number, y: number) {
-    for (let i = 0; i < this.height; i++) {
-      for (let j = 0; j < this.width; j++) {
-        if (this.get(j, i)) {
-          hitmap.set(x + j, i + y);
-        } else {
-          hitmap.unset(x + j, i + y);
-        }
-      }
-    }
-  }
-
   toArray() {
     return Array.from({ length: this.height }, (_, i) =>
       Array.from({ length: this.width }, (_, j) => (this.get(j, i) ? 1 : 0)),
@@ -223,12 +174,15 @@ export class Terrain {
 
   tiles: Uint16Array;
   hitmap: Hitmap;
-  portals: Set<Portal> = new Set();
+  portals: Set<Portal>;
   /** The parts of the region that were given a name as they were drawn. */
-  areas: Area[] = [];
+  areas: Area[];
+  /** Who and what the region was drawn with, for it to bring to life. */
+  entities: AddedEntity[];
 
-  constructor(region: Region) {
-    [this.width, this.height] = regionSizes[region.type];
+  constructor(region: RegionAddress) {
+    const kind = KINDS[region.type];
+    [this.width, this.height] = kind.size;
     this.x = region.x;
     this.y = region.y;
 
@@ -236,60 +190,25 @@ export class Terrain {
     // TODO: Replace this with something more sane
     this.hitmap = new Hitmap(this.width, this.height);
 
-    this.portals = new Set();
+    const drawing = new Drawing(
+      this.width,
+      this.height,
+      kind.tiles,
+      this.tiles,
+    );
+    kind.draw(drawing.canvas, region);
 
-    if (region.type === RegionType.Field) {
-      const ng = new perlin.NoiseGenerator(125);
-      ng.fillGrid(
-        this.x * this.width,
-        this.y * this.height,
-        this.tiles,
-        this.width,
-        this.height,
-      );
-
-      rounding.round(this, FIELD);
-    }
-
-    if (region.isTown()) {
-      generateTown(this);
-    } else if (region.isDungeonEntrance()) {
-      logger.debug({ x: this.x, y: this.y }, "applying dungeon entrance");
-      const r = new rng.MT(pairing.getCoordInt(this.x, this.y));
-      const tiles = getFeatureTiles("dungeon_portal");
-      tiles.apply(
-        this,
-        r.range(this.width - tiles.width - 1),
-        r.range(this.height - tiles.height - 1),
-      );
-    } else if (region.type === RegionType.Dungeon) {
-      generateDungeonRoom(this, region.parentID);
-    } else if (
-      region.type === RegionType.House ||
-      region.type === RegionType.Shop
-    ) {
-      generateBuildings(this, region.type, region.parentID, region.instance);
-    }
-  }
-
-  /**
-   * Takes on what was drawn on a canvas over these tiles: where the walls
-   * are, which follows from the tiles, and what was declared along the way.
-   */
-  adopt(drawing: Drawing) {
+    // Where the walls are follows from what was drawn.
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (drawing.isSolid(x, y)) {
           this.hitmap.set(x, y);
-        } else {
-          this.hitmap.unset(x, y);
         }
       }
     }
-    for (const portal of drawing.portals) {
-      this.portals.add(portal);
-    }
-    this.areas.push(...drawing.areas);
+    this.portals = new Set(drawing.portals);
+    this.areas = drawing.areas;
+    this.entities = drawing.entities;
   }
 
   renderDownTilemap() {
@@ -300,38 +219,11 @@ export class Terrain {
       ),
     );
   }
-
-  fillArea(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    material: number,
-  ) {
-    x = x | 0;
-    y = y | 0;
-    width = width | 0;
-    height = height | 0;
-    for (let i = y; i < y + height; i++) {
-      for (let j = x; j < x + width; j++) {
-        this.tiles[i * this.width + j] = material;
-      }
-    }
-  }
 }
 
 export function getTileset(world: WorldType, type: RegionType) {
   if (world !== WorldType.Overworld) {
     throw new Error("not implemented");
   }
-
-  switch (type) {
-    case RegionType.Shop:
-    case RegionType.House:
-      return "tileset_interiors";
-    case RegionType.Dungeon:
-      return "tileset_dungeons";
-    case RegionType.Field:
-      return "tileset_default";
-  }
+  return KINDS[type].tileset;
 }

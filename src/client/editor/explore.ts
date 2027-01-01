@@ -234,6 +234,47 @@ const STARTS: Record<string, () => Patch> = {
     ],
     vary: { pitch: 1, length: 0.1 },
   }),
+  Voice: () => ({
+    layers: [
+      {
+        wave: "saw",
+        level: 0.8,
+        attack: between(0.01, 0.1),
+        hold: between(0.05, 0.4),
+        decay: between(0.1, 0.4),
+        pitch: between(120, 400),
+        slide: between(-9, 5),
+        wobble: between(0, 1),
+        wobbleRate: between(5, 12),
+        mouth: 1,
+        vowel: between(0, 4),
+        vowelSlide: between(-2, 2),
+        throat: between(0.7, 1.1),
+      },
+    ],
+    vary: { pitch: 2, length: 0.15, bright: 0.15 },
+  }),
+  Growl: () => ({
+    layers: [
+      {
+        wave: "saw",
+        level: 0.8,
+        attack: between(0.03, 0.25),
+        hold: between(0.1, 0.5),
+        decay: between(0.2, 0.7),
+        pitch: between(70, 130),
+        slide: between(-8, 2),
+        wobble: between(1, 3),
+        wobbleRate: between(20, 35),
+        mouth: 1,
+        vowel: between(0.5, 2.5),
+        vowelSlide: between(-1, 1.5),
+        throat: between(1.1, 1.6),
+        grit: between(0.1, 0.4),
+      },
+    ],
+    vary: { pitch: 2, length: 0.15, bright: 0.2 },
+  }),
   Anything: anything,
 };
 

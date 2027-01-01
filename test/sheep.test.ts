@@ -158,7 +158,7 @@ describe("Sheep", () => {
         on: sheep.eid,
       },
     ]);
-    assert.strictEqual(soundsOf(region, "hit_grunt").length, 1);
+    assert.strictEqual(soundsOf(region, "sheep_hurt").length, 1);
 
     const before = distance(sheep, attacker);
     region.advance(3000);

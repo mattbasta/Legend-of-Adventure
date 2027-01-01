@@ -6,10 +6,11 @@
 // room it leads to draws the rest.
 
 import * as rng from "../../rng.ts";
-import type { Terrain } from "../../terrain.ts";
-import { Drawing, type Canvas } from "../canvas.ts";
+import { EntityType } from "../../types.ts";
+import type { Canvas } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import { Side } from "../plan.ts";
+import type { RegionAddress, RegionKind } from "../regionKind.ts";
 import {
   DungeonRoomType,
   getLevelPlan,
@@ -21,6 +22,10 @@ import { DUNGEONS as T } from "./tiles.ts";
 
 const STATUE_ODDS = 6; // out of 10, against
 const CRACKED_TILES = 15;
+
+const MAX_MONSTERS = 3;
+/** The first of a room's monsters is one, and every fourth after it. */
+const DEATH_WAKER_EVERY = 4;
 
 /** Where on a room's region the way to the room on each side is cut. */
 const PASSAGES: Record<
@@ -45,21 +50,43 @@ type RoomToDraw = Pick<LevelRoom, "type" | "passages">;
  */
 const SEALED: RoomToDraw = { type: DungeonRoomType.Room, passages: [] };
 
-export function generateDungeonRoom(terrain: Terrain, parent: string) {
-  const plan = getLevelPlan(parent);
-  if (!isInLevel(plan, terrain.x, terrain.y)) {
+export const DUNGEON_KIND: RegionKind = {
+  size: [28, 28],
+  tileset: "tileset_dungeons",
+  tiles: T,
+  draw: drawDungeon,
+};
+
+/**
+ * Draws the room at this address: its coordinates are its place in the level
+ * that its parent leads down to.
+ */
+export function drawDungeon(canvas: Canvas, { parentID, x, y }: RegionAddress) {
+  const plan = getLevelPlan(parentID);
+  if (!isInLevel(plan, x, y)) {
     return;
   }
-  const room = roomAt(plan, terrain.x, terrain.y) ?? SEALED;
+  const room = roomAt(plan, x, y) ?? SEALED;
 
   // Seeded by where the room is and not by which dungeon it is in, so the
   // same room of every dungeon cracks alike. That goes when each room gets
   // dice of its own.
-  const r = new rng.MT(pairing.getCoordInt(terrain.x, terrain.y));
+  const r = new rng.MT(pairing.getCoordInt(x, y));
+  drawDungeonRoom(canvas, room, r);
 
-  const drawing = new Drawing(terrain.width, terrain.height, T, terrain.tiles);
-  drawDungeonRoom(drawing.canvas, room, r);
-  terrain.adopt(drawing);
+  // What lurks is rolled with dice of its own, seeded like the ones above.
+  monsters(canvas.inset(1), new rng.MT(pairing.getCoordInt(x, y)));
+}
+
+/** The undead of a room, wherever in it there is room for them. */
+function monsters(anywhere: Canvas, r: rng.RNG) {
+  const count = r.range(0, MAX_MONSTERS + 1);
+  for (let i = 0; i < count; i++) {
+    anywhere.addEntityAnywhere(
+      i % DEATH_WAKER_EVERY === 0 ? EntityType.deathWaker : EntityType.zombie,
+      r,
+    );
+  }
 }
 
 /** Draws a room and what is in it. The canvas is the whole of its region. */

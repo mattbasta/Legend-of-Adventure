@@ -3,9 +3,9 @@ import * as path from "path";
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { getCoordOption, Terrain } from "../src/terrain.ts";
+import { Terrain } from "../src/terrain.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
-import { Region } from "../src/regions.ts";
+import type { RegionAddress } from "../src/terrainGen/regionKind.ts";
 
 // Terrain generation is fully deterministic (seeded by region coordinates),
 // which makes it a regression oracle for the modernization work: any change
@@ -13,34 +13,8 @@ import { Region } from "../src/regions.ts";
 // reviewed. Regenerate with UPDATE_GOLDEN=1 after intentional changes.
 const GOLDEN_DIR = path.resolve("test", "golden");
 
-// Mirrors the (unexported) isTownPos/isDungeonPos logic in src/regions.ts so
-// the snapshots reflect what the live server generates for these coordinates.
-const isTownPos = (x: number, y: number) =>
-  (x === 0 && y === 0) || getCoordOption(x, y, 9);
-const isDungeonPos = (x: number, y: number) =>
-  (x === 1 && y === 0) || getCoordOption(x, y, 14);
-
-interface TerrainHost {
-  type: RegionType;
-  parentID: string;
-  x: number;
-  y: number;
-  instance: number | null;
-  town: boolean;
-  dungeonEntrance: boolean;
-}
-
-function generate(host: TerrainHost) {
-  const regionLike = {
-    type: host.type,
-    parentID: host.parentID,
-    x: host.x,
-    y: host.y,
-    instance: host.instance,
-    isTown: () => host.town,
-    isDungeonEntrance: () => host.dungeonEntrance,
-  } as unknown as Region;
-  const terrain = new Terrain(regionLike);
+function generate(address: RegionAddress) {
+  const terrain = new Terrain(address);
   return {
     tiles: Array.from(terrain.tiles),
     hitmap: terrain.hitmap.toArray(),
@@ -54,21 +28,19 @@ function generate(host: TerrainHost) {
   };
 }
 
-const field = (x: number, y: number): TerrainHost => ({
+const field = (x: number, y: number): RegionAddress => ({
   type: RegionType.Field,
   parentID: WorldType.Overworld,
   x,
   y,
   instance: null,
-  town: isTownPos(x, y),
-  dungeonEntrance: isDungeonPos(x, y),
 });
 
-const CASES: Record<string, TerrainHost> = {
+const CASES: Record<string, RegionAddress> = {
   // (0, 0) is always a town; (1, 0) is always a dungeon entrance.
   "field-town-0-0": field(0, 0),
   "field-dungeon-entrance-1-0": field(1, 0),
-  // (2, 1) is neither (verified against getCoordOption).
+  // (2, 1) is neither.
   "field-plain-2-1": field(2, 1),
   "dungeon-interior": {
     type: RegionType.Dungeon,
@@ -76,8 +48,6 @@ const CASES: Record<string, TerrainHost> = {
     x: 0,
     y: 0,
     instance: null,
-    town: false,
-    dungeonEntrance: false,
   },
   house: {
     type: RegionType.House,
@@ -85,8 +55,6 @@ const CASES: Record<string, TerrainHost> = {
     x: 0,
     y: 0,
     instance: null,
-    town: false,
-    dungeonEntrance: false,
   },
   shop: {
     type: RegionType.Shop,
@@ -94,8 +62,29 @@ const CASES: Record<string, TerrainHost> = {
     x: 0,
     y: 0,
     instance: null,
-    town: false,
-    dungeonEntrance: false,
+  },
+  // The three above are where their ids say without a door's number, which
+  // no door in a town leads to. These are behind doors, and further down.
+  "house-door-3": {
+    type: RegionType.House,
+    parentID: `${WorldType.Overworld},${RegionType.Field}:0:0`,
+    x: 0,
+    y: 0,
+    instance: 3,
+  },
+  "shop-door-5": {
+    type: RegionType.Shop,
+    parentID: `${WorldType.Overworld},${RegionType.Field}:0:0`,
+    x: 0,
+    y: 0,
+    instance: 5,
+  },
+  "dungeon-stairwell": {
+    type: RegionType.Dungeon,
+    parentID: `${WorldType.Overworld},${RegionType.Field}:1:0`,
+    x: 1,
+    y: -1,
+    instance: null,
   },
 };
 
@@ -172,6 +161,34 @@ describe("terrain golden masters", () => {
             describeChanges(JSON.parse(expected), JSON.parse(actual)),
         );
       }
+    });
+  }
+
+  // Who and what each of them starts with: where they stand, what every
+  // chest holds and what every pot hides.
+  for (const [name, host] of Object.entries(CASES)) {
+    it(`${name}: who is in it`, () => {
+      const goldenPath = path.join(GOLDEN_DIR, `${name}.entities.json`);
+      const entities = new Terrain(host).entities;
+      const actual = JSON.stringify(entities, null, 1);
+
+      if (process.env["UPDATE_GOLDEN"]) {
+        fs.writeFileSync(goldenPath, actual + "\n");
+        return;
+      }
+
+      assert.ok(
+        fs.existsSync(goldenPath),
+        `Missing golden file ${goldenPath}; run with UPDATE_GOLDEN=1 to create it`,
+      );
+      const expected = JSON.parse(fs.readFileSync(goldenPath, "utf-8"));
+      assert.deepStrictEqual(
+        entities,
+        expected,
+        `Who is in "${name}" no longer matches ${goldenPath}. If this ` +
+          `change is intentional, regenerate with UPDATE_GOLDEN=1 and ` +
+          `review the diff.`,
+      );
     });
   }
 

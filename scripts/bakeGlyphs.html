@@ -1,0 +1,86 @@
+<!doctype html>
+<!--
+  Makes www/fonts/PixelifySans-11.png, the sheet of glyphs that names are written
+  with, and the advances in src/shared/glyphs.ts. Only needed again if the font
+  or the set of characters changes, and only a browser can do it, since Node
+  cannot draw text. Serve the repository (`npx http-server`, say), open this page
+  in Chrome, save the picture and copy the numbers.
+
+  Pixelify Sans is only near a grid: at 11px, a pixel of the font is a little
+  more than one of ours, and starts a quarter of one too far to the left. So each
+  glyph is drawn 16 times as large and moved by that much, and a pixel of the
+  sheet is set if at least half of it is covered.
+-->
+<meta charset="utf-8" />
+<title>Glyph sheet</title>
+<style>
+  body {
+    background: #678;
+    font-family: sans-serif;
+  }
+  img {
+    image-rendering: pixelated;
+    width: 1026px;
+  }
+</style>
+<p><img id="sheet" alt="The sheet" /></p>
+<pre id="advances"></pre>
+<script type="module">
+  const SIZE = 11;
+  const ZOOM = 16;
+  const SHIFT = { x: 0.3, y: -0.1 };
+  // The same layout as in src/shared/sheets.ts and glyphs.ts.
+  const COLUMNS = 19;
+  const CELL = { width: 9, height: 10 };
+  const ASCENT = 8;
+  const CHARACTERS = Array.from({ length: 95 }, (_, i) =>
+    String.fromCharCode(32 + i),
+  );
+
+  const font = new FontFace("Baked", "url(../www/fonts/PixelifySans.woff2)", {
+    weight: "400 700",
+  });
+  document.fonts.add(await font.load());
+
+  const large = document.createElement("canvas");
+  large.width = CELL.width * ZOOM;
+  large.height = CELL.height * ZOOM;
+  const pen = large.getContext("2d", { willReadFrequently: true });
+  pen.font = `400 ${SIZE * ZOOM}px Baked`;
+
+  const rows = Math.ceil(CHARACTERS.length / COLUMNS);
+  const sheet = document.createElement("canvas");
+  sheet.width = COLUMNS * CELL.width;
+  sheet.height = 2 * rows * CELL.height;
+  const output = sheet.getContext("2d");
+
+  let advances = "";
+  CHARACTERS.forEach((character, index) => {
+    const advance = pen.measureText(character).width / ZOOM;
+    advances += Math.round(advance).toString(36);
+
+    pen.clearRect(0, 0, large.width, large.height);
+    pen.fillText(character, SHIFT.x * ZOOM, (ASCENT + SHIFT.y) * ZOOM);
+    const { data } = pen.getImageData(0, 0, large.width, large.height);
+    for (let y = 0; y < CELL.height; y++) {
+      for (let x = 0; x < CELL.width; x++) {
+        let covered = 0;
+        for (let i = 0; i < ZOOM * ZOOM; i++) {
+          const largeX = x * ZOOM + (i % ZOOM);
+          const largeY = y * ZOOM + Math.floor(i / ZOOM);
+          covered += data[(largeY * large.width + largeX) * 4 + 3] / 255;
+        }
+        if (covered < (ZOOM * ZOOM) / 2) continue;
+        const sheetX = (index % COLUMNS) * CELL.width + x;
+        const sheetY = Math.floor(index / COLUMNS) * CELL.height + y;
+        output.fillStyle = "#fff";
+        output.fillRect(sheetX, sheetY, 1, 1);
+        output.fillStyle = "#000";
+        output.fillRect(sheetX, sheetY + rows * CELL.height, 1, 1);
+      }
+    }
+  });
+
+  document.getElementById("sheet").src = sheet.toDataURL();
+  document.getElementById("advances").textContent = advances;
+</script>
