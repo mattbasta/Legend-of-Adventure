@@ -111,6 +111,9 @@ The earlier versions are on the `python` and `golang` branches.
 
 - Evil Mind Entertainment
 - Josh Stitt - Music Composition
-- Ralph Hinkle - Sounds
+
+The sounds are made by the game itself. They used to be recordings, by:
+
+- Ralph Hinkle
 - Ron Corbin - Zombie SFX (youtube.com/mrontheborder)
 - Texaveryjr - Wood crate smashing

@@ -1,19 +1,21 @@
 # Sound system design
 
-**Status: approved, and step 1 of 4 is built**: the synthesizer, and the editor at
-`/editor/sounds`. The rest is a plan; see [the order](#in-what-order). What every
+**Status: approved, and steps 1 and 2 of 4 are built**: the synthesizer, the editor at
+`/editor/sounds`, and the creatures. The rest is a plan; see [the order](#in-what-order). What every
 sound is for is in [sounds.md](sounds.md).
 
 ## What it is for
 
-1. **One style.** Every sound comes from the same small synthesizer and the same
-   set of voice samples, so they belong together, and all of it is free to use.
+1. **One style.** Every sound comes from the same small synthesizer, and all speech
+   from one set of voice samples, so they belong together, and all of it is free to
+   use.
 2. **No two alike.** A sound is rendered anew each time it plays, a little
    different from the last.
 3. **Sounds know the circumstances**: who makes them, how hard, in what kind of
    place, and what state the listener is in.
-4. **Nothing to fetch.** The 12 recordings and `/sounds.json` are 13 requests and
-   about 400 KB. This is none, and about 15 KB more in the client bundle.
+4. **Nothing to fetch.** The 12 recordings and `/sounds.json` were 13 requests and
+   about 400 KB. This is none, and about 15 KB more in the client bundle once there
+   is speech.
 5. **Sounds are made in the game's own editor**, with sliders, by whoever feels
    like it.
 
@@ -56,12 +58,13 @@ They are in `src/client/synth/patches.json`:
 
 - **Layers** are what jsfx lacks. Eating is three crunches, and a door is a click
   and a creak. Each has a start time, a wave (sine, triangle, saw, square or
-  noise), a volume shape, repeats, a pitch that can slide, jump or wobble, and a
-  low-pass and high-pass filter. The settings are jsfx's, in seconds and hertz.
+  noise), a volume shape, repeats, even or not, a pitch that can slide, jump or wobble, and a
+  low-pass and high-pass filter. Those settings are jsfx's, in seconds and hertz.
   `SETTINGS` in `patch.ts` lists them with their limits and defaults, and a layer
   mentions only those that differ.
 - **`vary`** is how far chance may take the sound each time it plays.
-- **`say` layers**, in step 2, use the voice samples instead of a wave; see
+- **A mouth** is what jsfx lacks too; see [Creatures](#creatures).
+- **`say` layers**, in step 4, use the voice samples instead of a wave; see
   [Voices](#voices).
 - **It is plain JSON**, so that the file the editor saves is the file in the source.
   A sound without a patch still does not compile.
@@ -88,7 +91,8 @@ These units add up sensibly, so a sound is rendered with the sum of:
 | **Voice**     | a child is 5 semitones up; a grandmother is slow and hoarse | the server, once per entity  |
 | **Arguments** | a heavy axe swings lower and longer                         | the server, with the message |
 
-Only `say` layers follow the voice. A child's door does not creak higher.
+Only layers with a mouth and `say` layers follow the voice. A child's door does not
+creak higher.
 
 **Arguments** say what happened, not how it should sound: `{ weight: 0.8 }`, never
 `{ pitch: -4 }`. They run from 0 to 1, and the patch says what each does to it, so
@@ -97,7 +101,7 @@ each. Which sounds take which arguments is listed in `src/shared/worldSounds.ts`
 and typed: `this.sound("weapon_swing", { weight: 0.8 })`.
 
 To begin with: `weight` for `weapon_swing`, from the kind of weapon, and `force`
-for `hit_grunt`, from the damage.
+for whoever is hurt, from the damage.
 
 ### When to render
 
@@ -114,10 +118,33 @@ more. So each sound keeps one take ready, and renders the next in idle time once
 that has played (`takes.ts`). Sounds with a voice or arguments cannot be rendered ahead, but
 they are the short ones.
 
+## Creatures
+
+Animals, and whatever else makes noises rather than words, are synthesized too. What
+makes us hear a voice is mostly the mouth: two or three pitches at which it resonates,
+which move with the vowel. So a layer can have one (`mouth`), with a vowel, where that
+slides to, and the size of the throat. It is three filters side by side.
+
+- **The vowels are in a row**, "oo", "oh", "ah", "eh" and "ee", so that one slider has
+  them all, and sliding along it sounds like a mouth that opens or closes. A howl goes
+  from "ah" to "oo".
+- **Pitch and size are separate.** A zombie is big and low, and a lamb can be small and
+  low. Slowed samples cannot do that: they get bigger as they get lower.
+- **Each kind is hurt in its own way.** Only people say "ugh".
+- **The death waker is not a person.** It is made of skin, so it is all bubbles and
+  squelches, and never gets a voice. Its summoning sound lasts as long as it shakes.
+
+This was to be done with the voice samples. They are one person's, 0.15 seconds to the
+letter, so animals would have sounded like somebody imitating them, and a howl would
+have been a tiny loop.
+
 ## Voices
 
-**Everything alive speaks with the same samples.** The recordings of Ralph go, and
-so do the found ones.
+**Everybody who talks does so with the same samples.** That is people, and zombies, who
+are people after all: a funky, low and slow variant of the same voice. They already say
+their groans in chat, so once chat is spoken, `zombie_groan` is no longer needed. People
+say what now is `hit_grunt`, as an "ugh" or an "oof" in their own voice, without it
+showing up in chat.
 
 The samples are `animalese.wav` from
 [animalese.js](https://github.com/Acedio/animalese.js): 26 letters of 0.15 seconds
@@ -125,9 +152,8 @@ each. We take the samples but not the code, which is short and builds WAV files 
 `<audio>`. Two things have to be added:
 
 - **Held letters.** The voice is steady, at about 250 Hz, so the middle of a vowel
-  can be looped. In the prototype a held "A" stays even. That makes `baaaa` with a
-  wobble a sheep, `awooo` with a slide a wolf, and `ugh` a grunt, each in its
-  owner's voice.
+  can be looped. In the prototype a held "A" stays even. Zombies need it, for
+  "UURrrrrGGHHHH".
 - **Fades** of a few milliseconds between letters, without which the joins click.
 
 | Who          | Pitch   | Also                          |
@@ -138,7 +164,6 @@ each. We take the samples but not the code, which is short and builds WAV files 
 | Soldier      | down 11 | clipped                       |
 | Old women    | down 3  | slow, a little grit           |
 | Zombie       | down 16 | very slow, a lot of grit      |
-| Death waker  | down 14 | slow, trails off in an echo   |
 | Player       | down 6  | up to 3 either way, by player |
 
 These are guesses to start from. Nobody has heard them yet.
@@ -306,14 +331,13 @@ Each step is worth having without the next.
 
 1. **Synth and editor. Done.** All sounds that are not voices have patches, beeps are
    gone, and M mutes.
-2. **Voices for creatures.** Grunts, bleats, howls and groans from the samples.
-   `www/sounds/`, `/sounds.json` and everything that loads them are deleted.
+2. **Creatures. Done.** Layers can have a mouth, which makes grunts, bleats, howls and,
+   for now, groans. Animals and the undead no longer grunt like people. The recordings
+   and everything that loaded them are gone.
 3. **Places and hearing.** Echo, direction, ambience, filtered music, potions,
    reversed sounds, and low health.
-4. **Who is speaking.** Voices from the server, spoken chat, and arguments. Best done
-   after NPC profiles, or along with them.
-
-Until step 2 is done, voices are recordings, so nothing goes silent on the way.
+4. **Who is speaking.** The samples, voices from the server, spoken chat, groans and
+   grunts, and arguments. Best done after NPC profiles, or along with them.
 
 ### Tests
 

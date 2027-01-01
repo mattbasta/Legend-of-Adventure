@@ -5,7 +5,7 @@ import { SentientBehavior } from "./sentientBehavior.ts";
 
 /** The longest it goes between summonings, or between looks for a player. */
 const MAX_SUMMON_INTERVAL_MS = 10_000;
-/** How long it shakes before anything appears. */
+/** How long it shakes before anything appears. Its sound lasts as long. */
 const SHAKE_MS = 2_500;
 
 /** The most that one summoning brings, the least being one. */
@@ -65,6 +65,7 @@ export class SummonerBehavior extends SentientBehavior {
     this.shaking = true;
     this.pause(SHAKE_MS);
     this.broadcastShaking();
+    this.self.sound("death_waker_summon");
     this.self.schedule(() => this.finishSummoning(), SHAKE_MS);
   }
 

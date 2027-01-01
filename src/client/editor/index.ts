@@ -7,9 +7,9 @@
 import * as audio from "../audio.ts";
 import {
   PRIVATE_SOUNDS,
-  SYNTHESIZED,
-  SYNTHESIZED_NAMES,
-  type SynthesizedSound,
+  SOUNDS,
+  SOUND_NAMES,
+  type SoundName,
 } from "../soundTable.ts";
 import { GAME_PATCHES, isChanged, type Patches } from "../synth/gamePatches.ts";
 import {
@@ -45,12 +45,23 @@ const PAUSE = 0.25;
 const GROUPS: ReadonlyArray<readonly [title: string, SettingName[]]> = [
   [
     "Volume",
-    ["level", "at", "attack", "hold", "punch", "decay", "times", "every"],
+    [
+      "level",
+      "at",
+      "attack",
+      "hold",
+      "punch",
+      "decay",
+      "times",
+      "every",
+      "uneven",
+    ],
   ],
   [
     "Pitch",
     ["pitch", "slide", "jump", "jumpAt", "wobble", "wobbleRate", "width"],
   ],
+  ["Voice", ["mouth", "vowel", "vowelSlide", "throat"]],
   ["Tone", ["low", "lowSlide", "resonance", "high", "grit"]],
 ];
 
@@ -63,18 +74,17 @@ const status = find("status");
 interface State {
   patches: Patches;
   /** The sound that was changed last, to go back to on an undo. */
-  name: SynthesizedSound;
+  name: SoundName;
 }
 
 let history = new History<State>({
   patches: loadPatches(),
-  name: SYNTHESIZED_NAMES[0]!,
+  name: SOUND_NAMES[0]!,
 });
-let selected: SynthesizedSound = SYNTHESIZED_NAMES[0]!;
+let selected: SoundName = SOUND_NAMES[0]!;
 
-const patchOf = (name: SynthesizedSound) => history.current.patches[name];
-const isOwn = (name: SynthesizedSound) =>
-  isChanged(history.current.patches, name);
+const patchOf = (name: SoundName) => history.current.patches[name];
+const isOwn = (name: SoundName) => isChanged(history.current.patches, name);
 
 const say = (text: string) => {
   status.textContent = text;
@@ -126,7 +136,7 @@ function drawWave(samples: Float32Array) {
 
 // ----- changing -----------------------------------------------------------
 
-function commit(patches: Patches, name: SynthesizedSound) {
+function commit(patches: Patches, name: SoundName) {
   history.push({ patches, name });
   savePatches(patches);
   // Whatever was said about a file is old news now.
@@ -177,11 +187,8 @@ function download() {
 
 async function upload(file: File) {
   try {
-    const loaded = parsePatches(
-      JSON.parse(await file.text()),
-      SYNTHESIZED_NAMES,
-    );
-    const names = Object.keys(loaded) as SynthesizedSound[];
+    const loaded = parsePatches(JSON.parse(await file.text()), SOUND_NAMES);
+    const names = Object.keys(loaded) as SoundName[];
     if (!names.length) throw new Error("None of its sounds are in this game");
     selected = names.includes(selected) ? selected : names[0]!;
     commit({ ...history.current.patches, ...loaded }, selected);
@@ -196,9 +203,10 @@ async function upload(file: File) {
 
 // ----- what there is to see -----------------------------------------------
 
-function format(value: number, { unit, step: size }: Setting) {
+function format(value: number, { unit, step: size, names }: Setting) {
   const decimals = Math.min(String(size).split(".")[1]?.length ?? 0, 3);
-  return `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+  const suffix = names?.[Math.round(value)] ?? unit;
+  return `${value.toFixed(decimals)}${suffix ? ` ${suffix}` : ""}`;
 }
 
 function slider(
@@ -247,6 +255,7 @@ function slider(
 function isIdle(layer: Layer, name: SettingName) {
   switch (name) {
     case "every":
+    case "uneven":
       return settingOf(layer, "times") === 1;
     case "punch":
       return settingOf(layer, "hold") === 0;
@@ -256,6 +265,10 @@ function isIdle(layer: Layer, name: SettingName) {
       return settingOf(layer, "wobble") === 0;
     case "width":
       return layer.wave !== "square";
+    case "vowel":
+    case "vowelSlide":
+    case "throat":
+      return settingOf(layer, "mouth") === 0;
     default:
       return false;
   }
@@ -348,7 +361,7 @@ function editorView() {
   );
   return [
     h("h2", {}, selected),
-    h("p", {}, SYNTHESIZED[selected]),
+    h("p", {}, SOUNDS[selected]),
     h(
       "div",
       { className: "tools" },
@@ -418,7 +431,7 @@ function editorView() {
 }
 
 function listView() {
-  return SYNTHESIZED_NAMES.map((name) => {
+  return SOUND_NAMES.map((name) => {
     const isPrivate = (PRIVATE_SOUNDS as readonly string[]).includes(name);
     const entry = button(
       name,
@@ -441,7 +454,7 @@ function show() {
   const focus = document.activeElement?.id;
   list.replaceChildren(...listView());
   editor.replaceChildren(...editorView());
-  find<HTMLButtonElement>("resetAll").disabled = !SYNTHESIZED_NAMES.some(isOwn);
+  find<HTMLButtonElement>("resetAll").disabled = !SOUND_NAMES.some(isOwn);
   const patch = patchOf(selected);
   drawWave(render(patch, {}, audio.SAMPLE_RATE));
   if (focus) {
