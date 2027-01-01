@@ -2,8 +2,9 @@
 
 How to draw the game so that every pixel of the art is the same whole number of
 screen pixels, and nothing lies between two of them. The owner has
-[decided](#what-was-decided) how, on 2026-12-31. Of all this, only the two
-one-line fixes are built.
+[decided](#what-was-decided) how, on 2026-12-31. Of all this, the two one-line
+fixes and the [server-side renderer](#the-renderer-as-built) are built. The
+browser still draws the old way.
 
 In short:
 
@@ -249,6 +250,50 @@ renderer should work at art resolution from the start, even before the browser
 does. An image of that size, 26.7 by 16.7 tiles, is what somebody sees in a
 window of 1280 × 800, and what an AI player could be shown; enlarging it by a whole number is cheap if models read that better.
 
+### The renderer as built
+
+```bash
+node scripts/renderRegion.ts overworld,field:0:0 --at 50,50 --size 27x17 > out.png
+```
+
+| Where                     | What                                                               |
+| ------------------------- | ------------------------------------------------------------------ |
+| `src/shared/sheets.ts`    | Every sheet: its file, its layout, and whether it is old           |
+| `src/shared/scene.ts`     | `viewAround` is the camera, `paintScene` says what to paint        |
+| `src/shared/glyphs.ts`    | Text, from a sheet of glyphs                                       |
+| `src/stills/`             | The server's half: reads the art, paints, writes PNG files         |
+| `test/golden/stills/`     | What four scenes look like, painted from sheets made for the tests |
+| `scripts/bakeGlyphs.html` | Makes the sheet of glyphs, in a browser                            |
+
+`src/shared/` is type checked with the browser's settings and the server's, so
+nothing in there can use what only one of them has.
+
+- **PNG files need no package.** Node has the compression. What is left is about
+  200 lines, for the three kinds of PNG that our art comes in.
+- **Old sheets are resampled in memory** when they are loaded, each pixel taking
+  the color of the one in its place. To replace one, put the new file in place
+  and take its `resampledTo` out of `sheets.ts`. It is then drawn as large as it
+  is, and refused if it is not a whole number of frames.
+- **Names are in Pixelify Sans**, as in the browser. Every letter snapped to the
+  grid without a doubtful pixel, but for a few in the R. The font makes it hard to
+  tell a B from a G and a 5 from a 9, at this size and in the browser alike.
+- **Coordinates have digits of their own** (`digits.png`), for that reason. The
+  script draws them with `--coordinates`, and nobody else sees them.
+- **Left out:** particles, the flight of an item that was just thrown, and the
+  effects of potions. Hovering, bouncing, shaking and steps depend on the time
+  that `paintScene` is given, and are the same for everybody at the same time.
+  The browser starts them when it first hears of an entity, so step 4 will have
+  to pass that on.
+
+At 27 by 17 tiles, a town with 42 entities takes 3 ms to paint and 4.5 ms to
+compress, on an M-series Mac. Loading the art takes 40 ms, once.
+
+After an intentional change, regenerate the golden images and look at each one:
+
+```bash
+UPDATE_STILLS=1 npm test
+```
+
 ### What this means for the art refresh
 
 Every sheet gets replaced, 486 frames in all if the game keeps what it has:
@@ -270,9 +315,8 @@ Seven more character sheets are never loaded, and nothing on the server uses
   its sheet and stand it on the bottom of the hit box, so that a person can be 24
   wide and 32 high without changing what they bump into.
 - **Sheets are replaced one at a time.** Until its turn comes, each old sheet is
-  resampled once to 24 per tile by a script, and saved. That looks rough, as
-  above, but it keeps scaling out of both painters, and the grid is whole from
-  the first day. The resampled sheets go as the new ones arrive.
+  resampled to 24 per tile when it is loaded. That looks rough, as above, but it
+  keeps scaling out of both painters, and the grid is whole from the first day.
 - **Colors on screen are the colors in the sheets**, with no smoothing and no
   scaling, so a limited palette holds and a test can check it. Today
   `default.png` has 1,192 colors, `chest.png` 496, and `zombie.png` 1,544 with
@@ -301,8 +345,8 @@ The renderer comes before the grid, as planned:
 
 1. ~~The two one-line fixes: `pixelated`, and the debug crosses.~~ Done.
 2. ~~The font swap.~~ Done, but for the sheet of glyphs, which belongs to 3.
-3. The shared scene, in art pixels, the old sheets resampled to 24, and the
-   server painter with its golden images. The browser goes on as it is.
+3. ~~The shared scene, in art pixels, the old sheets resampled to 24, and the
+   server painter with its golden images. The browser goes on as it is.~~ Done.
 4. The grid in the browser: it paints the same scene into the small canvas, with
    the scale, particles and nametags. Send whole cells for items, which changes a
    value in a message and a test in `item.test.ts`.
@@ -312,9 +356,9 @@ The renderer comes before the grid, as planned:
 New art can arrive at any time once 3 is done, one sheet after another. Drawn
 earlier, it only has to be 24 pixels to a tile.
 
-Found on the way, and best fixed in 3: an entity vanishes as soon as its left
-edge leaves the screen, while the rest of it should still show (`drawAll`; from
-reading the code).
+Found on the way: an entity vanishes as soon as its left edge leaves the screen,
+while the rest of it should still show (`drawAll`; from reading the code). The
+shared scene does not do that, so 4 fixes it in the browser.
 
 ## What was not checked
 

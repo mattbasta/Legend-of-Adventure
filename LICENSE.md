@@ -49,6 +49,7 @@ converted to WOFF2 and are otherwise unchanged.
   Justprince. Licensed under the
   [SIL Open Font License 1.1](www/fonts/PixelifySans-OFL.txt). Taken from
   https://github.com/google/fonts/tree/main/ofl/pixelifysans.
+  `PixelifySans-11.png` is a picture of its letters, under the same license.
 - **Pixel Operator Bold** (`PixelOperator-Bold.woff2`): made by Jayvee Enaguas
   (HarvettFox96), 2009-2018, and released under
   [Creative Commons Zero 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
