@@ -3,25 +3,13 @@ import * as rng from "./rng.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 
 import * as pairing from "./terrainGen/pairing.ts";
-import { Drawing, type Area } from "./terrainGen/canvas.ts";
+import { Drawing, type AddedEntity, type Area } from "./terrainGen/canvas.ts";
 import { Portal } from "./terrainGen/portal.ts";
 import { BUILDING_KIND } from "./terrainGen/buildings/index.ts";
 import { DUNGEON_KIND } from "./terrainGen/dungeons/index.ts";
 import { FIELD_KIND } from "./terrainGen/fields/index.ts";
 import type { RegionAddress, RegionKind } from "./terrainGen/regionKind.ts";
 import { clamp } from "./util.ts";
-
-export const getCoordRNG = (
-  x: number,
-  y: number,
-  instance: number | null = null,
-) => {
-  if (instance != null) {
-    return new rng.MT(pairing.getCoordInt(pairing.getCoordInt(x, y), instance));
-  } else {
-    return new rng.MT(pairing.getCoordInt(x, y));
-  }
-};
 
 export const getNameRNG = (name: string) =>
   new rng.MT(pairing.getNameInt(name));
@@ -189,6 +177,8 @@ export class Terrain {
   portals: Set<Portal>;
   /** The parts of the region that were given a name as they were drawn. */
   areas: Area[];
+  /** Who and what the region was drawn with, for it to bring to life. */
+  entities: AddedEntity[];
 
   constructor(region: RegionAddress) {
     const kind = KINDS[region.type];
@@ -218,6 +208,7 @@ export class Terrain {
     }
     this.portals = new Set(drawing.portals);
     this.areas = drawing.areas;
+    this.entities = drawing.entities;
   }
 
   renderDownTilemap() {

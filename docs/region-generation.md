@@ -23,28 +23,29 @@ they do. In **Python** an interior was a single room drawn by hand.
 Every region is drawn on a canvas: fields with their towns and dungeon
 entrances, dungeon rooms, houses and shops.
 
-| What              | Where                                      | Notes                                                                       |
-| ----------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
-| The canvas        | `src/terrainGen/canvas.ts`                 | `Canvas`, `Drawing`, pieces and nine patches                                |
-| What plans share  | `src/terrainGen/plan.ts`                   | `Side`, and the `check` that every room can be walked to                    |
-| Region types      | `src/terrainGen/regionKind.ts`             | `RegionKind` and `RegionAddress`; each generator exports its own kind       |
-| Field tiles       | `src/terrainGen/fields/tiles.ts`           | roads and every town building; the ground is in `tilesets.ts`               |
-| Fields            | `src/terrainGen/fields/index.ts`           | `FIELD_KIND`, `drawField`: the ground, then a town or a dungeon entrance    |
-| Dungeon entrances | `src/terrainGen/fields/dungeonEntrance.ts` | `isDungeonEntrance` and `drawDungeonEntrance`                               |
-| Towns             | `src/terrainGen/fields/towns.ts`           | `isTown`, `drawTown`, and a function per building                           |
-| Interior tiles    | `src/terrainGen/buildings/interiors.ts`    | the only file with those numbers in it                                      |
-| The floor plan    | `src/terrainGen/buildings/floorPlan.ts`    | `planFloor` and `floorPlanOf`                                               |
-| Houses and shops  | `src/terrainGen/buildings/index.ts`        | `BUILDING_KIND`, `drawBuilding`, `drawFloor` and a function per thing drawn |
-| Dungeon tiles     | `src/terrainGen/dungeons/tiles.ts`         | the only file with those numbers in it                                      |
-| The level plan    | `src/terrainGen/dungeons/levelPlan.ts`     | `planLevel`, `getLevelPlan` and a `check` with more rules                   |
-| Dungeon rooms     | `src/terrainGen/dungeons/index.ts`         | `DUNGEON_KIND`, `drawDungeon`, `drawDungeonRoom` and a table of room types  |
+| What                      | Where                                      | Notes                                                                       |
+| ------------------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
+| The canvas                | `src/terrainGen/canvas.ts`                 | `Canvas`, `Drawing`, pieces, nine patches, and `addEntity`                  |
+| What plans share          | `src/terrainGen/plan.ts`                   | `Side`, and the `check` that every room can be walked to                    |
+| Region types              | `src/terrainGen/regionKind.ts`             | `RegionKind` and `RegionAddress`; each generator exports its own kind       |
+| Field tiles               | `src/terrainGen/fields/tiles.ts`           | roads and every town building; the ground is in `tilesets.ts`               |
+| Fields                    | `src/terrainGen/fields/index.ts`           | `FIELD_KIND`, `drawField`: the ground, then a town or a dungeon entrance    |
+| Dungeon entrances         | `src/terrainGen/fields/dungeonEntrance.ts` | `isDungeonEntrance` and `drawDungeonEntrance`                               |
+| Towns                     | `src/terrainGen/fields/towns.ts`           | `isTown`, `drawTown`, and a function per building                           |
+| Interior tiles            | `src/terrainGen/buildings/interiors.ts`    | the only file with those numbers in it                                      |
+| The floor plan            | `src/terrainGen/buildings/floorPlan.ts`    | `planFloor` and `floorPlanOf`                                               |
+| Houses and shops          | `src/terrainGen/buildings/index.ts`        | `BUILDING_KIND`, `drawBuilding`, `drawFloor` and a function per thing drawn |
+| What chests and pots hold | `src/terrainGen/buildings/stock.ts`        | `chestContents` and `potSecret`                                             |
+| Dungeon tiles             | `src/terrainGen/dungeons/tiles.ts`         | the only file with those numbers in it                                      |
+| The level plan            | `src/terrainGen/dungeons/levelPlan.ts`     | `planLevel`, `getLevelPlan` and a `check` with more rules                   |
+| Dungeon rooms             | `src/terrainGen/dungeons/index.ts`         | `DUNGEON_KIND`, `drawDungeon`, `drawDungeonRoom` and a table of room types  |
 
 Each generator exports a `RegionKind`: how big a region of its type is, which
 image and tile table it is drawn with, and the function that draws one.
 `Terrain` looks the kind up by the region's type, makes the canvas, has the
 kind draw on it, and takes from the drawing its tiles, its portals, its named
-areas and, worked out from the tiles, its hitmap. That is all `terrain.ts`
-knows about any type of region.
+areas, who and what is there from the start and, worked out from the tiles,
+its hitmap. That is all `terrain.ts` knows about any type of region.
 
 A generator is handed the canvas and a `RegionAddress`, which is what the
 region's id says: its type, its parent, its coordinates and its instance. No
@@ -54,8 +55,9 @@ way down to a dungeon is for `fields/` to say, with `isTown` and
 generate a region: `resources/tilesets/` is gone, and so are
 `featureTiles.ts`, `Terrain.fillArea` and the hitmap's drawing methods.
 
-What comes out is tile for tile, wall for wall and portal for portal what it
-was. Before each old generator was deleted, a test drew with both and found
+What comes out is tile for tile, wall for wall, portal for portal and
+creature for creature what it was. Nine regions are pinned in `test/golden/`,
+with who is in each. Before each old generator was deleted, a test drew with both and found
 no difference: 7,800 buildings; 10,187 rooms of 500 dungeon levels, whose
 plans were compared as well; and 300 plain fields, 3,000 towns and 2,000
 dungeon entrances.
@@ -71,8 +73,27 @@ Where what was built differs from the sketches further down:
   dead end for the stairs.
 - **`canvas.portal` takes today's string** (`".."`) and where to arrive.
   Typed targets are item 8.
-- **There is no `canvas.spawn` yet.** Chests and pots are still found by
-  their tiles, which `regions.ts` now knows by name. That is item 6.
+- **`canvas.addEntity` is what the sketches call `canvas.spawn`.** A
+  generator puts who and what a region starts with on the canvas: a creature
+  by its type, a chest with what it holds, a pot with its look and what it
+  hides. `canvas.addEntityAnywhere` rolls for somewhere on that canvas with
+  room for a body, so whoever is put on a room's floor is in that room.
+  `Terrain.entities` keeps them, and `Region` only brings them to life. Its
+  `populate` methods are gone.
+- **Nobody is put anywhere in particular yet.** Who is in a region is rolled
+  after it is drawn, with the dice and in the order that `Region` used, on a
+  canvas that is the whole region but for its edge. Chests and pots are
+  filled by a pass over the finished tiles, in `stock`, because their
+  contents were always rolled row after row. So everyone is where they were:
+  2,069 regions were built before and after, and the 10,616 creatures,
+  chests and pots in them came out the same to the last digit and the last
+  item. Putting the trader behind the counter changes who is where, and
+  wants the dice of item 9 first.
+- **Three things about those dice were kept.** Nobody starts along the
+  bottom of a region, as a place is rolled as if `y` were the top of a body
+  and tested as its bottom. A building's people are rolled from its door's
+  number and not its town, so the same family is behind the third door of
+  every town. And the last weapon prefix and the last food are never found.
 - **The dice are one stream, thrown in the old order.** So `drawFloor`
   furnishes rooms in a second pass, `storage` throws chests at the whole
   room the way it always did, and `STORAGE_ROOM_CLEAR_COLUMN` is still
@@ -96,8 +117,8 @@ Where what was built differs from the sketches further down:
   drawing as it goes. Each building is a labelled child of the field, so
   `Terrain.areas` says where every house, shop and door is.
 
-Items 2 to 5, 7 and the drawing half of 16 are done. Not built: item 1,
-item 6 and items 8 onwards.
+Items 1 to 7 and the drawing half of 16 are done. Not built: items 8
+onwards.
 
 What was found in towns and kept, so that nothing changed:
 
@@ -878,7 +899,7 @@ there, for the rest of item 16:
   that no two plots overlap and no road crosses one. The second fails today
   in about one town in fourteen.
 - **A field and its town share dice.** The population of a field is seeded
-  exactly like its town (`regions.ts:341`).
+  exactly like its town (`fields/index.ts`).
 - **A town's people start anywhere** in a field 100 tiles wide.
 - **`TOWN_MAX_EDGE` is 190** in a field that is 100 wide, so it never
   applies.
