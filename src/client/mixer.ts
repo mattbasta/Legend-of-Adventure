@@ -7,7 +7,13 @@ import { makeEcho } from "./synth/echo.ts";
  * What a sound is, which decides what it goes through on its way out. What is
  * `ours` is not in the world, like a click of the inventory or our own heart.
  */
-export type Channel = "sounds" | "ambience" | "ours";
+export type Channel = "sounds" | "voices" | "ambience" | "ours";
+
+/** Something that plays, and that can be faded. */
+export interface Playing {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+}
 
 /** Something that echoes, which goes on for a while after it is told to stop. */
 interface Echoing {
@@ -41,9 +47,9 @@ const PANNED = Math.SQRT2;
 /**
  * Everything between a sound and the speakers:
  *
- *     sounds, ambience ──> echo ──┐
- *     music ──> muffled by walls ─┴─> hearing ──┐
- *     ours ─────────────────────────────────────┴─> limiter ──> out
+ *     sounds, voices, ambience ──> echo ──┐
+ *     music ──> muffled by walls ─────────┴─> hearing ──┐
+ *     ours ─────────────────────────────────────────────┴─> limiter ──> out
  *
  * All of it but the echoes is always there, and does nothing most of the time.
  */
@@ -85,10 +91,12 @@ export class Mixer {
     this.world.connect(this.ears.input);
     this.channels = {
       sounds: this.gain(1),
+      voices: this.gain(1),
       ambience: this.gain(1),
       ours: this.gain(1),
     };
     this.channels.sounds.connect(this.world);
+    this.channels.voices.connect(this.world);
     this.channels.ambience.connect(this.world);
     this.channels.ours.connect(limiter);
 
@@ -102,18 +110,18 @@ export class Mixer {
   }
 
   /** Plays a sound once. */
-  play(buffer: AudioBuffer, channel: Channel, heard: Heard) {
+  play(buffer: AudioBuffer, channel: Channel, heard: Heard): Playing {
     const source = new AudioBufferSourceNode(this.ctx, { buffer });
     const panner = new StereoPannerNode(this.ctx, { pan: heard.pan });
-    const level = this.gain(heard.volume * PANNED);
+    const gain = this.gain(heard.volume * PANNED);
     if (heard.low < HIGHEST) {
-      source.connect(this.filter("lowpass", heard.low)).connect(level);
+      source.connect(this.filter("lowpass", heard.low)).connect(gain);
     } else {
-      source.connect(level);
+      source.connect(gain);
     }
-    level.connect(panner).connect(this.channels[channel]);
+    gain.connect(panner).connect(this.channels[channel]);
     source.start();
-    return source;
+    return { source, gain };
   }
 
   /** The last echo rings out, for a sound to trail off behind whoever leaves. */

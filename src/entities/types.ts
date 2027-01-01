@@ -7,7 +7,8 @@ import type { RegionEvent } from "../events.ts";
 import type { Body } from "../geometry.ts";
 import type { RNG } from "../rng.ts";
 import type { EntityChanges, ParticleMacro } from "../shared/messages.ts";
-import type { WorldSound } from "../shared/worldSounds.ts";
+import type { Voice } from "../shared/voices.ts";
+import type { HurtSound, WorldSound } from "../shared/worldSounds.ts";
 import type { Hitmap } from "../terrain.ts";
 import type { EntityType } from "../types.ts";
 import type { Disposition } from "./components/dispositions/disposition.ts";
@@ -154,14 +155,25 @@ export interface EntityHost {
 /** A fixed value, or a set to pick from once at spawn. */
 export type PerInstance<T> = T | readonly T[];
 
+/**
+ * A sprite, and what goes with it: a Grandma has neither the face nor the voice of
+ * a young man.
+ */
+export interface Look {
+  readonly image: string;
+  /** Goes by one of these. Omit them for no nametag. */
+  readonly names?: PerInstance<string>;
+  /** Omit it for something that does not talk. */
+  readonly voice?: Voice;
+}
+
 export interface SpeciesTraits {
   readonly health: number;
   readonly size: readonly [width: number, height: number];
   readonly speed: number;
   readonly proto: "avatar" | "animal";
   /** A list is resolved once at spawn, so sprites never flicker. */
-  readonly image: PerInstance<string>;
-  readonly nametag?: PerInstance<string>;
+  readonly looks: PerInstance<Look>;
   readonly faction?: Faction;
   readonly weapon?: string;
   /** Heard with each blow it strikes. Omit it for one that strikes in silence. */
@@ -186,7 +198,7 @@ export interface SpeciesTraits {
   readonly packLeeway?: number;
   readonly hurtParticle: ParticleMacro;
   /** Heard when it is hurt. Omit it for a person's grunt. */
-  readonly hurtSound?: WorldSound;
+  readonly hurtSound?: HurtSound;
   readonly disposition: Disposition;
 }
 

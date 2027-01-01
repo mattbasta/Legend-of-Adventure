@@ -12,13 +12,7 @@ let health = MAX_HEALTH;
 let lowHealth: ReturnType<typeof setInterval> | null = null;
 
 comm.messages.on("health", function (message) {
-  const newHealth = Math.trunc(message.health);
-
-  if (newHealth < health) {
-    sound.playOwn("hit_grunt");
-  }
-
-  setHealth(newHealth);
+  setHealth(Math.trunc(message.health));
 });
 
 // The next connection comes with a new player, whose health goes unsaid.

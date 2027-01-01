@@ -5,6 +5,7 @@
  */
 
 import { clamp } from "../../shared/clamp.ts";
+import type { SoundArg } from "../../shared/worldSounds.ts";
 
 export const WAVES = ["sine", "triangle", "square", "saw", "noise"] as const;
 export type Wave = (typeof WAVES)[number];
@@ -221,15 +222,69 @@ export type TweakName = keyof typeof TWEAKS;
 export const TWEAK_NAMES = Object.keys(TWEAKS) as TweakName[];
 export type Tweak = { [name in TweakName]?: number };
 
+/** The same, for what may go down as well as up. */
+export const SIGNED_TWEAKS = Object.fromEntries(
+  TWEAK_NAMES.map((name) => [
+    name,
+    { ...TWEAKS[name], min: -TWEAKS[name].max } satisfies Setting,
+  ]),
+) as Record<TweakName, Setting>;
+
+export function addTweaks(...tweaks: Tweak[]): Tweak {
+  const sum: Tweak = {};
+  for (const tweak of tweaks) {
+    for (const name of TWEAK_NAMES) {
+      const value = tweak[name];
+      if (value) sum[name] = (sum[name] ?? 0) + value;
+    }
+  }
+  return sum;
+}
+
 export type Layer = { wave: Wave } & { [name in SettingName]?: number };
 
 export interface Patch {
   layers: Layer[];
+  /**
+   * Words with commas between them, one of which is said in place of the layers if
+   * whoever makes the sound has a voice.
+   */
+  say?: string;
   /** How far chance may take it, either way, each time it plays. */
   vary?: Tweak;
+  /**
+   * What each argument does to it at 1, and the opposite of which it does at 0. At
+   * 0.5 it does nothing.
+   */
+  args?: { [arg in SoundArg]?: Tweak };
 }
 
 export const MAX_LAYERS = 8;
+export const MAX_WORDS_LENGTH = 200;
+const ARGS = ["weight", "force"] as const satisfies readonly SoundArg[];
+
+export const wordsOf = ({ say = "" }: Patch): string[] =>
+  say
+    .split(",")
+    .map((word) => word.trim())
+    .filter(Boolean);
+
+/** What a patch makes of its arguments. */
+export const tweakBy = (
+  { args = {} }: Patch,
+  values: { [arg in SoundArg]?: number },
+): Tweak =>
+  addTweaks(
+    ...ARGS.map((arg) => {
+      const by = ((values[arg] ?? 0.5) - 0.5) * 2;
+      return Object.fromEntries(
+        Object.entries(args[arg] ?? {}).map(([name, value]) => [
+          name,
+          value * by,
+        ]),
+      );
+    }),
+  );
 
 export const settingOf = (layer: Layer, name: SettingName): number =>
   layer[name] ?? SETTINGS[name].initial;
@@ -267,7 +322,7 @@ export function parsePatch(value: unknown, name: string): Patch {
   if (!isObject(value) || !Array.isArray(value["layers"])) {
     throw new Error(`"${name}" has no layers`);
   }
-  const { layers, vary } = value;
+  const { layers, say, vary, args } = value;
   if (layers.length < 1 || layers.length > MAX_LAYERS) {
     throw new Error(`"${name}" has to have 1 to ${MAX_LAYERS} layers`);
   }
@@ -282,10 +337,31 @@ export function parsePatch(value: unknown, name: string): Patch {
       return { wave, ...parseNumbers(layer, SETTINGS, where) };
     }),
   };
+  if (say !== undefined) {
+    if (typeof say !== "string" || say.length > MAX_WORDS_LENGTH) {
+      throw new Error(
+        `"${name}": "say" has to be at most ${MAX_WORDS_LENGTH} characters`,
+      );
+    }
+    if (say.trim()) patch.say = say.trim();
+  }
   if (vary !== undefined) {
     if (!isObject(vary)) throw new Error(`"${name}": "vary" is not a list`);
     const tweak = parseNumbers(vary, TWEAKS, `"${name}", vary`);
     if (Object.keys(tweak).length) patch.vary = tweak;
+  }
+  if (args !== undefined) {
+    if (!isObject(args)) throw new Error(`"${name}": "args" is not a list`);
+    for (const arg of ARGS) {
+      const does = args[arg];
+      if (does === undefined) continue;
+      const where = `"${name}", ${arg}`;
+      if (!isObject(does)) throw new Error(`${where} is not a list`);
+      const tweak = parseNumbers(does, SIGNED_TWEAKS, where);
+      if (Object.keys(tweak).length) {
+        patch.args = { ...patch.args, [arg]: tweak };
+      }
+    }
   }
   return patch;
 }

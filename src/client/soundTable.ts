@@ -30,7 +30,6 @@ export const SOUNDS: Record<SoundName, string> = {
   wolf_hurt: "A wolf gets hurt.",
   zombie_hurt: "A zombie gets hurt.",
   zombie_attack: "A zombie strikes at somebody.",
-  zombie_groan: "A zombie, every now and then.",
   death_waker_hurt: "A death waker gets hurt.",
   death_waker_summon: "A death waker shakes, and then raises zombies.",
   death_waker_gurgle: "A death waker, every now and then.",

@@ -18,14 +18,15 @@ import type {
   ServerMessage,
 } from "../shared/messages.ts";
 import { PROTOCOL_VERSION } from "../shared/protocolVersion.ts";
-import type { WorldSound } from "../shared/worldSounds.ts";
+import { type Voice, VOICES } from "../shared/voices.ts";
+import type { SoundArgs, WorldSound } from "../shared/worldSounds.ts";
 import { RegionType, WorldType } from "../terrainGen/constants.ts";
 import { EntityType } from "../types.ts";
 import { absurd, clamp } from "../util.ts";
 import type { Viewer } from "../viewer.ts";
 import { Animat } from "./animat.ts";
 import { Inert } from "./components/dispositions/inert.ts";
-import type { TaskId } from "./entity.ts";
+import { type TaskId, weightOf } from "./entity.ts";
 import type {
   EntityDescription,
   EntityId,
@@ -33,6 +34,7 @@ import type {
   RegionView,
   SpeciesTraits,
 } from "./types.ts";
+import { voiceOf } from "./voice.ts";
 
 export const MAX_HEALTH = 100;
 /** One heart on the client; any less barely shows. */
@@ -50,6 +52,9 @@ const EID_RANDOM_LENGTH = 8;
 /** Where the dead wake up, in the spawn region. */
 const RESPAWN_POINT: Point = { x: 50, y: 50 };
 
+/** How far a player's voice may be from the usual one, in semitones. */
+const VOICE_SPREAD = 3;
+
 /** The odds, each tick, that somebody in god mode gives off a sparkle. */
 const SPARKLE_ODDS = 1 / 3;
 
@@ -62,7 +67,7 @@ const PLAYER: SpeciesTraits = {
   size: [1, 1],
   speed: PLAYER_SPEED,
   proto: "avatar",
-  image: "avatar",
+  looks: { image: "avatar", voice: VOICES.player },
   hurtParticle: "bloodspatter",
   disposition: new Inert(),
 };
@@ -137,6 +142,20 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     }
     this.region.add(this);
     this.showLevel();
+    this.send({
+      type: "entityUpdated",
+      origin: LOCAL_EID,
+      changes: this.voiceUpdate(),
+    });
+  }
+
+  /** There are more players than people of any other kind, and all look alike. */
+  protected override ownVoice(voice: Voice): Voice {
+    return voiceOf(voice, this.eid, VOICE_SPREAD);
+  }
+
+  private voiceUpdate(): EntityChanges {
+    return this.voice ? { voice: this.voice } : {};
   }
 
   /**
@@ -220,7 +239,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   /** Swings at whatever is within reach, however often the client asks. */
   attack(weapon: string): void {
     if (this.strike(middleOf(this), weapon)) {
-      this.announceSound("weapon_swing");
+      this.sound("weapon_swing", { weight: weightOf(weapon) });
     }
   }
 
@@ -294,7 +313,11 @@ export class Player extends Animat implements CheatTarget, ItemUser {
       viewer.playerLeft();
       return;
     }
-    const changes = { ...this.describe(), ...this.locationUpdate() };
+    const changes = {
+      ...this.describe(),
+      ...this.locationUpdate(),
+      ...this.voiceUpdate(),
+    };
     const howThingsStand: ServerMessage[] = [
       ...this.region.introductionsFor(this),
       { type: "entityUpdated", origin: LOCAL_EID, changes },
@@ -361,10 +384,21 @@ export class Player extends Animat implements CheatTarget, ItemUser {
     this.send({ type: "particles", origin: null, ...particles, on });
   }
 
-  announceSound(name: WorldSound): void {
-    // From nobody, or our own client would not be told.
+  /** Our own client is told as well, of whatever we sound like. */
+  override sound<Name extends WorldSound>(
+    name: Name,
+    args?: SoundArgs<Name>,
+  ): void {
     const { x, y } = this;
-    this.host.broadcast({ type: "sound", origin: null, sound: name, x, y });
+    this.send({
+      type: "sound",
+      origin: LOCAL_EID,
+      sound: name,
+      x,
+      y,
+      ...(args && { args }),
+    });
+    super.sound(name, args);
   }
 
   // ----- each tick --------------------------------------------------------
@@ -428,7 +462,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
       const region = getRegionData(target);
       const sound = passageSound(this.region.type, region[1]);
-      this.announceSound(sound);
+      this.sound(sound);
       // Our client lets go of its keys, but we would walk on until it said so.
       this.halt();
       this.sendToLocation(...region, destination);
@@ -507,8 +541,8 @@ export class Player extends Animat implements CheatTarget, ItemUser {
 
   // ----- health -----------------------------------------------------------
 
-  protected override onHurt(): void {
-    super.onHurt();
+  protected override onHurt(damage: number): void {
+    super.onHurt(damage);
     this.showOwnParticles(this.blood());
     this.sendHealth();
   }
@@ -602,7 +636,7 @@ export class Player extends Animat implements CheatTarget, ItemUser {
   override pickUp(itemCode: string): boolean {
     const taken = this.giveItem(itemCode) !== null;
     if (taken) {
-      this.announceSound("item_pickup");
+      this.sound("item_pickup");
     }
     return taken;
   }

@@ -18,7 +18,7 @@ const pick = <T>(options: readonly T[]): T =>
 const maybe = (odds: number) => Math.random() < odds;
 
 /** Within the limits, rounded to what the sliders can show, and no defaults. */
-function tidy({ layers, vary }: Patch): Patch {
+function tidy({ layers, ...rest }: Patch): Patch {
   const rounded = layers.map((layer) => {
     const copy: Layer = { wave: layer.wave };
     for (const name of SETTING_NAMES) {
@@ -27,11 +27,11 @@ function tidy({ layers, vary }: Patch): Patch {
     }
     return copy;
   });
-  return parsePatch({ layers: rounded, ...(vary && { vary }) }, "sound");
+  return parsePatch({ layers: rounded, ...rest }, "sound");
 }
 
 /** Moves everything that a sound sets a little, and leaves the rest alone. */
-export function nudge({ layers, vary }: Patch): Patch {
+export function nudge({ layers, ...rest }: Patch): Patch {
   const moved = layers.map((layer) => {
     const copy = { ...layer };
     for (const name of SETTING_NAMES) {
@@ -43,7 +43,7 @@ export function nudge({ layers, vary }: Patch): Patch {
     }
     return copy;
   });
-  return tidy({ layers: moved, ...(vary && { vary }) });
+  return tidy({ layers: moved, ...rest });
 }
 
 /** Anything at all. Most of it is awful. */

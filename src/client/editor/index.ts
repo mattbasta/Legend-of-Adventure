@@ -5,9 +5,13 @@
  * `src/client/synth/patches.json`.
  */
 import { RegionType } from "../../shared/regionType.ts";
+import { type Voice, VOICES } from "../../shared/voices.ts";
+import { SOUND_ARGS, type SoundArg } from "../../shared/worldSounds.ts";
 import * as audio from "../audio.ts";
 import { HEARD_EFFECTS, hearingWith } from "../hearing.ts";
-import { heardFrom } from "../mixing.ts";
+import { loadLetters } from "../letters.ts";
+import type { Channel, Playing } from "../mixer.ts";
+import { heardFrom, HERE } from "../mixing.ts";
 import { PLACES } from "../places.ts";
 import {
   OUR_SOUNDS,
@@ -26,6 +30,7 @@ import {
   formatPatches,
   type Layer,
   MAX_LAYERS,
+  MAX_WORDS_LENGTH,
   type Patch,
   parsePatch,
   parsePatches,
@@ -33,11 +38,15 @@ import {
   type SettingName,
   SETTINGS,
   settingOf,
+  SIGNED_TWEAKS,
   TWEAK_NAMES,
   TWEAKS,
   WAVES,
+  wordsOf,
 } from "../synth/patch.ts";
-import { chance, render } from "../synth/render.ts";
+import { type Cause, perform } from "../synth/perform.ts";
+import { render } from "../synth/render.ts";
+import { type Letters, speak } from "../synth/speech.ts";
 import { button, h } from "./dom.ts";
 import { newLayer, nudge, START_NAMES, startFrom } from "./explore.ts";
 import { History } from "./history.ts";
@@ -91,40 +100,60 @@ let selected: SoundName = SOUND_NAMES[0]!;
 const patchOf = (name: SoundName) => history.current.patches[name];
 const isOwn = (name: SoundName) => isChanged(history.current.patches, name);
 
-const say = (text: string) => {
+const tell = (text: string) => {
   status.textContent = text;
 };
 
+let letters: Letters | null = null;
+void loadLetters().then((loaded) => {
+  letters = loaded;
+});
+
 // ----- playing ------------------------------------------------------------
 
-let playing: AudioBufferSourceNode | null = null;
+let playing: Playing | null = null;
 /** Counts up, for a row that is under way to notice that it is over. */
 let turn = 0;
 
-/** Plays a sound `count` times, each a little different, in place of the last. */
-async function play(patch: Patch, count = 1) {
+/** Plays what `make` gives, `count` times, in place of whatever played last. */
+async function playSamples(
+  make: () => Float32Array<ArrayBuffer> | null,
+  channel: Channel,
+  count = 1,
+) {
   const ours = ++turn;
-  playing?.stop();
+  playing?.source.stop();
   playing = null;
   await audio.allowSound();
-  const isOurs = (OUR_SOUNDS as readonly string[]).includes(selected);
   const { isBackwards, reach } = hearing();
   for (let i = 0; i < count && ours === turn; i++) {
-    const samples = render(patch, chance(patch.vary), audio.SAMPLE_RATE);
+    const samples = make();
+    if (!samples) return;
     drawWave(samples);
     const buffer = audio.toBuffer(samples);
-    playing = isOurs
-      ? audio.playOnce(buffer, "ours")
-      : audio.playOnce(
-          isBackwards ? audio.reversed(buffer) : buffer,
-          "sounds",
-          heardFrom(listening.tiles, 0, reach)!,
-        );
+    playing =
+      channel === "ours"
+        ? audio.playOnce(buffer, channel, HERE)
+        : audio.playOnce(
+            isBackwards ? audio.reversed(buffer) : buffer,
+            channel,
+            heardFrom(listening.tiles, 0, reach)!,
+          );
     const seconds = samples.length / audio.SAMPLE_RATE + PAUSE;
     if (i < count - 1) {
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
     }
   }
+}
+
+/** Plays a sound `count` times, each a little different. */
+function play(patch: Patch, count = 1) {
+  const isOurs = (OUR_SOUNDS as readonly string[]).includes(selected);
+  return playSamples(
+    () => perform(patch, cause(), letters, audio.SAMPLE_RATE),
+    isOurs ? "ours" : "sounds",
+    count,
+  );
 }
 
 function drawWave(samples: Float32Array) {
@@ -155,7 +184,40 @@ const NEARLY_DEAD = "nearly dead";
  * How a sound is tried out. That is no part of the sound, so it is neither saved
  * nor undone.
  */
-const listening = { place: "", state: "", tiles: 0 };
+const listening = {
+  place: "",
+  state: "",
+  tiles: 0,
+  voice: "player",
+  args: { weight: 0.5, force: 0.5 } satisfies Record<SoundArg, number>,
+};
+
+const isVoice = (name: string): name is keyof typeof VOICES =>
+  Object.hasOwn(VOICES, name);
+
+const cause = (): Cause => ({
+  args: listening.args,
+  voice: isVoice(listening.voice) ? VOICES[listening.voice] : null,
+});
+
+/** What the server says along with a sound. */
+const argsOf = (name: SoundName): readonly SoundArg[] =>
+  (SOUND_ARGS as { [name in SoundName]?: readonly SoundArg[] })[name] ?? [];
+
+const ARGS: Record<SoundArg, { label: string; most: string; least: string }> = {
+  weight: {
+    label: "Weight",
+    most: "Something heavy",
+    least: "Something light",
+  },
+  force: { label: "Force", most: "A hard blow", least: "A weak one" },
+};
+const ARG: Omit<Setting, "label"> = {
+  min: 0,
+  max: 1,
+  step: 0.05,
+  initial: 0.5,
+};
 
 const DISTANCE: Setting = {
   label: "Sideways",
@@ -178,19 +240,20 @@ function listen(change: Partial<typeof listening>) {
     audio.setPlace(kind ? PLACES[kind] : null);
   }
   audio.setHearing(hearing());
-  void play(patchOf(selected));
+  if (isTalking) talk();
+  else void play(patchOf(selected));
 }
 
 function choice(
-  name: "place" | "state",
+  name: "place" | "state" | "voice",
   label: string,
-  none: string,
+  none: string | null,
   options: readonly string[],
 ) {
   const select = h(
     "select",
     { id: name, onchange: () => listen({ [name]: select.value }) },
-    h("option", { value: "", textContent: none }),
+    none !== null && h("option", { value: "", textContent: none }),
     ...options.map((option) => h("option", {}, option)),
   );
   select.value = listening[name];
@@ -205,6 +268,7 @@ function choice(
 function listeningView() {
   const places = Object.values(RegionType);
   const states = [...HEARD_EFFECTS, NEARLY_DEAD];
+  const hasWords = !isTalking && wordsOf(patchOf(selected)).length > 0;
   return h(
     "section",
     { className: "layer" },
@@ -215,11 +279,122 @@ function listeningView() {
       { className: "listening" },
       choice("place", "Where", "nowhere", places),
       choice("state", "While", "all is well", states),
+      hasWords && choice("voice", "From", "nobody", Object.keys(VOICES)),
       slider("tiles", DISTANCE, listening.tiles, false, (tiles) =>
         listen({ tiles }),
       ),
+      ...(isTalking ? [] : argsOf(selected)).map((arg) =>
+        slider(
+          arg,
+          { ...ARG, label: ARGS[arg].label },
+          listening.args[arg],
+          false,
+          (value) => listen({ args: { ...listening.args, [arg]: value } }),
+        ),
+      ),
     ),
   );
+}
+
+// ----- talking ------------------------------------------------------------
+
+/** Whether the page is about the voices, rather than a sound. */
+let isTalking = false;
+
+/** What is tried out there. It is not remembered: voices come from the server. */
+const talking: { text: string; who: keyof typeof VOICES; voice: Voice } = {
+  text: "Where are you from, partner?",
+  who: "man",
+  voice: VOICES.man,
+};
+
+const VOICE_SETTINGS = {
+  pitch: { ...SIGNED_TWEAKS.pitch, min: -24, max: 24, step: 0.5 },
+  length: { ...SIGNED_TWEAKS.length, max: 2 },
+  grit: { ...TWEAKS.grit, max: 1 },
+  level: SIGNED_TWEAKS.level,
+} satisfies Record<keyof Voice, Setting>;
+
+const talk = () =>
+  void playSamples(
+    () => letters && speak(letters, talking.text, talking.voice),
+    "voices",
+  );
+
+function talkView() {
+  const who = h(
+    "select",
+    {
+      id: "who",
+      onchange: () => {
+        if (!isVoice(who.value)) return;
+        talking.who = who.value;
+        talking.voice = VOICES[who.value];
+        show();
+        talk();
+      },
+    },
+    ...Object.keys(VOICES).map((name) => h("option", {}, name)),
+  );
+  who.value = talking.who;
+  const text = h("input", {
+    id: "text",
+    type: "text",
+    value: talking.text,
+    onchange: () => {
+      talking.text = text.value;
+      talk();
+    },
+  });
+  return [
+    h("h2", {}, "Voices"),
+    h(
+      "p",
+      {},
+      "How people talk, and zombies. This is only to try them out: nothing here is saved.",
+    ),
+    h(
+      "div",
+      { className: "tools" },
+      button("Say it", talk, { id: "play", className: "main" }),
+      h(
+        "div",
+        { className: "choice" },
+        h("label", { htmlFor: "who", textContent: "As" }),
+        who,
+      ),
+    ),
+    h(
+      "div",
+      { className: "words" },
+      h("label", { htmlFor: "text", textContent: "Says" }),
+      text,
+    ),
+    waveView(),
+    listeningView(),
+    h(
+      "section",
+      { className: "layer" },
+      h("h3", {}, "Voice"),
+      h("p", {}, "How far it is from the voice in the recordings."),
+      h(
+        "div",
+        { className: "groups" },
+        ...Object.entries(VOICE_SETTINGS).map(([name, setting]) =>
+          slider(
+            `voice-${name}`,
+            setting,
+            talking.voice[name as keyof Voice] ?? 0,
+            false,
+            (value) => {
+              talking.voice = { ...talking.voice, [name]: value };
+              talk();
+            },
+          ),
+        ),
+      ),
+    ),
+  ];
 }
 
 // ----- changing -----------------------------------------------------------
@@ -228,7 +403,7 @@ function commit(patches: Patches, name: SoundName) {
   history.push({ patches, name });
   savePatches(patches);
   // Whatever was said about a file is old news now.
-  say("");
+  tell("");
   show();
 }
 
@@ -249,8 +424,9 @@ function step(direction: "undo" | "redo") {
   const { name } = history.current;
   history[direction]();
   selected = direction === "undo" ? name : history.current.name;
+  isTalking = false;
   savePatches(history.current.patches);
-  say("");
+  tell("");
   show();
   void play(patchOf(selected));
 }
@@ -270,7 +446,7 @@ function download() {
   h("a", { href: url, download: "patches.json" }).click();
   // Safari still needs it for a moment.
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  say("Saved all sounds to patches.json.");
+  tell("Saved all sounds to patches.json.");
 }
 
 async function upload(file: File) {
@@ -279,13 +455,14 @@ async function upload(file: File) {
     const names = Object.keys(loaded) as SoundName[];
     if (!names.length) throw new Error("None of its sounds are in this game");
     selected = names.includes(selected) ? selected : names[0]!;
+    isTalking = false;
     commit({ ...history.current.patches, ...loaded }, selected);
-    say(
+    tell(
       `Loaded ${names.length} ${names.length === 1 ? "sound" : "sounds"} from ${file.name}.`,
     );
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    say(`Could not load ${file.name}. ${reason}.`);
+    tell(`Could not load ${file.name}. ${reason}.`);
   }
 }
 
@@ -434,6 +611,70 @@ function layerView(layer: Layer, index: number) {
   );
 }
 
+const waveView = () =>
+  h(
+    "div",
+    { className: "wave" },
+    h("canvas", { id: "wave", width: 600, height: 80 }),
+    h("span", { id: "length" }),
+  );
+
+/** What is said in place of the layers. Only the world has people in it. */
+function wordsView(patch: Patch) {
+  if ((PRIVATE_SOUNDS as readonly string[]).includes(selected)) return null;
+  const { say: _, ...rest } = patch;
+  const input = h("input", {
+    id: "say",
+    type: "text",
+    maxLength: MAX_WORDS_LENGTH,
+    value: patch.say ?? "",
+    onchange: () => change({ ...rest, say: input.value }),
+  });
+  return h(
+    "section",
+    { className: "layer" },
+    h("h3", {}, "Words"),
+    h(
+      "p",
+      {},
+      "One of these is said instead of the layers, if whoever makes the sound can talk. Put commas between them.",
+    ),
+    h(
+      "div",
+      { className: "words" },
+      h("label", { htmlFor: "say", textContent: "Says" }),
+      input,
+    ),
+  );
+}
+
+function argView(patch: Patch, arg: SoundArg) {
+  const does = patch.args?.[arg];
+  return h(
+    "section",
+    { className: "layer" },
+    h("h3", {}, ARGS[arg].most),
+    h("p", {}, `How different it is then. ${ARGS[arg].least} is the opposite.`),
+    h(
+      "div",
+      { className: "groups" },
+      ...TWEAK_NAMES.map((name) =>
+        slider(
+          `${arg}-${name}`,
+          SIGNED_TWEAKS[name],
+          does?.[name] ?? 0,
+          false,
+          (value) =>
+            change({
+              ...patch,
+              args: { ...patch.args, [arg]: { ...does, [name]: value } },
+            }),
+        ),
+      ),
+    ),
+  );
+}
+
 function editorView() {
   const patch = patchOf(selected);
   const { layers, vary } = patch;
@@ -476,12 +717,7 @@ function editorView() {
         disabled: !isOwn(selected),
       }),
     ),
-    h(
-      "div",
-      { className: "wave" },
-      h("canvas", { id: "wave", width: 600, height: 80 }),
-      h("span", { id: "length" }),
-    ),
+    waveView(),
     listeningView(),
     ...layers.map(layerView),
     button(
@@ -492,6 +728,8 @@ function editorView() {
         disabled: layers.length === MAX_LAYERS,
       },
     ),
+    wordsView(patch),
+    ...argsOf(selected).map((arg) => argView(patch, arg)),
     h(
       "section",
       { className: "layer" },
@@ -516,36 +754,52 @@ function editorView() {
         ),
       ),
     ),
-  ];
+  ].filter((part) => part !== null);
 }
 
 function listView() {
-  return SOUND_NAMES.map((name) => {
+  const voices = button(
+    "voices",
+    () => {
+      isTalking = true;
+      show();
+      talk();
+    },
+    { id: "voices", title: "How people talk" },
+  );
+  if (isTalking) voices.setAttribute("aria-current", "true");
+  const sounds = SOUND_NAMES.map((name) => {
     const isPrivate = (PRIVATE_SOUNDS as readonly string[]).includes(name);
     const entry = button(
       name,
       () => {
         selected = name;
+        isTalking = false;
         show();
         void play(patchOf(name));
       },
       { id: `sound-${name}` },
     );
-    if (name === selected) entry.setAttribute("aria-current", "true");
+    if (name === selected && !isTalking)
+      entry.setAttribute("aria-current", "true");
     if (isPrivate) entry.title = "Only you hear this one";
     if (isOwn(name)) entry.append(h("em", {}, "changed"));
     return h("li", {}, entry);
   });
+  return [h("li", {}, voices), ...sounds];
 }
 
 /** Builds it all anew, and gives the focus back to whatever had it. */
 function show() {
   const focus = document.activeElement?.id;
   list.replaceChildren(...listView());
-  editor.replaceChildren(...editorView());
+  editor.replaceChildren(...(isTalking ? talkView() : editorView()));
   find<HTMLButtonElement>("resetAll").disabled = !SOUND_NAMES.some(isOwn);
-  const patch = patchOf(selected);
-  drawWave(render(patch, {}, audio.SAMPLE_RATE));
+  drawWave(
+    isTalking
+      ? new Float32Array(1)
+      : render(patchOf(selected), {}, audio.SAMPLE_RATE),
+  );
   if (focus) {
     document.getElementById(focus)?.focus();
     // It may have been the last undo, or be gone along with its layer.
@@ -564,6 +818,6 @@ picker.onchange = () => {
 };
 find("resetAll").onclick = () => {
   commit(GAME_PATCHES, selected);
-  say("All sounds are the game's own again. Undo brings yours back.");
+  tell("All sounds are the game's own again. Undo brings yours back.");
 };
 show();

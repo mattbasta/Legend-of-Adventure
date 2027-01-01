@@ -1,3 +1,4 @@
+import { VOICES } from "../../shared/voices.ts";
 import { EntityType } from "../../types.ts";
 import { ChildBehavior } from "../components/behaviors/childBehavior.ts";
 import { Skittish } from "../components/dispositions/skittish.ts";
@@ -12,8 +13,14 @@ const CHILD: PersonTraits = {
   // The first two traits drawn per-instance rather than fixed. Resolving them
   // once at spawn is the point: `describe()` runs on every movement frame, so
   // anything rolled there would change sprite mid-stride.
-  image: ["child1", "child2"],
-  nametag: ["Susie", "Elton", "Mavis", "Sam", "Little Billy"],
+  looks: [
+    {
+      image: "child1",
+      names: ["Elton", "Sam", "Little Billy"],
+      voice: VOICES.child,
+    },
+    { image: "child2", names: ["Susie", "Mavis"], voice: VOICES.child },
+  ],
   hurtParticle: "bloodspatter",
   disposition: new Skittish(EntityType.bully),
 };

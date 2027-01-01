@@ -35,20 +35,25 @@ player it is told directly, under the name `"local"` (`LOCAL_EID`).
 | `entityDied`       |                                  | `ded`, empty                            | `Animat.die`                           | `deaths.ts`, entity inbox   |
 | `entityRemoved`    |                                  | `del` `<eid>`                           | `Region.remove`                        | `entities.ts`, entity inbox |
 | `chat`             | `x`, `y`, `text`                 | `cha` `<x> <y>\n<text>`                 | `Player`, `Speech`                     | `chatLog.ts`, entity inbox  |
-| `sound`            | `sound`, `x`, `y`                | `snd` `<sound>:<x>:<y>`                 | `Entity.sound`, `Player.announceSound` | `sound.ts`                  |
+| `sound`            | `sound`, `x`, `y`, `args`        | `snd` `<sound>:<x>:<y>`                 | `Entity.sound`, `Player.sound`         | `sound.ts`                  |
 | `particles`        | `macro`, `count`, `x`, `y`, `on` | `pma` `<x> <y> <macro> <count>[ <eid>]` | `Animat`, `Player`                     | `drawing.ts`                |
 
 - `entity` is an `EntityRecord`: `eid`, `type`, `x`, `y`, `width` and `height`,
   and whatever of `velocity`, `direction`, `proto`, `image`, `code`, `speed`,
-  `nametag`, `movement`, `clip` and `from` applies. `changes` is any of the same
-  but for `eid` and `type`.
+  `nametag`, `voice`, `movement`, `clip` and `from` applies. `changes` is any of the
+  same but for `eid` and `type`.
+- `voice` is how somebody talks (`src/shared/voices.ts`), and is left out for whoever does
+  not. It comes with `entityAdded` and not again. A client is told that of its own
+  player with an `entityUpdated` when it joins.
 - `entityUpdated`, `entityOverridden`, `entityDied` and `entityRemoved` are about
   their `origin`, which is therefore never `null`.
 - `entityOverridden` is separate because `/epu` sets any property to a string,
   numbers included, and `changes` would have to be typed as "anything" to allow
   it.
 - `sound` is one of `WORLD_SOUNDS` (`src/shared/worldSounds.ts`). They are listed
-  in [sounds.md](sounds.md). One that a player should hear too has no `origin`.
+  in [sounds.md](sounds.md). `args` says what happened, for those that go by it: the
+  `weight` of what was swung, or the `force` of a blow, from 0 to 1. A player's own
+  sounds are sent to its client as well, from `"local"`.
 - `on` names the entity that particles stick to, and `x` and `y` are relative to
   it. If it is `null`, they are a place in the region.
 - The position after an `add` or `epu` body is gone. Nothing read it.

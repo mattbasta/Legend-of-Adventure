@@ -4,6 +4,7 @@ import type {
   EntityRecord,
   Heading,
 } from "../shared/messages.ts";
+import type { Voice } from "../shared/voices.ts";
 import * as canvases from "./canvases.ts";
 import * as comm from "./comm.ts";
 import entitymovement from "./entitymovement.ts";
@@ -42,6 +43,8 @@ type Entity = {
   cycle_position: number;
   sprite_cycle: number;
   nametag: string | null;
+  /** Not there for whoever does not talk. */
+  voice?: Voice;
   position: number;
   direction: Heading;
   velocity: Heading;
@@ -247,6 +250,9 @@ level.on("unload", function () {
 });
 
 export const getLocal = () => registry["local"]!;
+
+export const voiceOf = (eid: string | null): Voice | null =>
+  (eid !== null && registry[eid]?.voice) || null;
 
 /** Moves an entity the way it is going. */
 function move(entity: Entity, ms: number) {

@@ -1,3 +1,4 @@
+import { LOCAL_EID } from "../shared/localEid.ts";
 import type { RegionType } from "../shared/regionType.ts";
 import * as audio from "./audio.ts";
 import * as comm from "./comm.ts";
@@ -5,7 +6,8 @@ import { LOW_HEALTH } from "./constants.ts";
 import * as entities from "./entities.ts";
 import { Heart } from "./heart.ts";
 import { hearingWith } from "./hearing.ts";
-import type { Channel } from "./mixer.ts";
+import { loadLetters } from "./letters.ts";
+import type { Channel, Playing } from "./mixer.ts";
 import {
   Crowd,
   type Heard,
@@ -20,21 +22,36 @@ import { between, NowAndThen } from "./nowAndThen.ts";
 import { type Occasion, PLACES } from "./places.ts";
 import { type OurSound, SOUND_NAMES, type SoundName } from "./soundTable.ts";
 import { loadPatches, onPatchesChanged } from "./synth/ownPatches.ts";
-import { chance, render } from "./synth/render.ts";
+import { wordsOf } from "./synth/patch.ts";
+import { type Cause, perform } from "./synth/perform.ts";
+import { type Letters, speak } from "./synth/speech.ts";
 import { Takes } from "./synth/takes.ts";
+import { Turns } from "./turns.ts";
 
 const MUSIC_VOLUME = 0.1;
 const FADE_IN_SECONDS = 1;
 const FADE_OUT_SECONDS = 2;
 /** How long the world is gone for whoever dies. */
 const DEATH_SECONDS = 0.8;
+/** People talk below everything else that goes on. */
+const TALK_VOLUME = 0.6;
+/** How far a voice carries, as a part of how far a sound does. */
+const TALK_REACH = 0.5;
+/** Of somebody who is cut off. */
+const CUT_SECONDS = 0.04;
 
 let patches = loadPatches();
+/** Null until they have been decoded, or for good if they cannot be. */
+let letters: Letters | null = null;
+void loadLetters().then((loaded) => {
+  letters = loaded;
+});
+
+const makeTake = (name: SoundName, cause: Cause = {}) =>
+  audio.toBuffer(perform(patches[name], cause, letters, audio.SAMPLE_RATE));
+
 const takes = new Takes<SoundName, AudioBuffer>({
-  render(name) {
-    const patch = patches[name];
-    return audio.toBuffer(render(patch, chance(patch.vary), audio.SAMPLE_RATE));
-  },
+  render: (name) => makeTake(name),
   whenIdle(callback) {
     // Safari has no requestIdleCallback.
     if ("requestIdleCallback" in window) window.requestIdleCallback(callback);
@@ -49,14 +66,14 @@ onPatchesChanged((changed) => {
 
 const loops = new Map<LoopName, AudioBuffer>();
 
-const music = new LoopSwitch<LoopName, audio.Loop>({
+const music = new LoopSwitch<LoopName, Playing>({
   start(name) {
     const buffer = loops.get(name);
     return buffer
       ? audio.startLoop(buffer, MUSIC_VOLUME, FADE_IN_SECONDS)
       : null;
   },
-  stop: (loop) => audio.stopLoop(loop, FADE_OUT_SECONDS),
+  stop: (loop) => audio.stop(loop, FADE_OUT_SECONDS),
 });
 
 // Music that will not load is not worth stopping the game for.
@@ -106,7 +123,11 @@ export function setHealth(next: number) {
  * that did it, goes with the rest.
  */
 export function playDeath() {
-  play("hit_grunt", "ours", HERE);
+  turns.silenceAll();
+  play("hit_grunt", "ours", HERE, {
+    args: { force: 1 },
+    voice: entities.voiceOf(LOCAL_EID),
+  });
   audio.dropAway(DEATH_SECONDS);
 }
 
@@ -137,43 +158,93 @@ function enter(next: RegionType | null) {
   audio.setPlace(place);
   ambience.start(place?.nowAndThen ?? []);
 }
-comm.messages.on("level", ({ level }) => enter(level.kind));
+comm.messages.on("level", ({ level }) => {
+  // Whoever was talking is somewhere else now.
+  turns.silenceAll();
+  enter(level.kind);
+});
 comm.connection.on("disconnected", () => enter(null));
 
 // ----- playing -------------------------------------------------------------
 
 const crowd = new Crowd<`${Channel} ${SoundName}`>();
 
-function play(name: SoundName, channel: Channel, heard: Heard) {
-  // A tab can be open for hours before anybody allows it to make a sound.
-  if (!audio.isRunning()) return;
-  if (!crowd.enter(`${channel} ${name}`, performance.now() / 1000)) return;
-  const take = takes.take(name);
+/** Plays samples, the way they sound to the player right now. */
+function start(buffer: AudioBuffer, channel: Channel, heard: Heard) {
   const isBackwards = hearing.isBackwards && channel !== "ours";
-  const source = audio.playOnce(
-    isBackwards ? audio.reversed(take) : take,
+  return audio.playOnce(
+    isBackwards ? audio.reversed(buffer) : buffer,
     channel,
     heard,
   );
-  source!.onended = () => crowd.leave();
+}
+
+function play(
+  name: SoundName,
+  channel: Channel,
+  heard: Heard,
+  cause: Cause = {},
+) {
+  // A tab can be open for hours before anybody allows it to make a sound.
+  if (!audio.isRunning()) return;
+  if (!crowd.enter(`${channel} ${name}`, performance.now() / 1000)) return;
+  const isPlain = !cause.args && !cause.voice;
+  const take = isPlain ? takes.take(name) : makeTake(name, cause);
+  start(take, channel, heard)!.source.onended = () => crowd.leave();
 }
 
 /** Plays a sound from `dx` tiles to the right of the player, and `dy` down. */
-function playFrom(name: SoundName, channel: Channel, dx: number, dy: number) {
+function playFrom(
+  name: SoundName,
+  channel: Channel,
+  dx: number,
+  dy: number,
+  cause?: Cause,
+) {
   const heard = heardFrom(dx, dy, hearing.reach);
-  if (heard) play(name, channel, heard);
+  if (heard) play(name, channel, heard, cause);
 }
 
-comm.messages.on("sound", ({ sound, x, y }) => {
+comm.messages.on("sound", ({ origin, sound, x, y, args }) => {
   const following = entities.getFollowing();
-  playFrom(sound, "sounds", x - following.x, y - following.y);
+  const voice = wordsOf(patches[sound]).length
+    ? entities.voiceOf(origin)
+    : null;
+  // Nobody finishes their sentence after a blow.
+  if (voice) turns.silence(origin!);
+  playFrom(sound, "sounds", x - following.x, y - following.y, {
+    voice,
+    ...(args && { args }),
+  });
 });
-
-/** Plays one of the player's own sounds, from where the player is. */
-export const playOwn = (name: SoundName) => playFrom(name, "sounds", 0, 0);
 
 /** Plays what is not in the world, such as a click. */
 export const playClick = (name: OurSound) => play(name, "ours", HERE);
+
+// ----- talking -------------------------------------------------------------
+
+const turns = new Turns<Playing>((line) => audio.stop(line, CUT_SECONDS));
+
+/** Says what somebody has written in the chat, if they can be heard from here. */
+export function say(eid: string, text: string, x: number, y: number) {
+  const voice = entities.voiceOf(eid);
+  if (!letters || !voice || !audio.isRunning()) return;
+  const following = entities.getFollowing();
+  const [dx, dy] = [x - following.x, y - following.y];
+  const heard = heardFrom(dx, dy, hearing.reach * TALK_REACH);
+  if (!heard) return;
+  const volume = heard.volume * TALK_VOLUME;
+  turns.take(eid, Math.hypot(dx, dy), () => {
+    const samples = letters && speak(letters, text, voice);
+    if (!samples) return null;
+    const buffer = audio.toBuffer(samples);
+    const line = start(buffer, "voices", { ...heard, volume });
+    if (line) line.source.onended = () => turns.done(eid, line);
+    return line;
+  });
+}
+
+comm.messages.on("entityRemoved", ({ origin }) => turns.silence(origin));
 
 audio.unlockOnGesture(() => music.update());
 music.play("daylight");

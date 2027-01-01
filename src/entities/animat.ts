@@ -1,5 +1,6 @@
 import { isOn } from "../geometry.ts";
 import type { EntityChanges, EntityRecord } from "../shared/messages.ts";
+import type { Voice } from "../shared/voices.ts";
 import { pickOne } from "../util.ts";
 import { BaseBehavior } from "./components/behaviors/baseBehavior.ts";
 import { InertBehavior } from "./components/behaviors/inertBehavior.ts";
@@ -18,9 +19,13 @@ import type {
   RegionView,
   SpeciesTraits,
 } from "./types.ts";
+import { voiceOf } from "./voice.ts";
 
 /** How far a dead thing's belongings can land from it, in tiles per axis. */
 const DROP_SCATTER = 1.5;
+
+/** What hurts as much as can be heard: twice an ordinary blow. */
+const HARD_BLOW = 20;
 
 /**
  * Something that moves under its own power and can be hurt.
@@ -37,6 +42,8 @@ export abstract class Animat extends Entity {
   /** Resolved once at spawn, so the sprite never flickers between frames. */
   readonly image: string;
   readonly nametag: string | null;
+  /** Null for whoever does not talk. */
+  readonly voice: Voice | null;
   readonly traits: SpeciesTraits;
 
   /** When we have recovered from our last blow. */
@@ -57,15 +64,21 @@ export abstract class Animat extends Entity {
     [this.width, this.height] = traits.size;
     this.movement = new WalkingMovement(traits.speed);
     this.vitals = new Vitals(traits.health);
-    this.image = pickOne(traits.image, this.rng);
-    this.nametag =
-      traits.nametag === undefined ? null : pickOne(traits.nametag, this.rng);
+    const { image, names, voice } = pickOne(traits.looks, this.rng);
+    this.image = image;
+    this.nametag = names === undefined ? null : pickOne(names, this.rng);
+    this.voice = voice ? this.ownVoice(voice) : null;
     this.behavior = this.createBehavior();
   }
 
   /** Overridden to narrow both the instance and the declared type. */
   protected createBehavior(): BaseBehavior {
     return new InertBehavior(this);
+  }
+
+  /** Two of a kind do not sound the same. */
+  protected ownVoice(voice: Voice): Voice {
+    return voiceOf(voice, this.eid);
   }
 
   get disposition(): Disposition {
@@ -130,7 +143,7 @@ export abstract class Animat extends Entity {
       }
     }
     if (taken > 0) {
-      this.onHurt();
+      this.onHurt(taken);
     }
     if (this.vitals.dead) {
       this.die();
@@ -157,9 +170,10 @@ export abstract class Animat extends Entity {
     return true;
   }
 
-  protected onHurt(): void {
+  protected onHurt(damage: number): void {
     this.emit({ type: "particles", ...this.blood(), on: this.eid });
-    this.sound(this.traits.hurtSound ?? "hit_grunt");
+    const force = Math.min(damage / HARD_BLOW, 1);
+    this.sound(this.traits.hurtSound ?? "hit_grunt", { force });
   }
 
   protected blood() {
@@ -216,13 +230,15 @@ export abstract class Animat extends Entity {
   /**
    * Includes which way we are going, for whoever arrives while we are already
    * on the move: a client that enters mid-stride hears nothing more until we
-   * next change direction.
+   * next change direction. And our voice, which is not worth repeating after
+   * that.
    */
   override snapshot(): EntityRecord {
     return {
       ...super.snapshot(),
       velocity: [this.movement.velX, this.movement.velY],
       direction: [this.movement.dirX, this.movement.dirY],
+      ...(this.voice && { voice: this.voice }),
     };
   }
 

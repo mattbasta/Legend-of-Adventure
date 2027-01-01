@@ -39,6 +39,14 @@ Adventure by:
 Please contact me@mattbasta.com for more information on the licenses and
 copyrights of game assets.
 
+# Voices
+
+`src/client/letters.ogg`, which all speech in the game is made from, is not covered by
+the license above. It is `animalese.wav` from
+[animalese.js](https://github.com/Acedio/animalese.js), © Josh Simmons, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was changed: encoded as
+Opus, and the game plays it in other pitches and speeds, and distorts it for some.
+
 # Fonts
 
 The fonts in `www/fonts/` are not covered by the license above. Both were

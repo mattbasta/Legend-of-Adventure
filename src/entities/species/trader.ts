@@ -1,3 +1,4 @@
+import { VOICES } from "../../shared/voices.ts";
 import { EntityType } from "../../types.ts";
 import { Peaceful } from "../components/dispositions/peaceful.ts";
 import { Person, type PersonTraits } from "../person.ts";
@@ -10,8 +11,11 @@ const TRADER: PersonTraits = {
   proto: "avatar",
   // `trader.js` asked for "npc", after the file. The client knows that picture
   // as "trader", and cannot draw an entity whose image it has no name for.
-  image: "trader",
-  nametag: ["Trader Tom", "Trader Bob", "Trader Alfred", "Trader Joe"],
+  looks: {
+    image: "trader",
+    names: ["Trader Tom", "Trader Bob", "Trader Alfred", "Trader Joe"],
+    voice: VOICES.man,
+  },
   hurtParticle: "bloodspatter",
   disposition: new Peaceful(),
 };

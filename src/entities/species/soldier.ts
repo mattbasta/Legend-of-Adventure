@@ -1,3 +1,4 @@
+import { VOICES } from "../../shared/voices.ts";
 import { EntityType, UNDEAD_TYPES } from "../../types.ts";
 import { pickOne } from "../../util.ts";
 import { GuardBehavior } from "../components/behaviors/guardBehavior.ts";
@@ -27,8 +28,11 @@ const SOLDIER: PersonTraits = {
   size: [1, 1],
   speed: 0.0075,
   proto: "avatar",
-  image: ["soldier1", "soldier2", "soldier3"],
-  nametag: "Soldier",
+  looks: ["soldier1", "soldier2", "soldier3"].map((image) => ({
+    image,
+    names: "Soldier",
+    voice: VOICES.soldier,
+  })),
   hurtParticle: "bloodspatter",
   weapon: SOLDIER_WEAPON,
   strikeSound: "weapon_swing",

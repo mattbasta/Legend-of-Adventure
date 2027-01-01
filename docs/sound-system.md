@@ -1,8 +1,8 @@
 # Sound system design
 
-**Status: approved, and steps 1 to 3 of 4 are built**: the synthesizer, the editor at
-`/editor/sounds`, the creatures, and places and hearing. Speech is a plan; see
-[the order](#in-what-order). What every sound is for is in [sounds.md](sounds.md).
+**Status: built**, in [four steps](#in-what-order): the synthesizer and the editor at
+`/editor/sounds`, the creatures, places and hearing, and speech. What every sound is
+for is in [sounds.md](sounds.md).
 
 ## What it is for
 
@@ -14,8 +14,8 @@
 3. **Sounds know the circumstances**: who makes them, how hard, in what kind of
    place, and what state the listener is in.
 4. **Nothing to fetch.** The 12 recordings and `/sounds.json` were 13 requests and
-   about 400 KB. This is none, and about 15 KB more in the client bundle once there
-   is speech.
+   about 400 KB. This is none, and about 25 KB more in the client bundle, half of
+   which is the recorded voice.
 5. **Sounds are made in the game's own editor**, with sliders, by whoever feels
    like it.
 
@@ -64,8 +64,9 @@ They are in `src/client/synth/patches.json`:
   mentions only those that differ.
 - **`vary`** is how far chance may take the sound each time it plays.
 - **A mouth** is what jsfx lacks too; see [Creatures](#creatures).
-- **`say` layers**, in step 4, use the voice samples instead of a wave; see
-  [Voices](#voices).
+- **`say`** is a row of words, such as `"ooof!, owww!"`. If whoever makes the sound has
+  a voice, one of them is said in place of the layers; see [Voices](#voices).
+- **`args`** is what each [argument](#tweaks) does to it.
 - **It is plain JSON**, so that the file the editor saves is the file in the source.
   A sound without a patch still does not compile.
 
@@ -91,17 +92,21 @@ These units add up sensibly, so a sound is rendered with the sum of:
 | **Voice**     | a child is 5 semitones up; a grandmother is slow and hoarse | the server, once per entity  |
 | **Arguments** | a heavy axe swings lower and longer                         | the server, with the message |
 
-Only layers with a mouth and `say` layers follow the voice. A child's door does not
-creak higher.
+Only words follow the voice. A child's door does not creak higher, and a zombie's snarl
+is made for a zombie as it is.
 
 **Arguments** say what happened, not how it should sound: `{ weight: 0.8 }`, never
-`{ pitch: -4 }`. They run from 0 to 1, and the patch says what each does to it, so
-the server never has to know about audio, and the editor can show a slider for
-each. Which sounds take which arguments is listed in `src/shared/worldSounds.ts`,
-and typed: `this.sound("weapon_swing", { weight: 0.8 })`.
+`{ pitch: -4 }`. They run from 0 to 1, where 0.5 is nothing special. The patch says
+what each does to it at 1, and at 0 it does the opposite, so the server never has to
+know about audio, and the editor can show sliders for each. Which sounds take which
+arguments is listed in `src/shared/worldSounds.ts`, and typed:
+`this.sound("weapon_swing", { weight: 0.8 })`.
 
-To begin with: `weight` for `weapon_swing`, from the kind of weapon, and `force`
-for whoever is hurt, from the damage.
+- **`weight`** of what is swung, by the kind of weapon: from a bow, which is a flick, to
+  a hammer. What is not an item, like a soldier's own sword, is nothing special.
+- **`force`** of what hurt somebody, from the damage. As long as every blow does the
+  same damage, it is only ever harder when two land at once, and weaker when there was
+  not much left to lose.
 
 ### When to render
 
@@ -116,7 +121,7 @@ A fresh take for each play, without delay. In Node, on this Mac:
 A phone will be several times slower, and the portal would cost it a frame or
 more. So each sound keeps one take ready, and renders the next in idle time once
 that has played (`takes.ts`). Sounds with a voice or arguments cannot be rendered ahead, but
-they are the short ones.
+they are the short ones, and a line of speech takes a few milliseconds at most.
 
 ## Creatures
 
@@ -140,33 +145,37 @@ have been a tiny loop.
 
 ## Voices
 
-**Everybody who talks does so with the same samples.** That is people, and zombies, who
-are people after all: a funky, low and slow variant of the same voice. They already say
-their groans in chat, so once chat is spoken, `zombie_groan` is no longer needed. People
-say what now is `hit_grunt`, as an "ugh" or an "oof" in their own voice, without it
-showing up in chat.
+**Everybody who talks does so with the same recordings.** That is people, and zombies,
+who are people after all: a funky, low and slow variant of the same voice. Zombies have
+no sound for their groans, as they say them in chat. People say `hit_grunt`, as an
+"ugh" or an "oof" in their own voice, without it showing up in chat.
 
-The samples are `animalese.wav` from
+The recordings are `animalese.wav` from
 [animalese.js](https://github.com/Acedio/animalese.js): 26 letters of 0.15 seconds
-each. We take the samples but not the code, which is short and builds WAV files for
-`<audio>`. Two things have to be added:
+each. We took the recordings but not the code, which is short and builds WAV files for
+`<audio>`. `synth/speech.ts` does the same and a few things more:
 
-- **Held letters.** The voice is steady, at about 250 Hz, so the middle of a vowel
-  can be looped. In the prototype a held "A" stays even. Zombies need it, for
-  "UURrrrrGGHHHH".
+- **Held letters.** A letter that is written more than once is held, by going around in
+  the middle of it. The place to go back from is where the sound is most like what it
+  was, which is looked up once for each letter. Zombies need it, for "UURrrrrGGHHHH".
 - **Fades** of a few milliseconds between letters, without which the joins click.
+- **Evening out.** The letters are up to 30 decibels apart. They still are not the same,
+  which is what gives speech its rhythm, but none of them is lost.
+- **Hoarseness** (`grit`): it rattles, 22 to 46 times a second, breathes, and breaks.
 
 | Who          | Pitch   | Also                          |
 | ------------ | ------- | ----------------------------- |
 | Child        | up 5    | quick                         |
+| Woman        | down 2  |                               |
+| Old women    | down 3  | slow, a little hoarse         |
 | Bully        | down 4  |                               |
-| Men, traders | down 8  |                               |
-| Soldier      | down 11 | clipped                       |
-| Old women    | down 3  | slow, a little grit           |
-| Zombie       | down 16 | very slow, a lot of grit      |
 | Player       | down 6  | up to 3 either way, by player |
+| Men, traders | down 8  |                               |
+| Soldier      | down 11 | quick                         |
+| Zombie       | down 16 | twice as slow, very hoarse    |
 
-These are guesses to start from. Nobody has heard them yet.
+They are in `src/shared/voices.ts`, in semitones from the recordings, which are of a
+young woman. The editor has a page to try them out.
 
 ### Where a voice comes from
 
@@ -174,49 +183,50 @@ The server gives each entity a `voice`, which is a tweak, and sends it along wit
 its looks when the entity appears. Nothing is added to the messages that follow:
 they already say who they are from.
 
-- **A species' looks become sets of image, names and voice.** Today a villager's
-  image and name are drawn separately, so a "Grandma" can turn out to be a young
-  man. Drawing a set, and then a name from it, fixes that and gives age and gender a
-  place to live. It can take as many random numbers as now, so NPCs go on
-  behaving as they did. This belongs to **NPC profiles**, which are tracked on their
-  own and also cover chatter and temper. The voice is one field of a profile.
-- **Each individual differs a little**, by a hash of its eid. Not by its random
-  numbers, for the same reason.
+- **A species' looks are sets of image, names and voice.** They were drawn separately, so
+  that a "Grandma" could turn out to be a young man. A set is drawn now, and then a name
+  from it. That takes as many random numbers as before, so NPCs go on behaving as they
+  did. Chatter and temper are for **NPC profiles**, which are tracked on their own, and
+  which these sets can grow into.
+- **Each individual differs a little**, by a hash of its eid (`src/entities/voice.ts`). Not
+  by its random numbers, for the same reason.
 - **Your own client is told your voice** when you join, since it never learns your
   eid.
 - **What an entity is up to is another tweak.** Those that flee or give chase yell:
-  louder, higher and quicker. Tracked on its own, for after step 4.
+  louder, higher and quicker. Tracked on its own, and not built.
 
 ### Speech
 
 Chat is spoken, 75 ms to the letter, by whoever is within 10 tiles, which is how
-far chat is shown.
+far chat is shown. It fades twice as fast as other sounds do on the way there.
 
-- A question rises at the end. Capitals and exclamation marks are louder.
-- Two voices at once at most, the nearest first. A new line from the same speaker
-  cuts off the last.
-- Nobody talks for more than about 2.5 seconds. Longer lines shorten each word to
-  its first and last letter, and fade out after that. Players can send 2,000
-  characters, which would otherwise be two and a half minutes.
+- A question rises at the end, and anything else falls. Each letter is a little higher or
+  lower than it should be. Capitals and exclamation marks are louder, but not the
+  capital at the start of a word.
+- Two voices at once at most, the nearest first (`turns.ts`). A new line from the same
+  speaker cuts off the last, and so does a blow.
+- Nobody talks for more than 2.5 seconds. Longer lines shorten each word to its first
+  and last letter, and fade out after that. Players can send 2,000 characters, which
+  would otherwise be two and a half minutes.
 - Accents are dropped, and letters outside A to Z are mapped onto them, so that no
-  language is silent.
+  language is silent. Digits are too.
 - The server's own replies and slash commands are not spoken.
 
 ### Size and format
 
-Ogg Opus at 16 to 24 kbit/s is 8 to 12 KB, against 172 KB for the WAV, and is
-compiled into the bundle by esbuild's `binary` loader. The bundle is 12 KB
-compressed now, and the synthesizer itself adds about 1.
+Ogg Opus at 24 kbit/s is 12 KB, against 172 KB for the WAV. It is `letters.ogg` in
+`src/client/`, and is compiled into the bundle by esbuild's `binary` loader.
 
 Chrome 156, Firefox 162 and Safari 26's engine all decode it, on this Mac, and the
 letters are where they should be. In MP3, Safari has them 13 ms late, so Opus is
 right for more than its size. I found no reliable word on which Safari was the first
 to do this. A browser that cannot decode it does without voices, with one warning in
-the console.
+the console, and plays the layers of `hit_grunt`.
 
-The samples are © Josh Simmons, under
+The recordings are © Josh Simmons, under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). That asks for credit
-and a note that we changed them, in `LICENSE.md` and somewhere a player can find.
+and a note that we changed them, in `LICENSE.md` and somewhere a player can find,
+which is at the bottom of the sound editor.
 
 ## Places
 
@@ -297,19 +307,20 @@ page. Nothing is ever sent back, so there is nothing to protect.
 - A file is checked before it is used: numbers are kept within their limits, unknown
   names are ignored, and anything else is refused with the reason.
 
-- **Listening** is how it sounds to a player: in which place, under which potion, and
-  from how far to the left or right.
+- **Listening** is how it sounds to a player: in which place, under which potion, from
+  how far to the left or right, from whom, and with how much weight or force.
+- **Voices**, at the top of the list, says any line in any voice, with sliders for what a
+  voice is made of. That is only to try them out. They come from the server, so what is
+  found there goes into `src/shared/voices.ts` by hand.
 
 Loading a file belongs in the game's settings too, once there are any: they only have
-to call `savePatches`. Still to come, with step 4: trying a sound with a voice or
-arguments.
+to call `savePatches`.
 
 ## Volume
 
 **M** mutes everything, and the browser remembers it. Levels for music, sounds and
-voices belong in a settings screen, which is tracked on its own. Speech and ambience
-make it urgent, so it should come before step 4 at the latest. Each has a node of its
-own in `mixer.ts` for it to turn, and so does ambience: voices get one with step 4.
+voices belong in a settings screen, which is tracked on its own. Each has a node of its
+own in `mixer.ts` for it to turn, and so does ambience.
 
 A limiter at the end keeps ten zombies from clipping, at most 24 sounds play at
 once, and the same sound cannot start twice within 40 ms.
@@ -318,14 +329,13 @@ once, and the same sound cannot start twice within 40 ms.
 
 With step 3 `level` got a `kind`, the type of region. With step 4:
 
-- An entity gets `voice`.
-- `sound` gets `args`.
+- An entity got `voice`.
+- `sound` got `args`.
 - **Sounds of your own come from `"local"`** rather than from nobody. They were sent
-  from nobody so that your own client would hear them as well, but then nobody can
-  tell whose voice it is. Particles already do it this way, and it gets rid of the
-  special case for doors that spectators needed.
-- Your own grunt is announced like any other, with its `force`. Today your client
-  guesses it from your health.
+  from nobody so that your own client would hear them as well, but then nobody could
+  tell whose voice it was.
+- Your own grunt is announced like any other, with its `force`. Before, your client
+  guessed it from your health.
 
 ## In what order
 
@@ -333,20 +343,21 @@ Each step is worth having without the next.
 
 1. **Synth and editor. Done.** All sounds that are not voices have patches, beeps are
    gone, and M mutes.
-2. **Creatures. Done.** Layers can have a mouth, which makes grunts, bleats, howls and,
-   for now, groans. Animals and the undead no longer grunt like people. The recordings
+2. **Creatures. Done.** Layers can have a mouth, which makes grunts, bleats and howls.
+   Animals and the undead no longer grunt like people. The recordings
    and everything that loaded them are gone.
 3. **Places and hearing. Done.** Echo, direction, ambience, filtered music, potions,
    reversed sounds, low health and death.
-4. **Who is speaking.** The samples, voices from the server, spoken chat, groans and
-   grunts, and arguments. Best done after NPC profiles, or along with them.
+4. **Who is speaking. Done.** The recordings, voices from the server, spoken chat, groans
+   and grunts, and arguments.
 
 ### Tests
 
 Rendering uses `Math.random()`, so tests are about what holds for every take. For
 every patch: no invalid samples, no clipping, silent at the end, and not too long, also
 with the largest tweaks. Every type of region has a scene, or it does not compile.
-Later, long lines are cut. What the nodes do can only be checked in a browser, and what any of it sounds like
+Speech is tested with plain tones in place of the recordings, which only a browser can
+decode. What the nodes do can only be checked in a browser, and what any of it sounds like
 only by ear, so both go into `test/SMOKE.md`.
 
 ## Other ideas

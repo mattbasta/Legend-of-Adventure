@@ -5,13 +5,14 @@ import { isOn } from "../geometry.ts";
 import { logger } from "../logger.ts";
 import type { RNG } from "../rng.ts";
 import type { EntityRecord } from "../shared/messages.ts";
-import type { WorldSound } from "../shared/worldSounds.ts";
+import type { SoundArgs, WorldSound } from "../shared/worldSounds.ts";
 import type { EntityType } from "../types.ts";
 import { absurd } from "../util.ts";
 import {
   ATTACK_WIGGLE_ROOM,
   CREATURE_WEAPON_PREFIX,
   TICKLING_FINGERS,
+  WEAPON_WEIGHTS,
 } from "./constants.ts";
 import { EventInbox } from "./inbox.ts";
 import type {
@@ -63,6 +64,10 @@ export const cooldownOf = (weapon: string | null): number =>
   weapon === null || weapon.startsWith(CREATURE_WEAPON_PREFIX)
     ? CREATURE_COOLDOWN_MS
     : ITEM_COOLDOWN_MS;
+
+/** From 0 to 1, for how it sounds. Whatever is not an item is as heavy as a sword. */
+export const weightOf = (weapon: string): number =>
+  WEAPON_WEIGHTS[weapon.slice(1, 3)] ?? 0.5;
 
 const blowFrom = (weapon: string | null): Blow => ({
   damage: damageOf(weapon),
@@ -318,8 +323,9 @@ export abstract class Entity {
   }
 
   /** Plays a sound at our feet, which is where nearly all of them happen. */
-  sound(name: WorldSound): void {
-    this.emit({ type: "sound", sound: name, x: this.x, y: this.y });
+  sound<Name extends WorldSound>(name: Name, args?: SoundArgs<Name>): void {
+    const { x, y } = this;
+    this.emit({ type: "sound", sound: name, x, y, ...(args && { args }) });
   }
 
   remove(): void {

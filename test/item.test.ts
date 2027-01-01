@@ -178,7 +178,7 @@ const PINATA: SpeciesTraits = {
   size: [1, 1],
   speed: 0,
   proto: "animal",
-  image: "sheep",
+  looks: { image: "sheep" },
   hurtParticle: "bloodspatter",
   disposition: new Inert(),
 };

@@ -172,7 +172,7 @@ const GUARD: SpeciesTraits = {
   size: [1, 1],
   speed: 0.001,
   proto: "avatar",
-  image: "soldier1",
+  looks: { image: "soldier1" },
   hurtParticle: "bloodspatter",
   // Provoked by being hit and by nothing else, so if it fights, it was hit.
   disposition: new Hostile(new Set()),

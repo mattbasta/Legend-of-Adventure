@@ -33,7 +33,7 @@ describe("Zombie", () => {
     });
   });
 
-  it("groans in text and sound every 5 to 8 seconds", () => {
+  it("groans every 5 to 8 seconds", () => {
     const region = new FakeRegion();
     const zombie = makeZombie(region);
     const said = new Set<string>();
@@ -53,9 +53,9 @@ describe("Zombie", () => {
       assert.ok(gap >= 5_000 && gap <= 8_000 + TICK_MS, `gap of ${gap}ms`);
       last = region.now;
 
-      assert.ok(chat && sound, "expected to both see and hear it");
+      // Clients say it out loud, so there is no sound to go with it.
+      assert.ok(chat && !sound);
       assert.strictEqual(chat.origin, zombie.eid);
-      assert.strictEqual(sound.sound, "zombie_groan");
       // No nametag: just the groan.
       said.add(chat.text);
     }

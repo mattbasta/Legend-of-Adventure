@@ -69,7 +69,7 @@ To add something that happens now and then, put its name in `AMBIENT_SOUNDS`
 
 | Name                 | Plays when                                                      | Who hears it | Made of                                         |
 | -------------------- | --------------------------------------------------------------- | ------------ | ----------------------------------------------- |
-| `hit_grunt`          | a person is hurt; also when you die                             | world        | a short "ugh", with some breath                 |
+| `hit_grunt`          | a person is hurt; also when you die                             | world        | "ooof!" and the like, in their own voice        |
 | `sheep_hurt`         | a sheep is hurt                                                 | world        | a short, high "meh!"                            |
 | `wolf_hurt`          | a wolf is hurt                                                  | world        | a gruff yelp, up and then down                  |
 | `zombie_hurt`        | a zombie is hurt                                                | world        | a gravelly grunt                                |
@@ -77,21 +77,23 @@ To add something that happens now and then, put its name in `AMBIENT_SOUNDS`
 | `bleat`              | a sheep, every 8 to 20 seconds                                  | world        | a wavering "meh-eh-eh"                          |
 | `wolf_howl`          | a wolf, every 15 to 30 seconds, unless it is hunting            | world        | "aah-ooo", which breaks to a lower note         |
 | `zombie_attack`      | a zombie strikes at somebody                                    | world        | a rough snarl                                   |
-| `zombie_groan`       | a zombie, every 5 to 8 seconds                                  | world        | a low, rattling groan. To be spoken instead     |
 | `death_waker_gurgle` | a death waker, every 6 to 12 seconds, unless it is summoning    | world        | a thick, bubbling breath                        |
 | `death_waker_summon` | a death waker shakes, for the 2.5 seconds before zombies appear | world        | flesh coming to a boil, and bursting at the end |
 
-Your own grunts are the exception to "announced by the server": others hear them
-that way, while your client plays them when it is told that your health went down.
+Whoever is hurt is hurt by a `force`, which makes it louder and longer.
 
-Once chat is spoken, `zombie_groan` can go, since a zombie already says its groan in
-chat, and people will speak their grunts.
+## Talking
+
+What people say in chat is spoken, in the voice of whoever says it, and heard from as
+far as it is shown, which is 10 tiles. Zombies groan that way, every 5 to 8 seconds,
+so there is no sound of that name. Two can be heard at once, and the nearest come
+first. See [Voices](sound-system.md#voices).
 
 ## Everything else
 
 | Name                | Plays when                                          | Who hears it | Made of                                  |
 | ------------------- | --------------------------------------------------- | ------------ | ---------------------------------------- |
-| `weapon_swing`      | a player or a soldier swings a weapon, hit or miss  | world        | a whoosh of air                          |
+| `weapon_swing`      | a player or a soldier swings a weapon, hit or miss  | world        | a whoosh of air, longer if it is heavy   |
 | `eat`               | a player eats, if there was anything to heal        | world        | three crunchy bites                      |
 | `potion`            | a player drinks a potion                            | world        | four gulps                               |
 | `item_pickup`       | a player picks something up                         | world        | two quick, bright notes                  |
@@ -130,11 +132,10 @@ Not wired. Roughly in the order I would add them.
 | `refused`                  | you eat at full health, or pick up when full  | Both do nothing at all today, which looks like a bug. Needs the server to say that it refused.               |
 | `chest_hit`                | a blow to a chest that does not break it      | It gives up an item each time, in silence.                                                                   |
 | `weapon_hit`               | a swing lands                                 | Would tell a hit from a miss, but whoever is hit mostly does so already.                                     |
-| `swing_sword`, `swing_axe` | in place of `weapon_swing`, by kind of weapon | Six kinds of weapon exist. Worth it once they also differ in damage and speed.                               |
+| `swing_sword`, `swing_axe` | in place of `weapon_swing`, by kind of weapon | The weight of each can be heard already. Worth it once they also differ in damage and speed.                 |
 | `wolf_bite`                | a wolf strikes                                | Zombies have such a sound and wolves do not.                                                                 |
 | `soldier_alarm`            | a soldier goes after somebody                 | Tells you that you are in trouble before he is on the screen.                                                |
 | `step_grass`, `step_stone` | every other stride, by tileset or tile        | Adds the most life, and the most noise: every villager walks. After the graphics are redone, and only yours. |
-| `chat_message`             | somebody else says something near you         | Useful in a hidden tab, but villagers chatter all the time, so only for players.                             |
 | dungeon and night music    | in place of the one `daylight` loop           | A dungeon only filters it. The client can fade from one loop to another: only the tracks are missing.        |
 
 Sounds for walking from one field to the next, for menus and for weather are left

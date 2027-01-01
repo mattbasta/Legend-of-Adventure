@@ -9,6 +9,16 @@ export const WEAPONS: Record<string, number> = {
   st: 5,
 };
 
+/** How heavy each kind is to swing, from 0 to 1. Only for how it sounds. */
+export const WEAPON_WEIGHTS: Record<string, number> = {
+  bo: 0.1,
+  st: 0.3,
+  sw: 0.5,
+  ma: 0.75,
+  ax: 0.85,
+  ha: 1,
+};
+
 export const WEAPON_RAW_PREFIXES = [
   "plain",
   "forged",

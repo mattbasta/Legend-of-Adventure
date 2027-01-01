@@ -227,7 +227,7 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
       audio in the console
 - [ ] Press a movement key, or reload and click: quiet music fades in within a
       second or so. Leave it for two and a half minutes: it starts over
-- [ ] `/hea 50`: a grunt over the music. `/spn sheep` and stay near: it bleats,
+- [ ] `/spn zombie` and let it hit you: a grunt over the music. `/spn sheep` and stay near: it bleats,
       and fainter the further off you are, down to nothing at 25 tiles
 - [ ] Press a movement key right after a restart of the server: the music has
       kept playing, and there is still only one of it
@@ -252,18 +252,36 @@ browser. No sound is quite the same twice.
 - [ ] `/tel 37 76 overworld,field:1:0` and walk up into the dungeon, and out again:
       a deep swell each time
 - [ ] `/spn zombie` with `/god on`: a snarl with each of its blows, and a groan every 5
-      to 8 seconds, along with what it says
+      to 8 seconds, which is what it says in the chat
 - [ ] `/spn wolf` with `/god on`, and stay out of its reach: a howl within 30 seconds
 - [ ] `/spn death_waker` with `/god on`: it gurgles within 12 seconds. Once it shakes it
       comes to a boil, and bursts as the zombies appear
 - [ ] Hit a sheep, a wolf, a zombie, a death waker and a villager: a bleat, a yelp, a
-      gravelly grunt, a squelch and an "ugh". Nobody could mix them up
+      gravelly grunt, a squelch and an "ooof!". Nobody could mix them up
+- [ ] `/giv wbo.plain.1` and `/giv wha.plain.1`, and swing both: a flick and a heavy
+      whoosh
 - [ ] `/spn soldier` and hit something near it: a whoosh with each of its blows
 - [ ] Open `/spectate/EID` of the player, click in it once (browsers want that),
       and go through the list again: it sounds the same as the player's own tab,
       a door or portal once each way, but K and J are silent
 - [ ] M: silence, music included, and the chat says so. Reload: still silent. M again:
       the music is back. M typed into chat is only a letter
+
+### Talking
+
+- [ ] Say something: you hear it, in your own voice. The other player hears the same one,
+      and sounds different from you
+- [ ] `So?` rises at the end, `HEY` and `hey!` are louder than `hey`, and `привет` is
+      spoken too. `/loc` and its answer are not
+- [ ] Paste a page of text: it is over after two and a half seconds
+- [ ] Stand in a crowd of villagers (`/spn child`, `/spn homely`, `/spn trader`,
+      `/spn soldier`): children are high, men low, old women slow and hoarse, and
+      nobody called Grandma has a young face. Never more than two at once, and the
+      nearest are heard
+- [ ] Walk away from them: nobody is heard whose words do not show in the chat
+- [ ] Hit somebody who is talking: they stop, and grunt in the same voice
+- [ ] `/efx flip`: speech is backwards. In a dungeon it echoes
+- [ ] Go through a door while somebody talks: they do not follow you inside
 
 ### Places and hearing
 
@@ -306,6 +324,10 @@ Open `/editor/sounds` in one tab and the game in another.
 - [ ] Listening: in a dungeon the sound echoes, under `flip` it is backwards, and the
       slider moves it from ear to ear. Undo does not touch any of that, and a reload
       forgets it
+- [ ] Voices: every one of them says the line, and so does Enter after another one is
+      typed. Moving a slider changes the voice, and a reload brings it back
+- [ ] `hit_grunt`, from nobody: the synthesized one. From a child: a child's. With more
+      Force it is louder and longer. Other words, with commas between them, take turns
 - [ ] Nudge, undo, redo. Change a second sound and undo twice: the editor goes back to
       the first
 - [ ] Save to a file, reset all sounds, and load the file: your changes are back

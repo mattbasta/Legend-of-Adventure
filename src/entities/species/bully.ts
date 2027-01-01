@@ -1,3 +1,4 @@
+import { VOICES } from "../../shared/voices.ts";
 import { EntityType } from "../../types.ts";
 import { ChildBehavior } from "../components/behaviors/childBehavior.ts";
 import { Bullying } from "../components/dispositions/bullying.ts";
@@ -11,8 +12,11 @@ const BULLY: PersonTraits = {
   size: [1, 1],
   speed: 0.0035,
   proto: "avatar",
-  image: "bully",
-  nametag: "Timmy the Bully",
+  looks: {
+    image: "bully",
+    names: "Timmy the Bully",
+    voice: VOICES.bully,
+  },
   hurtParticle: "bloodspatter",
   // It means no real harm. `bully.js` chased children but never struck one, so
   // what it does on catching one is tickle: the child minds, the soldiers don't.

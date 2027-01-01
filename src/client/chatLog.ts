@@ -1,7 +1,8 @@
 import * as comm from "./comm.ts";
 
 import * as entities from "./entities.ts";
-import { sanitizeToFragment } from "./sanitize.ts";
+import { sanitizeToFragment, spokenText } from "./sanitize.ts";
+import * as sound from "./sound.ts";
 
 const CHAT_DISTANCE = 10;
 
@@ -24,10 +25,12 @@ export function showMessage(message: string) {
   chatbox.appendChild(p);
 }
 
-comm.messages.on("chat", function ({ x, y, text }) {
+comm.messages.on("chat", function ({ origin, x, y, text }) {
   // Ignore chat messages that come from too far away.
   const local = entities.getLocal();
   if (Math.hypot(local.x - x, local.y - y) > CHAT_DISTANCE) return;
 
   showMessage(text);
+  // What comes from nobody is the server itself, which has no voice.
+  if (origin !== null) sound.say(origin, spokenText(text), x, y);
 });

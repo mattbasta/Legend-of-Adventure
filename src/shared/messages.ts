@@ -28,6 +28,14 @@ const origin = eid.nullable();
 
 const point = z.object({ x: z.number(), y: z.number() });
 
+/** How it talks: see `Voice` in `voices.ts`. */
+const voice = z.object({
+  pitch: z.number(),
+  length: z.number().exactOptional(),
+  grit: z.number().exactOptional(),
+  level: z.number().exactOptional(),
+});
+
 /** Everything about an entity that can change, all of it optional. */
 const entityChanges = z.object({
   x: z.number().exactOptional(),
@@ -47,6 +55,8 @@ const entityChanges = z.object({
   /** In tiles per millisecond. */
   speed: z.number().exactOptional(),
   nametag: z.string().exactOptional(),
+  /** Said once, on meeting it. Whoever has none does not talk. */
+  voice: voice.exactOptional(),
   /** An animation that goes on for as long as this is set. */
   movement: z
     .enum(["itemHover", "sheepBounce", "shake"])
@@ -156,13 +166,23 @@ const chat = z.object({
   text: z.string(),
 });
 
+const fraction = z.number().min(0).max(1);
+
 const sound = z.object({
   type: z.literal("sound"),
   origin,
-  /** A sound with variants comes without a number: each client picks one. */
   sound: z.enum(WORLD_SOUNDS),
   x: z.number(),
   y: z.number(),
+  /** What happened, from 0 to 1, where 0.5 is nothing special. */
+  args: z
+    .object({
+      /** Of what is swung. */
+      weight: fraction.exactOptional(),
+      /** Of the blow. */
+      force: fraction.exactOptional(),
+    })
+    .exactOptional(),
 });
 
 const particles = z.object({

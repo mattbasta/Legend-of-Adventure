@@ -11,6 +11,7 @@ import {
   withOwn,
 } from "../src/client/synth/gamePatches.ts";
 import {
+  addTweaks,
   formatPatches,
   type Layer,
   MAX_LAYERS,
@@ -20,6 +21,8 @@ import {
   settingOf,
   type Tweak,
   TWEAK_NAMES,
+  tweakBy,
+  wordsOf,
 } from "../src/client/synth/patch.ts";
 import { makeEcho } from "../src/client/synth/echo.ts";
 import { chance, render } from "../src/client/synth/render.ts";
@@ -82,7 +85,13 @@ describe("the game's sounds", () => {
         Object.fromEntries(
           TWEAK_NAMES.map((t) => [t, sign * (patch.vary?.[t] ?? 0)]),
         );
-      for (const tweak of [{}, extreme(1), extreme(-1)]) {
+      const all = { weight: 1, force: 1 };
+      const none = { weight: 0, force: 0 };
+      for (const tweak of [
+        {},
+        addTweaks(extreme(1), tweakBy(patch, all)),
+        addTweaks(extreme(-1), tweakBy(patch, none)),
+      ]) {
         const samples = render(patch, tweak, RATE);
         assert.ok(samples.every(Number.isFinite));
         const loudest = peak(samples);
@@ -307,6 +316,24 @@ describe("reading a file of sounds", () => {
     });
   });
 
+  it("keeps words, and what arguments do, which may be less of something", () => {
+    const file = {
+      layers,
+      say: " ow,, oof ",
+      args: { force: { pitch: -99, level: 3 }, weight: {}, mood: { pitch: 1 } },
+    };
+    const patch = parsePatch(file, "eat");
+    assert.deepEqual(patch, {
+      layers,
+      say: "ow,, oof",
+      args: { force: { pitch: -12, level: 3 } },
+    });
+    assert.deepEqual(wordsOf(patch), ["ow", "oof"]);
+    assert.deepEqual(parsePatch({ layers, say: " ", args: {} }, "eat"), {
+      layers,
+    });
+  });
+
   it("says what is wrong", () => {
     const cases: [unknown, RegExp][] = [
       [null, /no layers/],
@@ -317,6 +344,11 @@ describe("reading a file of sounds", () => {
       [{ layers: [{ wave: "sine", pitch: "high" }] }, /"pitch" has to be/],
       [{ layers: [{ wave: "sine", pitch: null }] }, /"pitch" has to be/],
       [{ layers, vary: 3 }, /"vary"/],
+      [{ layers, say: ["ow"] }, /"say" has to be/],
+      [{ layers, say: "a".repeat(201) }, /"say" has to be/],
+      [{ layers, args: 3 }, /"args"/],
+      [{ layers, args: { force: "much" } }, /force is not a list/],
+      [{ layers, args: { force: { pitch: "up" } } }, /"pitch" has to be/],
     ];
     for (const [value, message] of cases) {
       assert.throws(() => parsePatch(value, "eat"), message);

@@ -17,7 +17,7 @@ const DEATH_WAKER: SpeciesTraits = {
   size: [1, 1],
   speed: 0.0035,
   proto: "avatar",
-  image: "death_waker",
+  looks: { image: "death_waker" },
   faction: Faction.undead,
   hurtParticle: "deathwakersquish",
   hurtSound: "death_waker_hurt",

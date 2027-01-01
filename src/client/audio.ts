@@ -1,17 +1,14 @@
 import { CLEAR, type Hearing } from "./hearing.ts";
-import { type Channel, Mixer } from "./mixer.ts";
+import { type Channel, Mixer, type Playing } from "./mixer.ts";
 import { HERE } from "./mixing.ts";
 import type { Place } from "./places.ts";
 
-/** A loop that is playing. */
-export interface Loop {
-  source: AudioBufferSourceNode;
-  gain: GainNode;
-}
+/** Of everything we render ourselves. */
+export const SAMPLE_RATE = 44_100;
 
 // Decoding needs a context, and an ordinary one may not exist before the
 // player has pressed something.
-const decoder = new OfflineAudioContext(1, 1, 44_100);
+const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE);
 
 /** Loads the first of `urls` that this browser can fetch and decode. */
 export async function loadBuffer(urls: string[]): Promise<AudioBuffer> {
@@ -28,8 +25,14 @@ export async function loadBuffer(urls: string[]): Promise<AudioBuffer> {
   throw new AggregateError(errors, `Could not load ${urls.join(" or ")}`);
 }
 
-/** Of everything we render ourselves. */
-export const SAMPLE_RATE = 44_100;
+/** Decodes a recording to samples at SAMPLE_RATE. */
+export async function decode(
+  file: Uint8Array<ArrayBuffer>,
+): Promise<Float32Array> {
+  // It takes what it is given for itself.
+  const buffer = await decoder.decodeAudioData(file.slice().buffer);
+  return buffer.getChannelData(0);
+}
 
 /** Wraps samples at SAMPLE_RATE, which can be done before sound is allowed. */
 export function toBuffer(samples: Float32Array<ArrayBuffer>): AudioBuffer {
@@ -114,37 +117,36 @@ export const playOnce = (
   buffer: AudioBuffer,
   channel: Channel,
   heard = HERE,
-): AudioBufferSourceNode | null =>
-  running()?.mixer.play(buffer, channel, heard) ?? null;
+): Playing | null => running()?.mixer.play(buffer, channel, heard) ?? null;
 
 /** Fades a loop in. Returns null until the player has pressed something. */
 export function startLoop(
   buffer: AudioBuffer,
   volume: number,
   fadeSeconds: number,
-): Loop | null {
+): Playing | null {
   if (!output) return null;
   const { context, mixer } = output;
   const source = new AudioBufferSourceNode(context, { buffer, loop: true });
   const gain = new GainNode(context, { gain: 0 });
   source.connect(gain).connect(mixer.music);
   source.start();
-  const loop = { source, gain };
+  const loop: Playing = { source, gain };
   fade(context, loop, volume, fadeSeconds);
   return loop;
 }
 
-export function stopLoop(loop: Loop, fadeSeconds: number) {
+export function stop(playing: Playing, fadeSeconds: number) {
   if (!output) return;
   const { context } = output;
-  fade(context, loop, 0, fadeSeconds);
-  loop.source.stop(context.currentTime + fadeSeconds);
+  fade(context, playing, 0, fadeSeconds);
+  playing.source.stop(context.currentTime + fadeSeconds);
 }
 
 /** Works from whatever the volume is now, also halfway through a fade. */
 function fade(
   { currentTime }: AudioContext,
-  { gain }: Loop,
+  { gain }: Playing,
   volume: number,
   seconds: number,
 ) {

@@ -1,25 +1,34 @@
+import { VOICES } from "../../shared/voices.ts";
 import { EntityType } from "../../types.ts";
 import { Peaceful } from "../components/dispositions/peaceful.ts";
 import { Person, type PersonTraits } from "../person.ts";
 import type { EntityHost } from "../types.ts";
+
+const GRANNIES = ["Grandma", "Tina", "Little Tammy"];
 
 const HOMELY: PersonTraits = {
   health: 75,
   size: [1, 1],
   speed: 0.00075,
   proto: "avatar",
-  image: ["homely1", "homely2", "homely3", "old_woman1", "old_woman2"],
-  nametag: [
-    "Carl",
-    "Bob",
-    "Jordan",
-    "Little Timmy",
-    "Little Tammy",
-    "Sips",
-    "Bilbo",
-    "Kip",
-    "Tina",
-    "Grandma",
+  looks: [
+    {
+      image: "homely1",
+      names: ["Carl", "Jordan", "Kip", "Sips"],
+      voice: VOICES.man,
+    },
+    {
+      image: "homely2",
+      names: ["Tina", "Jordan", "Little Tammy"],
+      voice: VOICES.woman,
+    },
+    {
+      image: "homely3",
+      names: ["Bob", "Bilbo", "Little Timmy"],
+      voice: VOICES.man,
+    },
+    { image: "old_woman1", names: GRANNIES, voice: VOICES.oldWoman },
+    { image: "old_woman2", names: GRANNIES, voice: VOICES.oldWoman },
   ],
   hurtParticle: "bloodspatter",
   // `homely.js` mixed in no disposition at all, so the original stood there

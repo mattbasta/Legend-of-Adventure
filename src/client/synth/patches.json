@@ -18,6 +18,13 @@
       "length": 0.15,
       "bright": 0.4,
       "level": 1.5
+    },
+    "args": {
+      "weight": {
+        "length": 0.35,
+        "bright": -0.9,
+        "level": 5
+      }
     }
   },
   "hit_grunt": {
@@ -47,11 +54,19 @@
         "vowelSlide": -0.8
       }
     ],
+    "say": "uuugh!, ooof!, aaagh!, owww!",
     "vary": {
       "pitch": 4,
       "length": 0.15,
       "bright": 0.15,
       "level": 1
+    },
+    "args": {
+      "force": {
+        "pitch": 1.5,
+        "length": 0.25,
+        "level": 4
+      }
     }
   },
   "sheep_hurt": {
@@ -80,6 +95,12 @@
       "length": 0.15,
       "bright": 0.15,
       "level": 1
+    },
+    "args": {
+      "force": {
+        "length": 0.2,
+        "level": 4
+      }
     }
   },
   "wolf_hurt": {
@@ -123,6 +144,12 @@
       "length": 0.15,
       "bright": 0.1,
       "level": 1
+    },
+    "args": {
+      "force": {
+        "length": 0.2,
+        "level": 4
+      }
     }
   },
   "zombie_hurt": {
@@ -162,6 +189,12 @@
       "length": 0.15,
       "bright": 0.2,
       "level": 1
+    },
+    "args": {
+      "force": {
+        "length": 0.2,
+        "level": 4
+      }
     }
   },
   "zombie_attack": {
@@ -199,44 +232,6 @@
     "vary": {
       "pitch": 2,
       "length": 0.15,
-      "bright": 0.2,
-      "level": 1
-    }
-  },
-  "zombie_groan": {
-    "layers": [
-      {
-        "wave": "saw",
-        "level": 0.53,
-        "attack": 0.25,
-        "hold": 0.6,
-        "decay": 0.8,
-        "pitch": 100,
-        "slide": -6,
-        "wobble": 1,
-        "wobbleRate": 23,
-        "mouth": 1,
-        "vowel": 0.6,
-        "vowelSlide": 1.5,
-        "throat": 1.35,
-        "grit": 0.2
-      },
-      {
-        "wave": "noise",
-        "level": 0.23,
-        "attack": 0.3,
-        "hold": 0.4,
-        "decay": 0.8,
-        "pitch": 8000,
-        "mouth": 1,
-        "vowel": 0.8,
-        "vowelSlide": 1.2,
-        "throat": 1.35
-      }
-    ],
-    "vary": {
-      "pitch": 3,
-      "length": 0.2,
       "bright": 0.2,
       "level": 1
     }
@@ -304,6 +299,12 @@
       "length": 0.15,
       "bright": 0.2,
       "level": 1
+    },
+    "args": {
+      "force": {
+        "length": 0.2,
+        "level": 4
+      }
     }
   },
   "death_waker_summon": {

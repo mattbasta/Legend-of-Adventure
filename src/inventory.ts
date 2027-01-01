@@ -37,7 +37,7 @@ export interface ItemUser extends Body {
   setEffect(effect: string, ms: number): void;
   showParticles(particles: OwnParticles): void;
   /** Plays a sound where we stand, for us as well as for everybody else. */
-  announceSound(name: WorldSound): void;
+  sound(name: WorldSound): void;
 }
 
 export class Inventory {
@@ -169,7 +169,7 @@ export class Inventory {
         }
         this.remove(i);
         holder.showParticles({ macro: "eatfood", count: 10, x: 0.5, y: -0.5 });
-        holder.announceSound("eat");
+        holder.sound("eat");
         break;
 
       case "w":
@@ -196,7 +196,7 @@ export class Inventory {
             holder.setEffect("drained", effectDuration);
             break;
         }
-        holder.announceSound("potion");
+        holder.sound("potion");
         break;
     }
   }
@@ -242,6 +242,6 @@ export class Inventory {
     logger.debug({ dropper: dropper.eid, item }, "dropping item");
     const { dirX, dirY } = dropper.movement;
     Item.toss(dropper.host, item, dropper, dirX, dirY).thrownBy(dropper.eid);
-    dropper.announceSound("item_drop");
+    dropper.sound("item_drop");
   }
 }

@@ -68,6 +68,7 @@ describe("a player's connection", () => {
       "inventory",
       "entityAdded",
       "level",
+      "entityUpdated",
     ]);
     assert.deepStrictEqual(ofType("inventory").at(-1)?.slots, [
       { code: "wsw.sharp.12", count: 1 },
@@ -76,6 +77,20 @@ describe("a player's connection", () => {
       null,
       null,
     ]);
+  });
+
+  it("tells us what our voice is like, as it does everybody else", () => {
+    emptyRegion();
+    const alice = join();
+    const bob = join();
+    const { voice } = alice.player;
+    assert.ok(voice);
+    assert.deepStrictEqual(alice.ofType("entityUpdated"), [
+      { type: "entityUpdated", origin: "local", changes: { voice } },
+    ]);
+    const [met] = bob.ofType("entityAdded");
+    assert.deepStrictEqual(met?.entity.voice, voice);
+    assert.notDeepStrictEqual(bob.player.voice, voice);
   });
 
   it("closes with a departure, after which nothing is sent", () => {
@@ -346,6 +361,7 @@ describe("what players are told about each other", () => {
       y: 41,
       velocity: [-1, 0],
       direction: [-1, 0],
+      voice: alice.player.voice,
     });
     assert.deepStrictEqual(alice.ofType("entityAdded")[0]?.entity, {
       ...looks,
@@ -354,6 +370,7 @@ describe("what players are told about each other", () => {
       y: 50,
       velocity: [0, 0],
       direction: [0, 1],
+      voice: bob.player.voice,
     });
   });
 
@@ -362,6 +379,7 @@ describe("what players are told about each other", () => {
     const alice = join();
     const bob = join();
     alice.forget();
+    bob.forget();
     alice.say({
       type: "move",
       x: 40,
@@ -428,13 +446,21 @@ describe("what players are told about each other", () => {
       x: 0.5,
       y: 0,
     } as const;
+    const grunt = {
+      type: "sound",
+      sound: "hit_grunt",
+      x: 50,
+      y: 50,
+      args: { force: 0.5 },
+    } as const;
     assert.deepStrictEqual(alice.messages, [
+      { ...grunt, origin: "local" },
       { ...blood, origin: null, on: "local" },
       { type: "health", health: 90 },
     ]);
     assert.deepStrictEqual(bob.messages, [
       { ...blood, origin: eid, on: eid },
-      { type: "sound", origin: eid, sound: "hit_grunt", x: 50, y: 50 },
+      { ...grunt, origin: eid },
     ]);
   });
 });
@@ -778,6 +804,25 @@ describe("what a player can be heard doing", () => {
     swing();
     assert.strictEqual(heard(alice).length, 2);
     assert.strictEqual(heard(bob).length, 2);
+  });
+
+  it("is how heavy their weapon is, and that it was them", () => {
+    const { alice, bob } = pair();
+    alice.chat("/giv wha.plain.1");
+    alice.say({ type: "use", slot: 2 });
+    const swing = {
+      type: "sound",
+      sound: "weapon_swing",
+      x: 40,
+      y: 40,
+      args: { weight: 1 },
+    };
+    assert.deepStrictEqual(alice.ofType("sound"), [
+      { ...swing, origin: "local" },
+    ]);
+    assert.deepStrictEqual(bob.ofType("sound"), [
+      { ...swing, origin: alice.player.eid },
+    ]);
   });
 
   it("is a meal, but not one that was saved for later", () => {

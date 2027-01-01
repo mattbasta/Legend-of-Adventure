@@ -12,6 +12,8 @@ export const clientBuildOptions = {
   format: "iife",
   platform: "browser",
   target: ["es2020"],
+  // The recorded letters that speech is made of.
+  loader: { ".ogg": "binary" },
   outdir: "www",
   sourcemap: true,
 } satisfies esbuild.BuildOptions;

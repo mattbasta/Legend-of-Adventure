@@ -1,3 +1,4 @@
+import { VOICES } from "../../shared/voices.ts";
 import { EntityType, everyoneBut, UNDEAD_TYPES } from "../../types.ts";
 import { pickOne } from "../../util.ts";
 import { Hostile } from "../components/dispositions/hostile.ts";
@@ -20,7 +21,7 @@ const ZOMBIE: SpeciesTraits = {
   size: [1, 1],
   speed: 0.005,
   proto: "avatar",
-  image: "zombie",
+  looks: { image: "zombie", voice: VOICES.zombie },
   faction: Faction.undead,
   // `zombiesquish` instead of blood. In the otto port this needed a `wasHurt`
   // override that declined to call `sup()`; here it is one field.
@@ -53,13 +54,13 @@ export class Zombie extends Undead {
 
   /**
    * Groaning is restored from the Python original, which had zombies both
-   * `write_chat` a groan and play a sound. The otto port dropped the text.
+   * `write_chat` a groan and play a sound. The otto port dropped the text. Now
+   * what they say is the sound.
    */
   private scheduleGroan(): void {
     this.schedule(
       () => {
         this.speech.say(pickOne(GROANS, this.rng));
-        this.sound("zombie_groan");
         this.scheduleGroan();
       },
       this.rng.uniform() * (MAX_GROAN_MS - MIN_GROAN_MS) + MIN_GROAN_MS,

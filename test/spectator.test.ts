@@ -417,8 +417,11 @@ describe("a spectator", () => {
     assert.strictEqual(alice.player.inspect(), before);
     assert.deepStrictEqual(slots, belongings);
     assert.strictEqual(region.entities.size, population);
-    assert.deepStrictEqual(alice.messages, []);
     // The sounds are Alice's own.
+    assert.deepStrictEqual(
+      new Set(alice.messages.map(({ type }) => type)),
+      new Set(["sound"]),
+    );
     assert.deepStrictEqual(bob.order(), ["sound"]);
   });
 

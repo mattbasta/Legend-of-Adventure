@@ -17,6 +17,13 @@ const ALLOWED_ATTRIBUTES: Record<string, Record<string, Set<string>>> = {
   SPAN: { class: new Set(["nametag"]) },
 };
 
+/** What somebody says in a message, without the name in front of it. */
+export function spokenText(markup: string): string {
+  const fragment = sanitizeToFragment(markup);
+  for (const name of fragment.querySelectorAll(".nametag")) name.remove();
+  return fragment.textContent;
+}
+
 export function sanitizeToFragment(markup: string): DocumentFragment {
   // A <template>'s content belongs to an inert document: parsing here runs
   // no scripts and fetches no resources, even for markup we are about to

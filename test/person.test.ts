@@ -24,8 +24,7 @@ const ORDINARY: PersonTraits = {
   size: [1, 1],
   speed: 0.001,
   proto: "avatar",
-  image: "homely1",
-  nametag: "Pat",
+  looks: { image: "homely1", names: "Pat" },
   hurtParticle: "bloodspatter",
   disposition: new Peaceful(),
 };

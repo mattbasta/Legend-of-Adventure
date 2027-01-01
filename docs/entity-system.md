@@ -382,7 +382,7 @@ nobody may change it.
 Validating hand-authored **content** is a separate question with a different
 answer. `SpeciesTraits` records are written by hand, and TypeScript checks
 their shape but not their values: nothing stops `health: -5`, `size: [0, 0]`,
-or an empty `image: []` — which resolves to `undefined` through the
+or an empty `looks: []` — which resolves to `undefined` through the
 per-instance picker and spawns an entity with no sprite, silently. A schema
 validated **once at module load** catches that at startup rather than in-game,
 costs roughly ten parses at boot and nothing per event. Nothing does this yet.

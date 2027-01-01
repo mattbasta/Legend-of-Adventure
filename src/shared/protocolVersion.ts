@@ -8,4 +8,4 @@
  *
  * In a file of its own for the same reason as LOCAL_EID.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
