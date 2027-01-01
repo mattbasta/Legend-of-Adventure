@@ -9,6 +9,7 @@ import * as rng from "../../rng.ts";
 import type { Canvas } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import { Side } from "../plan.ts";
+import type { RegionAddress, RegionKind } from "../regionKind.ts";
 import {
   DungeonRoomType,
   getLevelPlan,
@@ -44,17 +45,19 @@ type RoomToDraw = Pick<LevelRoom, "type" | "passages">;
  */
 const SEALED: RoomToDraw = { type: DungeonRoomType.Room, passages: [] };
 
+export const DUNGEON_KIND: RegionKind = {
+  size: [28, 28],
+  tileset: "tileset_dungeons",
+  tiles: T,
+  draw: drawDungeon,
+};
+
 /**
- * Draws the room at these coordinates of the level that `parent` leads down
- * to. The canvas is the whole of its region.
+ * Draws the room at this address: its coordinates are its place in the level
+ * that its parent leads down to.
  */
-export function drawDungeon(
-  canvas: Canvas,
-  parent: string,
-  x: number,
-  y: number,
-) {
-  const plan = getLevelPlan(parent);
+export function drawDungeon(canvas: Canvas, { parentID, x, y }: RegionAddress) {
+  const plan = getLevelPlan(parentID);
   if (!isInLevel(plan, x, y)) {
     return;
   }

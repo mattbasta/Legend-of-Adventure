@@ -4,7 +4,18 @@
 
 import * as rng from "../../rng.ts";
 import type { Canvas, Piece, Tile } from "../canvas.ts";
+import * as pairing from "../pairing.ts";
 import { FIELDS as T } from "./tiles.ts";
+
+/** One field in this many has a town. */
+const TOWN_ODDS = 9;
+
+/**
+ * Whether the field at these coordinates has a town on it. The field where
+ * everyone starts always has.
+ */
+export const isTown = (x: number, y: number) =>
+  (x === 0 && y === 0) || pairing.getCoordInt(x, y) % TOWN_ODDS === 0;
 
 const ROAD_WIDTH = 4;
 const ROAD = T.road.middle.tiles[0]!;

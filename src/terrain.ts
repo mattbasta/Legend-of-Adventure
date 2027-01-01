@@ -1,26 +1,16 @@
 import type { Body, Point } from "./geometry.ts";
-import type { Region } from "./regions.ts";
 import * as rng from "./rng.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 
 import * as pairing from "./terrainGen/pairing.ts";
-import {
-  Drawing,
-  type Area,
-  type Canvas,
-  type TileTable,
-} from "./terrainGen/canvas.ts";
+import { Drawing, type Area } from "./terrainGen/canvas.ts";
 import { Portal } from "./terrainGen/portal.ts";
-import { drawBuilding } from "./terrainGen/buildings/index.ts";
-import { INTERIORS } from "./terrainGen/buildings/interiors.ts";
-import { drawDungeon } from "./terrainGen/dungeons/index.ts";
-import { DUNGEONS } from "./terrainGen/dungeons/tiles.ts";
-import { drawField } from "./terrainGen/fields/index.ts";
-import { FIELDS } from "./terrainGen/fields/tiles.ts";
+import { BUILDING_KIND } from "./terrainGen/buildings/index.ts";
+import { DUNGEON_KIND } from "./terrainGen/dungeons/index.ts";
+import { FIELD_KIND } from "./terrainGen/fields/index.ts";
+import type { RegionAddress, RegionKind } from "./terrainGen/regionKind.ts";
 import { clamp } from "./util.ts";
 
-export const getCoordOption = (x: number, y: number, odds: number) =>
-  pairing.getCoordInt(x, y) % odds === 0;
 export const getCoordRNG = (
   x: number,
   y: number,
@@ -36,45 +26,11 @@ export const getCoordRNG = (
 export const getNameRNG = (name: string) =>
   new rng.MT(pairing.getNameInt(name));
 
-/** What there is to know about a type of region before one is drawn. */
-interface RegionKind {
-  /** In tiles. */
-  size: [width: number, height: number];
-  /** The image the client draws it with. */
-  tileset: string;
-  /** The names of that image's tiles, and which of them can be walked on. */
-  tiles: TileTable;
-  /** Draws a region of this type. The canvas is the whole of it. */
-  draw(canvas: Canvas, region: Region): void;
-}
-
-const BUILDING: RegionKind = {
-  size: [52, 52],
-  tileset: "tileset_interiors",
-  tiles: INTERIORS,
-  draw: (canvas, { type, parentID, instance }) =>
-    drawBuilding(canvas, type, parentID, instance),
-};
-
 const KINDS: Record<RegionType, RegionKind> = {
-  [RegionType.Field]: {
-    size: [100, 100],
-    tileset: "tileset_default",
-    tiles: FIELDS,
-    draw: (canvas, region) =>
-      drawField(canvas, region.x, region.y, {
-        town: region.isTown(),
-        dungeonEntrance: region.isDungeonEntrance(),
-      }),
-  },
-  [RegionType.Dungeon]: {
-    size: [28, 28],
-    tileset: "tileset_dungeons",
-    tiles: DUNGEONS,
-    draw: (canvas, { parentID, x, y }) => drawDungeon(canvas, parentID, x, y),
-  },
-  [RegionType.Shop]: BUILDING,
-  [RegionType.House]: BUILDING,
+  [RegionType.Field]: FIELD_KIND,
+  [RegionType.Dungeon]: DUNGEON_KIND,
+  [RegionType.Shop]: BUILDING_KIND,
+  [RegionType.House]: BUILDING_KIND,
 };
 
 const HM_BUFF_DIST = 0.00001;
@@ -234,7 +190,7 @@ export class Terrain {
   /** The parts of the region that were given a name as they were drawn. */
   areas: Area[];
 
-  constructor(region: Region) {
+  constructor(region: RegionAddress) {
     const kind = KINDS[region.type];
     [this.width, this.height] = kind.size;
     this.x = region.x;

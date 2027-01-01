@@ -14,7 +14,6 @@ import { type Body, distanceBetween, middleOf } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
 import type { LevelData, OfType, RegionMessage } from "./shared/messages.ts";
 import {
-  getCoordOption,
   getCoordRNG,
   getNameRNG,
   getTileset,
@@ -23,6 +22,8 @@ import {
 } from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import { isInDungeon } from "./terrainGen/dungeons/index.ts";
+import { isDungeonEntrance } from "./terrainGen/fields/dungeonEntrance.ts";
+import { isTown } from "./terrainGen/fields/towns.ts";
 import { INTERIORS } from "./terrainGen/buildings/interiors.ts";
 import { EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
@@ -42,8 +43,6 @@ const DEFAULT_REGION_DATA: RegionData = [
   0,
   null,
 ];
-const ODDS_DUNGEON = 14;
-const ODDS_TOWN = 9;
 const CLEANUP_TTL = 60 * 1000;
 
 export const MAX_ENTITIES_PER_FIELD = 5;
@@ -317,27 +316,6 @@ export class Region implements EntityHost {
 
   // ----- population -------------------------------------------------------
 
-  isDungeonEntrance() {
-    if (
-      this.parentID !== WorldType.Overworld &&
-      this.parentID !== WorldType.Ether
-    ) {
-      return false;
-    }
-
-    return isDungeonPos(this.x, this.y);
-  }
-  isTown() {
-    if (
-      this.parentID !== WorldType.Overworld &&
-      this.parentID !== WorldType.Ether &&
-      this.type !== RegionType.Field
-    ) {
-      return false;
-    }
-
-    return isTownPos(this.x, this.y);
-  }
   populateEntities() {
     const rng = getCoordRNG(this.x, this.y, this.instance);
 
@@ -388,7 +366,7 @@ export class Region implements EntityHost {
       placeEntity(i % WOLF_ODDS === 0 ? EntityType.wolf : EntityType.sheep);
     }
 
-    if (this.isTown()) {
+    if (isTown(this.x, this.y)) {
       const soldierCount = rng.range(
         MIN_SOLDIERS_PER_TOWN,
         MAX_SOLDIERS_PER_TOWN,
@@ -614,14 +592,6 @@ export function getRegionData(id: string): RegionData {
   return [parent, regSplit[0] as RegionData[1], x, y, instance];
 }
 
-function isDungeonPos(x: number, y: number): boolean {
-  return (x === 1 && y === 0) || getCoordOption(x, y, ODDS_DUNGEON);
-}
-
-function isTownPos(x: number, y: number): boolean {
-  return (x === 0 && y === 0) || getCoordOption(x, y, ODDS_TOWN);
-}
-
 function isValidRegionID(id: string): boolean {
   const [parent, type, x, y] = getRegionData(id);
   if (parent === WorldType.Ether) {
@@ -640,7 +610,8 @@ function isValidRegionID(id: string): boolean {
   if (type === RegionType.Dungeon) {
     return (
       (parentType === RegionType.Dungeon ||
-        (parentType === RegionType.Field && isDungeonPos(parentX, parentY))) &&
+        (parentType === RegionType.Field &&
+          isDungeonEntrance(parentX, parentY))) &&
       isInDungeon(parent, x, y)
     );
   }

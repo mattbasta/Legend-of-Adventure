@@ -8,7 +8,7 @@
 import * as rng from "../../rng.ts";
 import * as pairing from "../pairing.ts";
 import type { Canvas } from "../canvas.ts";
-import { RegionType } from "../constants.ts";
+import type { RegionAddress, RegionKind } from "../regionKind.ts";
 import {
   planFloor,
   RoomType,
@@ -58,15 +58,21 @@ interface RoomParts {
 
 const coin = (r: rng.RNG) => r.uniform() > 0.5;
 
-/** Draws a house or a shop. The canvas is the whole of its region. */
+/** A house and a shop are the same kind of region, furnished differently. */
+export const BUILDING_KIND: RegionKind = {
+  size: [52, 52],
+  tileset: "tileset_interiors",
+  tiles: T,
+  draw: drawBuilding,
+};
+
+/** Draws the house or shop at this address. */
 export function drawBuilding(
   canvas: Canvas,
-  type: RegionType,
-  parent: string,
-  instance: number | null,
+  { type, parentID, instance }: RegionAddress,
 ) {
   // Every door in a town has its own instance, and so its own floor plan.
-  const name = parent + "." + type + (instance != null ? `:${instance}` : "");
+  const name = parentID + "." + type + (instance != null ? `:${instance}` : "");
   const r = new rng.MT(pairing.getNameInt(name));
   drawFloor(canvas, planFloor(type, r), r);
 }

@@ -5,40 +5,36 @@ import * as rng from "../../rng.ts";
 import type { Canvas } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import * as perlin from "../perlin.ts";
+import type { RegionAddress, RegionKind } from "../regionKind.ts";
 import * as rounding from "../rounding.ts";
 import { FIELD } from "../tilesets.ts";
 import { FIELDS as T } from "./tiles.ts";
-import { drawTown } from "./towns.ts";
+import { drawDungeonEntrance, isDungeonEntrance } from "./dungeonEntrance.ts";
+import { drawTown, isTown } from "./towns.ts";
 
 /** Every field is cut from the one noise. */
 const NOISE_SEED = 125;
 
-/** Where whoever takes the stairs down is put, in the dungeon. */
-const BELOW_THE_STAIRS = { x: 14, y: 14 };
+export const FIELD_KIND: RegionKind = {
+  size: [100, 100],
+  tileset: "tileset_default",
+  tiles: T,
+  draw: drawField,
+};
 
-/** What stands on a field. A town comes before the way down to a dungeon. */
-export interface OnTheField {
-  town: boolean;
-  dungeonEntrance: boolean;
-}
-
-/** Draws the field at these coordinates. The canvas is the whole of it. */
-export function drawField(
-  canvas: Canvas,
-  x: number,
-  y: number,
-  { town, dungeonEntrance: hasEntrance }: OnTheField,
-) {
+/**
+ * Draws the field at this address: the ground, and then a town or the way
+ * down to a dungeon where there is one. A field that would have both has the
+ * town.
+ */
+export function drawField(canvas: Canvas, { x, y }: RegionAddress) {
   ground(canvas, x, y);
 
   const r = new rng.MT(pairing.getCoordInt(x, y));
-  if (town) {
+  if (isTown(x, y)) {
     drawTown(canvas, r);
-  } else if (hasEntrance) {
-    const { width, height } = T.dungeonEntrance;
-    const left = r.range(canvas.width - width - 1);
-    const top = r.range(canvas.height - height - 1);
-    dungeonEntrance(canvas.child(left, top, width, height, "dungeon entrance"));
+  } else if (isDungeonEntrance(x, y)) {
+    drawDungeonEntrance(canvas, r);
   }
 }
 
@@ -64,9 +60,4 @@ function ground(field: Canvas, x: number, y: number) {
       field.set(tileX, tileY, levels.tiles[tileY * width + tileX]!);
     }
   }
-}
-
-function dungeonEntrance(lot: Canvas) {
-  lot.stamp(0, 0, T.dungeonEntrance);
-  lot.child(3, 4, 2, 2, "stairs").portal("dungeon:0:0", BELOW_THE_STAIRS);
 }

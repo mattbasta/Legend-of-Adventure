@@ -23,25 +23,35 @@ they do. In **Python** an interior was a single room drawn by hand.
 Every region is drawn on a canvas: fields with their towns and dungeon
 entrances, dungeon rooms, houses and shops.
 
-| What             | Where                                   | Notes                                                         |
-| ---------------- | --------------------------------------- | ------------------------------------------------------------- |
-| The canvas       | `src/terrainGen/canvas.ts`              | `Canvas`, `Drawing`, pieces and nine patches                  |
-| What plans share | `src/terrainGen/plan.ts`                | `Side`, and the `check` that every room can be walked to      |
-| Region types     | `KINDS`, `src/terrain.ts`               | size, image, tile table and what draws it, for each           |
-| Field tiles      | `src/terrainGen/fields/tiles.ts`        | roads and every town building; the ground is in `tilesets.ts` |
-| Fields           | `src/terrainGen/fields/index.ts`        | `drawField`: the ground, then a town or a dungeon entrance    |
-| Towns            | `src/terrainGen/fields/towns.ts`        | `drawTown`, and a function per building                       |
-| Interior tiles   | `src/terrainGen/buildings/interiors.ts` | the only file with those numbers in it                        |
-| The floor plan   | `src/terrainGen/buildings/floorPlan.ts` | `planFloor` and `floorPlanOf`                                 |
-| Houses and shops | `src/terrainGen/buildings/index.ts`     | `drawBuilding`, `drawFloor` and a function per thing drawn    |
-| Dungeon tiles    | `src/terrainGen/dungeons/tiles.ts`      | the only file with those numbers in it                        |
-| The level plan   | `src/terrainGen/dungeons/levelPlan.ts`  | `planLevel`, `getLevelPlan` and a `check` with more rules     |
-| Dungeon rooms    | `src/terrainGen/dungeons/index.ts`      | `drawDungeon`, `drawDungeonRoom` and a table of room types    |
+| What              | Where                                      | Notes                                                                       |
+| ----------------- | ------------------------------------------ | --------------------------------------------------------------------------- |
+| The canvas        | `src/terrainGen/canvas.ts`                 | `Canvas`, `Drawing`, pieces and nine patches                                |
+| What plans share  | `src/terrainGen/plan.ts`                   | `Side`, and the `check` that every room can be walked to                    |
+| Region types      | `src/terrainGen/regionKind.ts`             | `RegionKind` and `RegionAddress`; each generator exports its own kind       |
+| Field tiles       | `src/terrainGen/fields/tiles.ts`           | roads and every town building; the ground is in `tilesets.ts`               |
+| Fields            | `src/terrainGen/fields/index.ts`           | `FIELD_KIND`, `drawField`: the ground, then a town or a dungeon entrance    |
+| Dungeon entrances | `src/terrainGen/fields/dungeonEntrance.ts` | `isDungeonEntrance` and `drawDungeonEntrance`                               |
+| Towns             | `src/terrainGen/fields/towns.ts`           | `isTown`, `drawTown`, and a function per building                           |
+| Interior tiles    | `src/terrainGen/buildings/interiors.ts`    | the only file with those numbers in it                                      |
+| The floor plan    | `src/terrainGen/buildings/floorPlan.ts`    | `planFloor` and `floorPlanOf`                                               |
+| Houses and shops  | `src/terrainGen/buildings/index.ts`        | `BUILDING_KIND`, `drawBuilding`, `drawFloor` and a function per thing drawn |
+| Dungeon tiles     | `src/terrainGen/dungeons/tiles.ts`         | the only file with those numbers in it                                      |
+| The level plan    | `src/terrainGen/dungeons/levelPlan.ts`     | `planLevel`, `getLevelPlan` and a `check` with more rules                   |
+| Dungeon rooms     | `src/terrainGen/dungeons/index.ts`         | `DUNGEON_KIND`, `drawDungeon`, `drawDungeonRoom` and a table of room types  |
 
-`Terrain` makes the canvas, has the region's type draw on it, and takes from
-the drawing its tiles, its portals, its named areas and, worked out from the
-tiles, its hitmap. No generator knows about `Terrain`. The server reads no
-files to generate a region: `resources/tilesets/` is gone, and so are
+Each generator exports a `RegionKind`: how big a region of its type is, which
+image and tile table it is drawn with, and the function that draws one.
+`Terrain` looks the kind up by the region's type, makes the canvas, has the
+kind draw on it, and takes from the drawing its tiles, its portals, its named
+areas and, worked out from the tiles, its hitmap. That is all `terrain.ts`
+knows about any type of region.
+
+A generator is handed the canvas and a `RegionAddress`, which is what the
+region's id says: its type, its parent, its coordinates and its instance. No
+generator knows about `Terrain` or `Region`. Whether a field has a town or a
+way down to a dungeon is for `fields/` to say, with `isTown` and
+`isDungeonEntrance`, and `regions.ts` asks there. The server reads no files to
+generate a region: `resources/tilesets/` is gone, and so are
 `featureTiles.ts`, `Terrain.fillArea` and the hitmap's drawing methods.
 
 What comes out is tile for tile, wall for wall and portal for portal what it
@@ -78,8 +88,10 @@ Where what was built differs from the sketches further down:
   `block`, and told otherwise with `unblock`. Outdoors needs it twice: for
   the grass between the headstones that stand in a row, and for the old
   fault below.
-- **The table of region types hands `draw` the region**, so tests still fake
-  one, and the 52 of a building is still written out.
+- **There is no one table of region types.** Each kind is exported by its
+  generator, and `terrain.ts` only says which type has which. `draw` is given
+  the region's address and no dice yet, and the 52 of a building is still
+  written out.
 - **A town is not planned before it is drawn.** `drawTown` is the old spiral,
   drawing as it goes. Each building is a labelled child of the field, so
   `Terrain.areas` says where every house, shop and door is.
