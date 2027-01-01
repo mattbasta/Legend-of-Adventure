@@ -1,46 +1,63 @@
+// The inside of a house or a shop, drawn from its floor plan.
+// docs/region-generation.md has the design.
+//
+// Every function here is handed a canvas and draws on that alone: the floor
+// draws rooms, a room draws its walls and hands on its floor, and the floor
+// gets a carpet. None of them knows where in the building it is.
+
 import * as rng from "../rng.ts";
 import * as pairing from "./pairing.ts";
-import { Terrain } from "../terrain.ts";
+import type { Terrain } from "../terrain.ts";
+import { Drawing, type Canvas } from "./canvas.ts";
 import { RegionType } from "./constants.ts";
-import { Portal } from "./portal.ts";
+import {
+  planFloor,
+  RoomType,
+  Side,
+  type FloorPlan,
+  type Room,
+} from "./floorPlan.ts";
+import { INTERIORS as T } from "./tiles/interiors.ts";
 
-export const RoomType = {
-  Lobby: "lobby",
-  Stairs: "stairs",
-  Plain: "room",
-  Bed: "bed",
-  // NOTE: shares a value with Bed (preserved from the original enum, where
-  // RoomType.Storage === RoomType.Bed).
-  Storage: "bed",
-} as const;
-export type RoomType = (typeof RoomType)[keyof typeof RoomType];
+/** A room is this many tiles each way, walls included. */
+export const ROOM_SIZE = 15;
+/** How far it is between two rooms. */
+const GAP = 3;
+/** From one room's corner to the next one's. */
+export const ROOM_PITCH = ROOM_SIZE + GAP;
 
-const ROOMSIZE_WIDTH = 15;
-const ROOMSIZE_HEIGHT = 15;
-const HORIZ_HALLWAYSIZE_WIDTH = 3;
-const HORIZ_HALLWAYSIZE_HEIGHT = 8;
-const VERT_HALLWAYSIZE_WIDTH = 5;
-const VERT_HALLWAYSIZE_HEIGHT = 3;
+/** How far down a room's side wall the way to the next room starts. */
+const HALL_ACROSS_AT = 3;
+/** How far along a room's front wall the way to the room below starts. */
+const HALL_DOWN_AT = 5;
+/** How many rows of the room below the way down cuts through: its back wall. */
+const HALL_DOWN_DOORWAY = 4;
+
+/** The three tiles of a room's floor that are in front of each of its doors. */
+const THRESHOLDS: Record<
+  Side,
+  [x: number, y: number, width: number, height: number]
+> = {
+  [Side.Top]: [5, 0, 3, 1],
+  [Side.Right]: [-1, 3, 1, 3],
+  [Side.Bottom]: [5, -1, 3, 1],
+  [Side.Left]: [0, 3, 1, 3],
+};
 
 const STORAGE_ROOM_MAX_CHESTS = 7;
 const STORAGE_ROOM_CLEAR_COLUMN = 6; // the left side of the way up
 const SHOP_LOBBY_CRATE_ODDS = 3; // out of 10
 const SHOP_LOBBY_POT_ODDS = 6; // out of 10
 
-const buildingStairOdds: Partial<Record<RegionType, number>> = {
-  [RegionType.House]: 3,
-  [RegionType.Shop]: 2,
-};
+/** What a room hands to whatever is put in it. */
+interface RoomParts {
+  /** The whole room, walls included. */
+  room: Canvas;
+  /** What is inside the walls. */
+  floor: Canvas;
+}
 
-// function connection(right, bottom) {
-//   return (right ? 2 : 0) & (bottom ? 1 : 0);
-// }
-// function cIsRight(conn) {
-//   return conn & 2;
-// }
-// function cIsBottom(conn) {
-//   return conn & 1;
-// }
+const coin = (r: rng.RNG) => r.uniform() > 0.5;
 
 export function generateBuildings(
   terrain: Terrain,
@@ -48,495 +65,168 @@ export function generateBuildings(
   parent: string,
   instance: number | null,
 ) {
-  const stairOdds = buildingStairOdds[type] || 3;
-
   // Every door in a town has its own instance, and so its own floor plan.
   const name = parent + "." + type + (instance != null ? `:${instance}` : "");
   const r = new rng.MT(pairing.getNameInt(name));
-  const hasStairs = r.range(0, 10) > stairOdds;
 
-  const layout: Array<RoomType> = [];
-  const connections: Array<[right: boolean, bottom: boolean]> = [];
-  const availableRooms: Array<RoomType> = [];
+  const drawing = new Drawing(terrain.width, terrain.height, T, terrain.tiles);
+  drawFloor(drawing.canvas, planFloor(type, r), r);
+  terrain.adopt(drawing);
+}
 
-  function filled(x: number, y: number) {
-    return Boolean(layout[y * 3 + x]);
-  }
-  function getRoomType() {
-    return availableRooms[r.range(0, availableRooms.length)]!;
-  }
-  function setRoom(x: number, y: number, value: RoomType = getRoomType()) {
-    layout[y * 3 + x] = value;
-  }
-  function chance() {
-    return r.uniform() > 0.5;
-  }
+/** Draws every room of a floor and the ways between them. */
+export function drawFloor(canvas: Canvas, plan: FloorPlan, r: rng.RNG) {
+  const rooms = new Map(plan.rooms.map((room) => [room.id, room]));
+  const parts = new Map<string, RoomParts>();
+  for (const room of plan.rooms) {
+    const shell = canvas.child(
+      room.column * ROOM_PITCH,
+      room.row * ROOM_PITCH,
+      ROOM_SIZE,
+      ROOM_SIZE,
+      room.id,
+    );
+    const made = roomShell(shell, room);
+    parts.set(room.id, made);
 
-  if (type === RegionType.Shop) {
-    availableRooms.push(RoomType.Plain);
-    availableRooms.push(RoomType.Storage);
-    setRoom(1, 2, RoomType.Lobby);
-  } else {
-    availableRooms.push(RoomType.Plain);
-    availableRooms.push(RoomType.Bed);
-    setRoom(1, 2, RoomType.Plain);
-  }
-
-  if (chance()) {
-    setRoom(0, 2);
-  }
-  if (chance() || !filled(0, 2)) {
-    setRoom(2, 2);
-  }
-  if (type !== RegionType.Shop && chance()) {
-    setRoom(1, 1);
-  }
-  if ((filled(0, 2) || filled(1, 1)) && chance()) {
-    setRoom(0, 1);
-  }
-  if ((filled(2, 2) || filled(1, 1)) && chance()) {
-    setRoom(2, 1);
-  }
-  if (filled(0, 1) && chance()) {
-    setRoom(0, 0);
-  }
-  if (filled(2, 1) && chance()) {
-    setRoom(2, 0);
-  }
-  if ((filled(0, 0) || filled(2, 0)) && chance()) {
-    // Go filled (2, 0) here, which could leave it with no way in.
-    setRoom(1, 0);
-  }
-
-  if (hasStairs) {
-    for (let i = 0; i < 9; i++) {
-      if (layout[i] !== RoomType.Plain) {
-        continue;
-      }
-      layout[i] = RoomType.Stairs;
-      break;
+    if (room.id === plan.entrance) {
+      frontDoor(made.floor.child(...THRESHOLDS[Side.Bottom], "front door"));
+    } else if (coin(r)) {
+      carpet(made.floor.inset(2, "carpet"));
     }
   }
 
-  for (let i = 0; i < 9; i++) {
-    if (!layout[i]) {
-      continue;
-    }
-    const isEdge = i === 2 || i === 5 || i === 8;
-    const isBottom = i > 5;
-    connections[i] = [
-      !isEdge && Boolean(layout[i + 1]),
-      !isBottom &&
-        Boolean(layout[i + 3]) &&
-        !(type === RegionType.Shop && i === 4),
-    ];
+  for (const { from, direction } of plan.links) {
+    hallway(canvas, rooms.get(from)!, direction);
   }
 
-  terrain.hitmap.fillArea(0, 0, terrain.width, terrain.height);
+  // What is in a room is rolled for after every room has had its carpet, and
+  // not along with it, because that is the order the dice have always been
+  // thrown in. It goes when each room gets dice of its own.
+  for (const room of plan.rooms) {
+    FURNISHINGS[room.type](parts.get(room.id)!, r);
+  }
+}
 
-  for (let y = 0; y < 3; y++) {
-    for (let x = 0; x < 3; x++) {
-      if (!layout[y * 3 + x]) {
-        continue;
-      }
+/** A room's walls, its windows and its floor. */
+function roomShell(room: Canvas, { doors, windows }: Room): RoomParts {
+  const floor = room.fillNinePatch(T.room);
 
-      const rx = x * (ROOMSIZE_WIDTH + HORIZ_HALLWAYSIZE_WIDTH);
-      const ry = y * (ROOMSIZE_HEIGHT + VERT_HALLWAYSIZE_HEIGHT);
-      terrain.hitmap.fillArea(rx, ry, ROOMSIZE_WIDTH, ROOMSIZE_HEIGHT);
+  if (windows) {
+    const backWall = room.child(1, 1, room.width - 2, T.room.top.height - 1);
+    for (let x = 3; x < backWall.width - 1; x += 3) {
+      backWall.stamp(x, 1, T.window);
+    }
+  }
+  for (const side of doors) {
+    floor.child(...THRESHOLDS[side]).reserve();
+  }
 
-      // Draw the room borders
-      terrain.tiles[ry * terrain.width + rx] = 13;
-      terrain.tiles[(ry + ROOMSIZE_HEIGHT - 1) * terrain.width + rx] = 8;
-      terrain.tiles[ry * terrain.width + rx + ROOMSIZE_WIDTH - 1] = 12;
-      terrain.tiles[
-        (ry + ROOMSIZE_HEIGHT - 1) * terrain.width + rx + ROOMSIZE_WIDTH - 1
-      ] = 7;
-      terrain.fillArea(rx + 1, ry, ROOMSIZE_WIDTH - 2, 1, 14);
-      terrain.fillArea(
-        rx + 1,
-        ry + ROOMSIZE_HEIGHT - 1,
-        ROOMSIZE_WIDTH - 2,
-        1,
-        9,
+  return { room, floor };
+}
+
+function frontDoor(mat: Canvas) {
+  mat.stamp(0, 0, T.mat);
+  mat.portal("..");
+}
+
+function carpet(canvas: Canvas) {
+  canvas.fillNinePatch(T.carpet);
+}
+
+/** The way from a room to the one on its right, or to the one below it. */
+function hallway(building: Canvas, from: Room, direction: "across" | "down") {
+  const x = from.column * ROOM_PITCH;
+  const y = from.row * ROOM_PITCH;
+
+  // A hallway starts on the wall of the room it leaves and ends on the wall of
+  // the room it leads to, and is the doorway in both.
+  if (direction === "across") {
+    building
+      .child(
+        x + ROOM_SIZE - 1,
+        y + HALL_ACROSS_AT,
+        T.hallAcross.width,
+        T.hallAcross.height,
+      )
+      .stamp(0, 0, T.hallAcross);
+    return;
+  }
+
+  const hall = building.child(
+    x + HALL_DOWN_AT,
+    y + ROOM_SIZE - 1,
+    T.hallDown.width,
+    T.hallDown.height + HALL_DOWN_DOORWAY,
+  );
+  hall.stamp(0, 0, T.hallDown);
+  // The room below has its back wall here, which the way in goes through.
+  hall.inset({ top: T.hallDown.height, left: 1, right: 1 }).fill(T.floor);
+}
+
+function shopLobby({ floor }: RoomParts, r: rng.RNG) {
+  const counter = floor.child(
+    4,
+    0,
+    T.counter.width,
+    T.counter.height,
+    "counter",
+  );
+  counter.stamp(0, 0, T.counter);
+  counter.reserve();
+
+  // Wares along the back wall, either side of the counter.
+  for (let x = 0; x < floor.width; x++) {
+    if (floor.isFree(x, 0) && r.range(10) < SHOP_LOBBY_CRATE_ODDS) {
+      floor.set(
+        x,
+        0,
+        coin(r)
+          ? T.bins[r.range(T.bins.length)]!
+          : T.crates[r.range(T.crates.length)]!,
       );
-      terrain.fillArea(rx, ry + 1, 1, ROOMSIZE_HEIGHT - 2, 16);
-      terrain.fillArea(
-        rx + ROOMSIZE_WIDTH - 1,
-        ry + 1,
-        1,
-        ROOMSIZE_HEIGHT - 2,
-        15,
-      );
-
-      // Draw the back wall
-      for (let i = rx + 1; i < rx + ROOMSIZE_WIDTH - 1; i++) {
-        terrain.tiles[(ry + 1) * terrain.width + i] = 20 + (i % 3);
-        terrain.tiles[(ry + 2) * terrain.width + i] = 25 + (i % 3);
-        terrain.tiles[(ry + 3) * terrain.width + i] = 30 + (i % 3);
-        terrain.tiles[(ry + 4) * terrain.width + i] = 35 + (i % 3);
-      }
-
-      // Draw the floor
-      terrain.fillArea(
-        rx + 1,
-        ry + 5,
-        ROOMSIZE_WIDTH - 2,
-        ROOMSIZE_HEIGHT - 6,
-        1,
-      );
-      terrain.hitmap.clearArea(
-        rx + 1,
-        ry + 5,
-        ROOMSIZE_WIDTH - 2,
-        ROOMSIZE_HEIGHT - 6,
-      );
-
-      // If this is the lobby, draw the entrance and add the exit portal
-      if (y === 2 && x === 1) {
-        terrain.tiles[
-          ((ry + ROOMSIZE_HEIGHT - 2) * terrain.width +
-            rx +
-            ROOMSIZE_WIDTH / 2 -
-            1) |
-            0
-        ] = 42;
-        terrain.tiles[
-          ((ry + ROOMSIZE_HEIGHT - 2) * terrain.width +
-            rx +
-            ROOMSIZE_WIDTH / 2) |
-            0
-        ] = 43;
-        terrain.tiles[
-          ((ry + ROOMSIZE_HEIGHT - 2) * terrain.width +
-            rx +
-            ROOMSIZE_WIDTH / 2 +
-            1) |
-            0
-        ] = 44;
-
-        terrain.portals.add(
-          new Portal(
-            rx + ROOMSIZE_WIDTH / 2 - 1,
-            ry + ROOMSIZE_HEIGHT - 2,
-            3,
-            1,
-            "..",
-            0,
-            0,
-          ),
-        );
-      } else if (chance()) {
-        drawCarpet(terrain, rx, ry);
-      }
     }
   }
 
-  drawWindows(terrain, layout);
-
-  // Draw hallways
-  for (let y = 0; y < 3; y++) {
-    for (let x = 0; x < 3; x++) {
-      if (!layout[y * 3 + x]) {
-        continue;
-      }
-
-      const rx = x * (ROOMSIZE_WIDTH + HORIZ_HALLWAYSIZE_WIDTH);
-      const ry = y * (ROOMSIZE_HEIGHT + VERT_HALLWAYSIZE_HEIGHT);
-
-      if (connections[y * 3 + x]![0]) {
-        // right
-        terrain.tiles[
-          ((ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2) | 0) *
-            terrain.width +
-            rx +
-            ROOMSIZE_WIDTH -
-            1
-        ] = 10;
-        terrain.tiles[
-          ((ry + ROOMSIZE_HEIGHT / 2 + HORIZ_HALLWAYSIZE_HEIGHT / 2) | 0) *
-            terrain.width +
-            rx +
-            ROOMSIZE_WIDTH -
-            1
-        ] = 5;
-        terrain.tiles[
-          ((ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2) | 0) *
-            terrain.width +
-            rx +
-            ROOMSIZE_WIDTH -
-            1 +
-            HORIZ_HALLWAYSIZE_WIDTH +
-            1
-        ] = 11;
-        terrain.tiles[
-          ((ry + ROOMSIZE_HEIGHT / 2 + HORIZ_HALLWAYSIZE_HEIGHT / 2) | 0) *
-            terrain.width +
-            rx +
-            ROOMSIZE_WIDTH -
-            1 +
-            HORIZ_HALLWAYSIZE_WIDTH +
-            1
-        ] = 6;
-        terrain.fillArea(
-          rx + ROOMSIZE_WIDTH,
-          ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2,
-          HORIZ_HALLWAYSIZE_WIDTH,
-          1,
-          14,
-        );
-        terrain.fillArea(
-          rx + ROOMSIZE_WIDTH,
-          ry + ROOMSIZE_HEIGHT / 2 + HORIZ_HALLWAYSIZE_HEIGHT / 2,
-          HORIZ_HALLWAYSIZE_WIDTH,
-          1,
-          9,
-        );
-        terrain.fillArea(
-          rx + ROOMSIZE_WIDTH - 1,
-          ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2 + 1,
-          HORIZ_HALLWAYSIZE_WIDTH + 2,
-          HORIZ_HALLWAYSIZE_HEIGHT - 1,
-          1,
-        );
-
-        // Fill the back wall
-        for (
-          let i = rx + ROOMSIZE_WIDTH - 1;
-          i < rx + ROOMSIZE_WIDTH + HORIZ_HALLWAYSIZE_WIDTH + 1;
-          i++
-        ) {
-          terrain.tiles[
-            ((ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2 + 1) |
-              0) *
-              terrain.width +
-              i
-          ] = 20 + (i % 3);
-          terrain.tiles[
-            ((ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2 + 2) |
-              0) *
-              terrain.width +
-              i
-          ] = 25 + (i % 3);
-          terrain.tiles[
-            ((ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2 + 3) |
-              0) *
-              terrain.width +
-              i
-          ] = 30 + (i % 3);
-          terrain.tiles[
-            ((ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2 + 4) |
-              0) *
-              terrain.width +
-              i
-          ] = 35 + (i % 3);
-        }
-
-        terrain.hitmap.clearArea(
-          rx + ROOMSIZE_WIDTH - 1,
-          ry + ROOMSIZE_HEIGHT / 2 - HORIZ_HALLWAYSIZE_HEIGHT / 2 + 5,
-          HORIZ_HALLWAYSIZE_WIDTH + 2,
-          HORIZ_HALLWAYSIZE_HEIGHT - 5,
-        );
-      }
-      if (connections[y * 3 + x]![1]) {
-        // bottom
-        terrain.tiles[
-          (ry + ROOMSIZE_HEIGHT - 1) * terrain.width +
-            rx +
-            ROOMSIZE_WIDTH / 2 -
-            VERT_HALLWAYSIZE_WIDTH / 2
-        ] = 6;
-        terrain.tiles[
-          (ry + ROOMSIZE_HEIGHT + VERT_HALLWAYSIZE_HEIGHT) * terrain.width +
-            rx +
-            ROOMSIZE_WIDTH / 2 -
-            VERT_HALLWAYSIZE_WIDTH / 2
-        ] = 11;
-        terrain.tiles[
-          (ry + ROOMSIZE_HEIGHT - 1) * terrain.width +
-            rx +
-            ROOMSIZE_WIDTH / 2 +
-            VERT_HALLWAYSIZE_WIDTH / 2 -
-            1
-        ] = 5;
-        terrain.tiles[
-          (ry + ROOMSIZE_HEIGHT + VERT_HALLWAYSIZE_HEIGHT) * terrain.width +
-            rx +
-            ROOMSIZE_WIDTH / 2 +
-            VERT_HALLWAYSIZE_WIDTH / 2 -
-            1
-        ] = 10;
-        terrain.fillArea(
-          rx + ROOMSIZE_WIDTH / 2 - VERT_HALLWAYSIZE_WIDTH / 2,
-          ry + ROOMSIZE_HEIGHT,
-          1,
-          VERT_HALLWAYSIZE_HEIGHT,
-          16,
-        );
-        terrain.fillArea(
-          rx + ROOMSIZE_WIDTH / 2 + VERT_HALLWAYSIZE_WIDTH / 2 - 1,
-          ry + ROOMSIZE_HEIGHT,
-          1,
-          VERT_HALLWAYSIZE_HEIGHT,
-          15,
-        );
-        terrain.fillArea(
-          rx + ROOMSIZE_WIDTH / 2 - VERT_HALLWAYSIZE_WIDTH / 2 + 1,
-          ry + ROOMSIZE_HEIGHT - 1,
-          VERT_HALLWAYSIZE_WIDTH - 2,
-          VERT_HALLWAYSIZE_HEIGHT + 2 + 4,
-          1,
-        );
-        terrain.hitmap.clearArea(
-          rx + ROOMSIZE_WIDTH / 2 - VERT_HALLWAYSIZE_WIDTH / 2 + 1,
-          ry + ROOMSIZE_HEIGHT - 1,
-          VERT_HALLWAYSIZE_WIDTH - 2,
-          VERT_HALLWAYSIZE_HEIGHT + 2 + 4,
-        );
-      }
-
-      if (type === RegionType.Shop && y === 2 && x === 1) {
-        drawShopLobby(terrain, rx, ry, r, chance);
-      } else if (layout[y * 3 + x] === RoomType.Storage) {
-        drawStorageRoom(terrain, rx, ry, r);
+  // Pots down the side walls, but not in front of a door, and not against the
+  // front wall.
+  for (const x of [0, -1]) {
+    for (let y = 0; y < floor.height - 1; y++) {
+      if (floor.isFree(x, y) && r.range(10) < SHOP_LOBBY_POT_ODDS) {
+        floor.set(x, y, T.pot);
       }
     }
   }
 }
 
-export function drawWindows(terrain: Terrain, layout: Array<RoomType>) {
-  for (let i = 0; i < 3; i++) {
-    for (let j = 0; j < 3; j++) {
-      const room = layout[i * 3 + j];
-
-      // First, test that the room is windowable
-      if (!room || room === RoomType.Stairs) {
-        continue;
-      }
-
-      const roomAbove = layout.some(
-        (above, k) => above && k % 3 === j && k < i * 3,
-      );
-      if (roomAbove) {
-        continue;
-      }
-
-      const y = i * (ROOMSIZE_HEIGHT + VERT_HALLWAYSIZE_HEIGHT) + 2;
-      const xOffset = j * (ROOMSIZE_WIDTH + HORIZ_HALLWAYSIZE_WIDTH);
-      for (let x = 4; x < ROOMSIZE_WIDTH - 2; x += 3) {
-        terrain.tiles[y * terrain.width + x + xOffset] = 41;
-        terrain.tiles[(y + 1) * terrain.width + x + xOffset] = 46;
-      }
-    }
-  }
-}
-
-function drawCarpet(terrain: Terrain, x: number, y: number) {
-  terrain.fillArea(x + 3, y + 7, ROOMSIZE_WIDTH - 6, ROOMSIZE_HEIGHT - 10, 48);
-
-  terrain.tiles[(y + 7) * terrain.width + x + 3] = 42;
-  terrain.tiles[(y + 7) * terrain.width + x + ROOMSIZE_WIDTH - 4] = 44;
-  terrain.tiles[(y + ROOMSIZE_HEIGHT - 4) * terrain.width + x + 3] = 52;
-  terrain.tiles[
-    (y + ROOMSIZE_HEIGHT - 4) * terrain.width + x + ROOMSIZE_WIDTH - 4
-  ] = 54;
-  terrain.fillArea(x + 4, y + 7, ROOMSIZE_WIDTH - 8, 1, 43);
-  terrain.fillArea(x + 4, y + ROOMSIZE_HEIGHT - 4, ROOMSIZE_WIDTH - 8, 1, 53);
-  terrain.fillArea(x + 3, y + 8, 1, ROOMSIZE_HEIGHT - 12, 47);
-  terrain.fillArea(x + ROOMSIZE_WIDTH - 4, y + 8, 1, ROOMSIZE_HEIGHT - 12, 49);
-}
-
-function drawShopLobby(
-  terrain: Terrain,
-  x: number,
-  y: number,
-  r: rng.RNG,
-  chance: () => boolean,
-) {
-  const halfRoom = (ROOMSIZE_WIDTH / 2) | 0;
-
-  terrain.hitmap.fillArea(x + halfRoom - 2, y + 5, 5, 3);
-  terrain.hitmap.clearArea(x + halfRoom - 1, y + 5, 3, 2);
-
-  terrain.tiles[(y + 5) * terrain.width + x + halfRoom - 2] = 60;
-  terrain.tiles[(y + 5) * terrain.width + x + halfRoom - 1] = 61;
-  terrain.tiles[(y + 5) * terrain.width + x + halfRoom - 0] = 64;
-  terrain.tiles[(y + 5) * terrain.width + x + halfRoom + 1] = 62;
-  terrain.tiles[(y + 5) * terrain.width + x + halfRoom + 2] = 63;
-
-  terrain.tiles[(y + 6) * terrain.width + x + halfRoom - 2] = 65;
-  terrain.tiles[(y + 6) * terrain.width + x + halfRoom - 1] = 66;
-  terrain.tiles[(y + 6) * terrain.width + x + halfRoom - 0] = 66;
-  terrain.tiles[(y + 6) * terrain.width + x + halfRoom + 1] = 67;
-  terrain.tiles[(y + 6) * terrain.width + x + halfRoom + 2] = 68;
-
-  terrain.tiles[(y + 7) * terrain.width + x + halfRoom - 2] = 70;
-  terrain.tiles[(y + 7) * terrain.width + x + halfRoom - 1] = 71;
-  terrain.tiles[(y + 7) * terrain.width + x + halfRoom - 0] = 71;
-  terrain.tiles[(y + 7) * terrain.width + x + halfRoom + 1] = 72;
-  terrain.tiles[(y + 7) * terrain.width + x + halfRoom + 2] = 73;
-
-  for (let i = x; i < x + ROOMSIZE_WIDTH; i++) {
-    if (terrain.tiles[(y + 5) * terrain.width + i] !== 1) {
-      continue;
-    }
-
-    if (r.range(10) < SHOP_LOBBY_CRATE_ODDS) {
-      if (chance()) {
-        terrain.tiles[(y + 5) * terrain.width + i] = 75 + r.range(4);
-      } else {
-        terrain.tiles[(y + 5) * terrain.width + i] = 56 + r.range(2);
-      }
-      terrain.hitmap.set(i, y + 5);
-    }
-  }
-
-  for (let i = y; i < y + ROOMSIZE_HEIGHT - 2; i++) {
-    if (terrain.tiles[i * terrain.width + x + 1] !== 1) {
-      continue;
-    }
-    if (
-      terrain.tiles[i * terrain.width + x] === 1 &&
-      terrain.tiles[i * terrain.width + x + 2] === 1
-    ) {
-      continue;
-    }
-    if (r.range(10) < SHOP_LOBBY_POT_ODDS) {
-      terrain.tiles[i * terrain.width + x + 1] = 59;
-    }
-  }
-  for (let i = y + 5; i < y + ROOMSIZE_HEIGHT - 2; i++) {
-    if (terrain.tiles[i * terrain.width + x + ROOMSIZE_WIDTH - 2] !== 1) {
-      continue;
-    }
-    if (
-      terrain.tiles[i * terrain.width + x + ROOMSIZE_WIDTH - 1] === 1 &&
-      terrain.tiles[i * terrain.width + x + ROOMSIZE_WIDTH - 3] === 1
-    ) {
-      continue;
-    }
-    if (r.range(10) < SHOP_LOBBY_POT_ODDS) {
-      terrain.tiles[i * terrain.width + x + ROOMSIZE_WIDTH - 2] = 59;
-    }
-  }
-}
-function drawStorageRoom(terrain: Terrain, x: number, y: number, r: rng.RNG) {
+/**
+ * Chests, on bare floor in the upper part of the room.
+ *
+ * They are thrown at the whole room, its walls and the doorways in them
+ * included, until enough have landed, because that is how the dice have
+ * always been spent. Chests stay out of one column, or they could close off
+ * the way through to the room above.
+ */
+function storage({ room }: RoomParts, r: rng.RNG) {
   const numChests = r.range(0, STORAGE_ROOM_MAX_CHESTS + 1);
-  for (let i = 0; i < numChests; i++) {
-    const chestX = r.range(0, ROOMSIZE_WIDTH - 1);
-    const chestY = r.range(0, ROOMSIZE_HEIGHT - 5);
-
-    // Chests stay out of one column, or they could close off the way through
-    // to the room above. The lower part of a room never has any.
-    if (
-      chestX === STORAGE_ROOM_CLEAR_COLUMN ||
-      terrain.tiles[(chestY + y) * terrain.width + chestX + x] !== 1
-    ) {
-      i--;
+  for (let placed = 0; placed < numChests;) {
+    const x = r.range(0, room.width - 1);
+    const y = r.range(0, room.height - 5);
+    if (x === STORAGE_ROOM_CLEAR_COLUMN || room.get(x, y) !== T.floor) {
       continue;
     }
-
-    terrain.tiles[(chestY + y) * terrain.width + chestX + x] = 58;
-    terrain.hitmap.set(chestX + x, chestY + y);
+    room.set(x, y, T.chest);
+    placed++;
   }
 }
+
+function nothing() {}
+
+/** What goes in a room of each type, besides a carpet. */
+const FURNISHINGS = {
+  [RoomType.Lobby]: shopLobby,
+  [RoomType.Plain]: nothing,
+  [RoomType.Stairs]: nothing,
+  // A bedroom and a storage room are one type, so houses get chests too.
+  [RoomType.Bed]: storage,
+} satisfies Record<RoomType, (parts: RoomParts, r: rng.RNG) => void>;

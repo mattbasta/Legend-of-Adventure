@@ -6,6 +6,7 @@ import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import * as pairing from "./terrainGen/pairing.ts";
 import * as perlin from "./terrainGen/perlin.ts";
 import * as rounding from "./terrainGen/rounding.ts";
+import type { Area, Drawing } from "./terrainGen/canvas.ts";
 import { Portal } from "./terrainGen/portal.ts";
 import { FIELD } from "./terrainGen/tilesets.ts";
 import { generateBuildings } from "./terrainGen/buildings.ts";
@@ -231,6 +232,8 @@ export class Terrain {
   tiles: Uint16Array;
   hitmap: Hitmap;
   portals: Set<Portal> = new Set();
+  /** The parts of the region that were given a name as they were drawn. */
+  areas: Area[] = [];
 
   constructor(region: Region) {
     [this.width, this.height] = regionSizes[region.type];
@@ -275,6 +278,26 @@ export class Terrain {
     ) {
       generateBuildings(this, region.type, region.parentID, region.instance);
     }
+  }
+
+  /**
+   * Takes on what was drawn on a canvas over these tiles: where the walls
+   * are, which follows from the tiles, and what was declared along the way.
+   */
+  adopt(drawing: Drawing) {
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (drawing.isSolid(x, y)) {
+          this.hitmap.set(x, y);
+        } else {
+          this.hitmap.unset(x, y);
+        }
+      }
+    }
+    for (const portal of drawing.portals) {
+      this.portals.add(portal);
+    }
+    this.areas.push(...drawing.areas);
   }
 
   renderDownTilemap() {

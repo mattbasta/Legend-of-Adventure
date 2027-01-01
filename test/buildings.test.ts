@@ -1,47 +1,58 @@
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
+import { MT } from "../src/rng.ts";
 import { Terrain } from "../src/terrain.ts";
-import { drawWindows, RoomType } from "../src/terrainGen/buildings.ts";
+import { drawFloor, ROOM_PITCH } from "../src/terrainGen/buildings.ts";
+import { type Area, Drawing } from "../src/terrainGen/canvas.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
+import { floorPlanOf, GRID, RoomType } from "../src/terrainGen/floorPlan.ts";
+import { INTERIORS } from "../src/terrainGen/tiles/interiors.ts";
 import { Region } from "../src/regions.ts";
 
-// Rooms are 15 tiles square, 18 apart in both directions, and a window is a
-// tile 41 with a tile 46 below it, three to a room.
 const SIZE = 52;
-const CELLS = [...Array(9).keys()];
-const roomX = (cell: number) => (cell % 3) * 18;
-const roomY = (cell: number) => Math.floor(cell / 3) * 18;
-const windowTiles = (cell: number) =>
+const CELLS = [...Array(GRID * GRID).keys()];
+
+const isRoom = ({ label }: Area) => label.startsWith("room:");
+const isWindow = (tile: number) => INTERIORS.window.tiles.includes(tile);
+/** Where a room's windows go: three of them, two tiles tall, on its back wall. */
+const windowTiles = (room: Area) =>
   [4, 7, 10].flatMap((x) =>
-    [2, 3].map((y) => (roomY(cell) + y) * SIZE + roomX(cell) + x),
+    [2, 3].map((y) => (room.y + y) * SIZE + room.x + x),
   );
-const isRoofed = (filled: boolean[], cell: number) =>
-  filled.some((it, other) => it && other < cell && (cell - other) % 3 === 0);
-const isWindow = (tile: number) => tile === 41 || tile === 46;
+/** Whether there is a room further back in the building than this one. */
+const isRoofed = (room: Area, rooms: Area[]) =>
+  rooms.some((other) => other.x === room.x && other.y < room.y);
+const windowsOf = (tiles: Uint16Array) =>
+  [...tiles.keys()].filter((i) => isWindow(tiles[i]!));
 
 describe("building windows", () => {
   it("go in every room with nothing above it, in any layout", () => {
     const choices = [undefined, RoomType.Plain, RoomType.Stairs];
-    for (let n = 0; n < choices.length ** 9; n++) {
+    for (let n = 0; n < choices.length ** CELLS.length; n++) {
       const layout = CELLS.map(
         (cell) => choices[Math.floor(n / 3 ** cell) % 3]!,
       );
-      const terrain = { width: SIZE, tiles: new Uint16Array(SIZE * SIZE) };
-      drawWindows(terrain as unknown as Terrain, layout);
-
-      const filled = layout.map(Boolean);
-      const expected = CELLS.filter(
-        (cell) =>
-          filled[cell] &&
-          layout[cell] !== RoomType.Stairs &&
-          !isRoofed(filled, cell),
-      ).flatMap(windowTiles);
-      const actual = [...terrain.tiles.keys()].filter((i) =>
-        isWindow(terrain.tiles[i]!),
+      const drawing = new Drawing(SIZE, SIZE, INTERIORS);
+      drawFloor(
+        drawing.canvas,
+        floorPlanOf(layout, RegionType.House),
+        new MT(n),
       );
+
+      const rooms = drawing.areas.filter(isRoom);
+      assert.strictEqual(rooms.length, layout.filter(Boolean).length);
+      const expected = rooms
+        .filter((room) => {
+          const [column, row] = [room.x, room.y].map((it) => it / ROOM_PITCH);
+          return (
+            layout[row! * GRID + column!] !== RoomType.Stairs &&
+            !isRoofed(room, rooms)
+          );
+        })
+        .flatMap(windowTiles);
       assert.deepStrictEqual(
-        actual,
+        windowsOf(drawing.tiles),
         expected.sort((a, b) => a - b),
         `layout ${layout.map((it) => it ?? "-").join(" ")}`,
       );
@@ -60,25 +71,28 @@ describe("building windows", () => {
           isDungeonEntrance: () => false,
         } as unknown as Region);
 
-        // A room's top left corner is tile 13.
-        const filled = CELLS.map(
-          (cell) => terrain.tiles[roomY(cell) * SIZE + roomX(cell)] === 13,
-        );
-        const bare: number[] = [];
-        for (const cell of CELLS) {
-          const count = windowTiles(cell).filter((i) =>
+        const rooms = terrain.areas.filter(isRoom);
+        const bare: string[] = [];
+        let inRooms = 0;
+        for (const room of rooms) {
+          const count = windowTiles(room).filter((i) =>
             isWindow(terrain.tiles[i]!),
           ).length;
-          if (filled[cell] && !isRoofed(filled, cell)) {
-            assert.ok(count === 0 || count === 6, `${type} ${n}, room ${cell}`);
-            if (!count) {
-              bare.push(cell);
-            }
+          inRooms += count;
+          if (isRoofed(room, rooms)) {
+            assert.strictEqual(count, 0, `${type} ${n}, ${room.label}`);
           } else {
-            assert.strictEqual(count, 0, `${type} ${n}, room ${cell}`);
+            assert.ok(
+              count === 0 || count === 6,
+              `${type} ${n}, ${room.label}`,
+            );
+            if (!count) {
+              bare.push(room.label);
+            }
           }
         }
-        // Only the stairs, which can't be told apart from the tiles.
+        assert.strictEqual(windowsOf(terrain.tiles).length, inRooms);
+        // Only the stairs, which can't be told apart from what was drawn.
         assert.ok(bare.length <= 1, `${type} ${n}, bare rooms ${bare}`);
       }
     }

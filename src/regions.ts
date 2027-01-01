@@ -23,6 +23,7 @@ import {
 } from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import { isInDungeon } from "./terrainGen/dungeons.ts";
+import { INTERIORS } from "./terrainGen/tiles/interiors.ts";
 import { EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
 
@@ -419,9 +420,9 @@ export class Region implements EntityHost {
       const tile = this.terrain.tiles[i];
       const x = i % this.terrain.width;
       const y = Math.floor(i / this.terrain.width);
-      if (tile === 58) {
+      if (tile === INTERIORS.chest) {
         this.placeChestShop(x, y + 0.75, rng);
-      } else if (tile === 59) {
+      } else if (tile === INTERIORS.pot) {
         this.placePotShop(x, y + 1, rng);
       }
     }
