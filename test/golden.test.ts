@@ -3,9 +3,9 @@ import * as path from "path";
 import { describe, it } from "node:test";
 import * as assert from "assert";
 
-import { getCoordOption, Terrain } from "../src/terrain.ts";
+import { Terrain } from "../src/terrain.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
-import { Region } from "../src/regions.ts";
+import type { RegionAddress } from "../src/terrainGen/regionKind.ts";
 
 // Terrain generation is fully deterministic (seeded by region coordinates),
 // which makes it a regression oracle for the modernization work: any change
@@ -13,34 +13,8 @@ import { Region } from "../src/regions.ts";
 // reviewed. Regenerate with UPDATE_GOLDEN=1 after intentional changes.
 const GOLDEN_DIR = path.resolve("test", "golden");
 
-// Mirrors the (unexported) isTownPos/isDungeonPos logic in src/regions.ts so
-// the snapshots reflect what the live server generates for these coordinates.
-const isTownPos = (x: number, y: number) =>
-  (x === 0 && y === 0) || getCoordOption(x, y, 9);
-const isDungeonPos = (x: number, y: number) =>
-  (x === 1 && y === 0) || getCoordOption(x, y, 14);
-
-interface TerrainHost {
-  type: RegionType;
-  parentID: string;
-  x: number;
-  y: number;
-  instance: number | null;
-  town: boolean;
-  dungeonEntrance: boolean;
-}
-
-function generate(host: TerrainHost) {
-  const regionLike = {
-    type: host.type,
-    parentID: host.parentID,
-    x: host.x,
-    y: host.y,
-    instance: host.instance,
-    isTown: () => host.town,
-    isDungeonEntrance: () => host.dungeonEntrance,
-  } as unknown as Region;
-  const terrain = new Terrain(regionLike);
+function generate(address: RegionAddress) {
+  const terrain = new Terrain(address);
   return {
     tiles: Array.from(terrain.tiles),
     hitmap: terrain.hitmap.toArray(),
@@ -54,21 +28,19 @@ function generate(host: TerrainHost) {
   };
 }
 
-const field = (x: number, y: number): TerrainHost => ({
+const field = (x: number, y: number): RegionAddress => ({
   type: RegionType.Field,
   parentID: WorldType.Overworld,
   x,
   y,
   instance: null,
-  town: isTownPos(x, y),
-  dungeonEntrance: isDungeonPos(x, y),
 });
 
-const CASES: Record<string, TerrainHost> = {
+const CASES: Record<string, RegionAddress> = {
   // (0, 0) is always a town; (1, 0) is always a dungeon entrance.
   "field-town-0-0": field(0, 0),
   "field-dungeon-entrance-1-0": field(1, 0),
-  // (2, 1) is neither (verified against getCoordOption).
+  // (2, 1) is neither.
   "field-plain-2-1": field(2, 1),
   "dungeon-interior": {
     type: RegionType.Dungeon,
@@ -76,8 +48,6 @@ const CASES: Record<string, TerrainHost> = {
     x: 0,
     y: 0,
     instance: null,
-    town: false,
-    dungeonEntrance: false,
   },
   house: {
     type: RegionType.House,
@@ -85,8 +55,6 @@ const CASES: Record<string, TerrainHost> = {
     x: 0,
     y: 0,
     instance: null,
-    town: false,
-    dungeonEntrance: false,
   },
   shop: {
     type: RegionType.Shop,
@@ -94,8 +62,6 @@ const CASES: Record<string, TerrainHost> = {
     x: 0,
     y: 0,
     instance: null,
-    town: false,
-    dungeonEntrance: false,
   },
 };
 
