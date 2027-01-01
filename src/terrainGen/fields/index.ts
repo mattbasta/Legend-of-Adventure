@@ -2,6 +2,7 @@
 // docs/region-generation.md has the design.
 
 import * as rng from "../../rng.ts";
+import { EntityType } from "../../types.ts";
 import type { Canvas } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import * as perlin from "../perlin.ts";
@@ -10,7 +11,11 @@ import * as rounding from "../rounding.ts";
 import { FIELD } from "../tilesets.ts";
 import { FIELDS as T } from "./tiles.ts";
 import { drawDungeonEntrance, isDungeonEntrance } from "./dungeonEntrance.ts";
-import { drawTown, isTown } from "./towns.ts";
+import { drawTown, isTown, townsfolk } from "./towns.ts";
+
+const MAX_ANIMALS = 5;
+/** The first animal of a field is a wolf, and every fourth after it. */
+const WOLF_EVERY = 4;
 
 /** Every field is cut from the one noise. */
 const NOISE_SEED = 125;
@@ -31,10 +36,31 @@ export function drawField(canvas: Canvas, { x, y }: RegionAddress) {
   ground(canvas, x, y);
 
   const r = new rng.MT(pairing.getCoordInt(x, y));
-  if (isTown(x, y)) {
+  const town = isTown(x, y);
+  if (town) {
     drawTown(canvas, r);
   } else if (isDungeonEntrance(x, y)) {
     drawDungeonEntrance(canvas, r);
+  }
+
+  // Who is on a field is rolled with dice of their own, seeded like the ones
+  // above, and once everything is drawn.
+  const anywhere = canvas.inset(1);
+  const living = new rng.MT(pairing.getCoordInt(x, y));
+  animals(anywhere, living);
+  if (town) {
+    townsfolk(anywhere, living);
+  }
+}
+
+/** The sheep of a field and the wolves after them. */
+function animals(anywhere: Canvas, r: rng.RNG) {
+  const count = r.uniform() * MAX_ANIMALS;
+  for (let i = 0; i < count; i++) {
+    anywhere.addEntityAnywhere(
+      i % WOLF_EVERY === 0 ? EntityType.wolf : EntityType.sheep,
+      r,
+    );
   }
 }
 

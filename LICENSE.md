@@ -42,7 +42,9 @@ copyrights of game assets.
 # Fonts
 
 The fonts in `www/fonts/` are not covered by the license above. Both were
-converted to WOFF2 and are otherwise unchanged.
+converted to WOFF2. Nothing else was changed but two digits of Pixelify Sans: the
+2 has a flat bottom here, so that it does not look like an 8, and the 5 has a flat
+top and a square corner, so that it does not look like an S or a 9.
 
 - **Pixelify Sans** (`PixelifySans.woff2`): Copyright 2021 The Pixelify Sans
   Project Authors (https://github.com/eifetx/Pixelify-Sans). Designed by Stefie

@@ -63,6 +63,29 @@ const CASES: Record<string, RegionAddress> = {
     y: 0,
     instance: null,
   },
+  // The three above are where their ids say without a door's number, which
+  // no door in a town leads to. These are behind doors, and further down.
+  "house-door-3": {
+    type: RegionType.House,
+    parentID: `${WorldType.Overworld},${RegionType.Field}:0:0`,
+    x: 0,
+    y: 0,
+    instance: 3,
+  },
+  "shop-door-5": {
+    type: RegionType.Shop,
+    parentID: `${WorldType.Overworld},${RegionType.Field}:0:0`,
+    x: 0,
+    y: 0,
+    instance: 5,
+  },
+  "dungeon-stairwell": {
+    type: RegionType.Dungeon,
+    parentID: `${WorldType.Overworld},${RegionType.Field}:1:0`,
+    x: 1,
+    y: -1,
+    instance: null,
+  },
 };
 
 type Snapshot = ReturnType<typeof generate>;
@@ -138,6 +161,34 @@ describe("terrain golden masters", () => {
             describeChanges(JSON.parse(expected), JSON.parse(actual)),
         );
       }
+    });
+  }
+
+  // Who and what each of them starts with: where they stand, what every
+  // chest holds and what every pot hides.
+  for (const [name, host] of Object.entries(CASES)) {
+    it(`${name}: who is in it`, () => {
+      const goldenPath = path.join(GOLDEN_DIR, `${name}.entities.json`);
+      const entities = new Terrain(host).entities;
+      const actual = JSON.stringify(entities, null, 1);
+
+      if (process.env["UPDATE_GOLDEN"]) {
+        fs.writeFileSync(goldenPath, actual + "\n");
+        return;
+      }
+
+      assert.ok(
+        fs.existsSync(goldenPath),
+        `Missing golden file ${goldenPath}; run with UPDATE_GOLDEN=1 to create it`,
+      );
+      const expected = JSON.parse(fs.readFileSync(goldenPath, "utf-8"));
+      assert.deepStrictEqual(
+        entities,
+        expected,
+        `Who is in "${name}" no longer matches ${goldenPath}. If this ` +
+          `change is intentional, regenerate with UPDATE_GOLDEN=1 and ` +
+          `review the diff.`,
+      );
     });
   }
 

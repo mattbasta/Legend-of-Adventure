@@ -276,8 +276,9 @@ nothing in there can use what only one of them has.
   is, and refused if it is not a whole number of frames.
 - **Names are in Pixelify Sans**, as in the browser. Every letter snapped to the
   grid without a doubtful pixel, but for a few in the R. The font makes it hard to
-  tell a B from a G and a 5 from a 9, at this size and in the browser alike.
-- **Coordinates have digits of their own** (`digits.png`), for that reason. The
+  tell a B from a G, at this size and in the browser alike. A 5 looked like a 9 and
+  a 2 like an 8, until both were redrawn in our copy of the font.
+- **Coordinates have digits of their own** (`digits.png`), from before that. The
   script draws them with `--coordinates`, and nobody else sees them.
 - **Left out:** particles, the flight of an item that was just thrown, and the
   effects of potions. Hovering, bouncing, shaking and steps depend on the time

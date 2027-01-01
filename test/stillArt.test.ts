@@ -181,10 +181,11 @@ describe("the game's art", () => {
       shop: "tileset_interiors",
     };
     const directory = path.join(import.meta.dirname, "golden");
+    // Beside each region's tiles is who is in it, which has no tiles.
     const files = fs
       .readdirSync(directory)
-      .filter((it) => it.endsWith(".json"));
-    assert.strictEqual(files.length, 6);
+      .filter((it) => it.endsWith(".json") && !it.endsWith(".entities.json"));
+    assert.strictEqual(files.length, 9);
     for (const file of files) {
       const text = fs.readFileSync(path.join(directory, file), "utf-8");
       const { tiles } = JSON.parse(text) as { tiles: number[] };

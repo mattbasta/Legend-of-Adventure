@@ -6,6 +6,7 @@
 // room it leads to draws the rest.
 
 import * as rng from "../../rng.ts";
+import { EntityType } from "../../types.ts";
 import type { Canvas } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import { Side } from "../plan.ts";
@@ -21,6 +22,10 @@ import { DUNGEONS as T } from "./tiles.ts";
 
 const STATUE_ODDS = 6; // out of 10, against
 const CRACKED_TILES = 15;
+
+const MAX_MONSTERS = 3;
+/** The first of a room's monsters is one, and every fourth after it. */
+const DEATH_WAKER_EVERY = 4;
 
 /** Where on a room's region the way to the room on each side is cut. */
 const PASSAGES: Record<
@@ -68,6 +73,20 @@ export function drawDungeon(canvas: Canvas, { parentID, x, y }: RegionAddress) {
   // dice of its own.
   const r = new rng.MT(pairing.getCoordInt(x, y));
   drawDungeonRoom(canvas, room, r);
+
+  // What lurks is rolled with dice of its own, seeded like the ones above.
+  monsters(canvas.inset(1), new rng.MT(pairing.getCoordInt(x, y)));
+}
+
+/** The undead of a room, wherever in it there is room for them. */
+function monsters(anywhere: Canvas, r: rng.RNG) {
+  const count = r.range(0, MAX_MONSTERS + 1);
+  for (let i = 0; i < count; i++) {
+    anywhere.addEntityAnywhere(
+      i % DEATH_WAKER_EVERY === 0 ? EntityType.deathWaker : EntityType.zombie,
+      r,
+    );
+  }
 }
 
 /** Draws a room and what is in it. The canvas is the whole of its region. */

@@ -89,8 +89,9 @@ A new file the server reads at runtime has to be copied into the image: the
 ## Terrain golden masters
 
 World generation is deterministic (seeded by region coordinates), so
-`test/golden/*.json` snapshots pin the output of six representative regions.
-Any change to generation shows up as a failing test.
+`test/golden/*.json` snapshots pin the output of nine representative regions:
+the tiles, walls and portals of each, and in `*.entities.json` who and what
+it starts with. Any change to generation shows up as a failing test.
 
 If a diff is intentional, regenerate and **review the diff before committing**:
 

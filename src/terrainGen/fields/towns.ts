@@ -3,6 +3,7 @@
 // docs/region-generation.md has the design.
 
 import * as rng from "../../rng.ts";
+import { EntityType } from "../../types.ts";
 import type { Canvas, Piece, Tile } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import { FIELDS as T } from "./tiles.ts";
@@ -16,6 +17,26 @@ const TOWN_ODDS = 9;
  */
 export const isTown = (x: number, y: number) =>
   (x === 0 && y === 0) || pairing.getCoordInt(x, y) % TOWN_ODDS === 0;
+
+const MIN_SOLDIERS = 1;
+const MAX_SOLDIERS = 2;
+const CHILDREN = 3;
+
+/**
+ * Who lives in a town. They start anywhere on its field that there is room
+ * for them, and not only in the town.
+ */
+export function townsfolk(anywhere: Canvas, r: rng.RNG) {
+  const soldiers = r.range(MIN_SOLDIERS, MAX_SOLDIERS + 1);
+  for (let i = 0; i < soldiers; i++) {
+    anywhere.addEntityAnywhere(EntityType.soldier, r);
+  }
+  anywhere.addEntityAnywhere(EntityType.bully, r);
+  for (let i = 0; i < CHILDREN; i++) {
+    anywhere.addEntityAnywhere(EntityType.child, r);
+  }
+  anywhere.addEntityAnywhere(EntityType.trader, r);
+}
 
 const ROAD_WIDTH = 4;
 const ROAD = T.road.middle.tiles[0]!;

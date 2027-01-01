@@ -9,7 +9,10 @@ import type {
   Point,
 } from "../types.ts";
 
-/** How far shop pots stand below the tile they belong to; see `placePotShop`. */
+/**
+ * How far shop pots stand below the tile they belong to; see `stock` in
+ * `src/terrainGen/buildings/index.ts`.
+ */
 const BELOW_TILE = 0.25;
 
 /** Breaks on the first blow, spilling whatever it was hiding. */
