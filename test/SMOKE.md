@@ -254,8 +254,10 @@ browser. No sound is quite the same twice.
 - [ ] `/spn zombie` with `/god on`: a snarl with each of its blows, and a groan every 5
       to 8 seconds, along with what it says
 - [ ] `/spn wolf` with `/god on`, and stay out of its reach: a howl within 30 seconds
-- [ ] Hit a sheep, a wolf, a zombie and a villager: a bleat, a yelp, a squelch and a
-      grunt. Nobody could mix them up
+- [ ] `/spn death_waker` with `/god on`: it gurgles within 12 seconds. Once it shakes it
+      comes to a boil, and bursts as the zombies appear
+- [ ] Hit a sheep, a wolf, a zombie, a death waker and a villager: a bleat, a yelp, a
+      gravelly grunt, a squelch and an "ugh". Nobody could mix them up
 - [ ] `/spn soldier` and hit something near it: a whoosh with each of its blows
 - [ ] Open `/spectate/EID` of the player, click in it once (browsers want that),
       and go through the list again: it sounds the same as the player's own tab,

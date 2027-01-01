@@ -213,8 +213,8 @@ describe("a blow", () => {
   for (const [who, Victim, sound] of [
     ["a sheep", Sheep, "sheep_hurt"],
     ["a wolf", Wolf, "wolf_hurt"],
-    ["a zombie", Zombie, "undead_hurt"],
-    ["a death waker", DeathWaker, "undead_hurt"],
+    ["a zombie", Zombie, "zombie_hurt"],
+    ["a death waker", DeathWaker, "death_waker_hurt"],
     ["a soldier", Soldier, "hit_grunt"],
   ] as const) {
     it(`hurts ${who}, and one can hear which it is`, () => {

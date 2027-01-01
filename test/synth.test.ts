@@ -91,6 +91,11 @@ describe("the game's sounds", () => {
   }
 });
 
+it("the death waker summons for as long as it shakes", () => {
+  const { length } = render(GAME_PATCHES.death_waker_summon, {}, RATE);
+  isAbout(length / RATE, 2.5, 0.02);
+});
+
 describe("render", () => {
   it("makes a wave of the length, pitch and level asked for", () => {
     const samples = make({ pitch: 500, hold: 0.4, decay: 0.1, level: 0.3 });
@@ -121,6 +126,31 @@ describe("render", () => {
       true,
     ]);
     isAbout(samples.length / RATE, 0.352);
+  });
+
+  it("repeats unevenly if it is told to, in time and in pitch", () => {
+    const sound = {
+      pitch: 1000,
+      hold: 0.05,
+      decay: 0.01,
+      times: 2,
+      every: 0.2,
+    };
+    const starts = new Set<number>();
+    const pitches = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      const samples = make({ ...sound, uneven: 0.5 });
+      // It is silent from the end of the one until the other.
+      const last = samples.slice(0.17 * RATE);
+      const start = 0.17 + last.findIndex((sample) => sample !== 0) / RATE;
+      assert.ok(start > 0.199 && start < 0.301, `at ${start}`);
+      starts.add(start);
+      const pitch = pitchOf(last.slice((start - 0.17) * RATE).slice(0, 2000));
+      assert.ok(pitch > 680 && pitch < 1450, `${pitch} Hz`);
+      pitches.add(Math.round(pitch / 50));
+    }
+    assert.ok(starts.size > 10);
+    assert.ok(pitches.size > 3);
   });
 
   it("filters what is above or below", () => {

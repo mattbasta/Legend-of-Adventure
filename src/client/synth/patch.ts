@@ -64,6 +64,11 @@ export const SETTINGS = {
     initial: 0.15,
     unit: "s",
   },
+  /**
+   * How much later each repeat may come, as a part of the time between two, and
+   * how much higher or lower it may be, in octaves. Different every time.
+   */
+  uneven: { label: "Uneven", min: 0, max: 1, step: 0.01, initial: 0 },
 
   /** Of noise, how often it changes: lower is coarser. */
   pitch: {

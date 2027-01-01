@@ -31,6 +31,10 @@ one to another while it sounds. A longer **Throat** makes it bigger, whatever it
 pitch. A saw wave works best, and noise whispers. Or start over from **Voice** or
 **Growl**.
 
+For something wet, leave the filters' **Resonance** alone, which rings like metal. Use
+short sine waves that slide up, which are bubbles, and noise with a mouth that goes
+from "oo" to "ah". Repeat them, and turn up **Uneven**, or they sound like a machine.
+
 ## Who plays what
 
 - **World** sounds are announced by the server, in a `sound` message
@@ -45,16 +49,19 @@ pitch. A saw wave works best, and noise whispers. Or start over from **Voice** o
 
 ## Creatures
 
-| Name            | Plays when                                           | Who hears it | Made of                                     |
-| --------------- | ---------------------------------------------------- | ------------ | ------------------------------------------- |
-| `hit_grunt`     | a person is hurt; also when you die                  | world        | a short "ugh", with some breath             |
-| `sheep_hurt`    | a sheep is hurt                                      | world        | a short, high "meh!"                        |
-| `wolf_hurt`     | a wolf is hurt                                       | world        | a yelp, up and then down                    |
-| `undead_hurt`   | a zombie or a death waker is hurt                    | world        | a squelch and a hollow moan                 |
-| `bleat`         | a sheep, every 8 to 20 seconds                       | world        | a wavering "maaeh"                          |
-| `wolf_howl`     | a wolf, every 15 to 30 seconds, unless it is hunting | world        | "aah-ooo", which breaks to a lower note     |
-| `zombie_attack` | a zombie strikes at somebody                         | world        | a rough snarl                               |
-| `zombie_groan`  | a zombie, every 5 to 8 seconds                       | world        | a low, rattling groan. To be spoken instead |
+| Name                 | Plays when                                                      | Who hears it | Made of                                         |
+| -------------------- | --------------------------------------------------------------- | ------------ | ----------------------------------------------- |
+| `hit_grunt`          | a person is hurt; also when you die                             | world        | a short "ugh", with some breath                 |
+| `sheep_hurt`         | a sheep is hurt                                                 | world        | a short, high "meh!"                            |
+| `wolf_hurt`          | a wolf is hurt                                                  | world        | a gruff yelp, up and then down                  |
+| `zombie_hurt`        | a zombie is hurt                                                | world        | a gravelly grunt                                |
+| `death_waker_hurt`   | a death waker is hurt                                           | world        | a wet slap, a squelch and bubbles               |
+| `bleat`              | a sheep, every 8 to 20 seconds                                  | world        | a wavering "meh-eh-eh"                          |
+| `wolf_howl`          | a wolf, every 15 to 30 seconds, unless it is hunting            | world        | "aah-ooo", which breaks to a lower note         |
+| `zombie_attack`      | a zombie strikes at somebody                                    | world        | a rough snarl                                   |
+| `zombie_groan`       | a zombie, every 5 to 8 seconds                                  | world        | a low, rattling groan. To be spoken instead     |
+| `death_waker_gurgle` | a death waker, every 6 to 12 seconds, unless it is summoning    | world        | a thick, bubbling breath                        |
+| `death_waker_summon` | a death waker shakes, for the 2.5 seconds before zombies appear | world        | flesh coming to a boil, and bursting at the end |
 
 Your own grunts are the exception to "announced by the server": others hear them
 that way, while your client plays them when it is told that your health went down.
@@ -96,7 +103,6 @@ Not wired. Roughly in the order I would add them.
 | `weapon_hit`               | a swing lands                                 | Would tell a hit from a miss, but whoever is hit mostly does so already.                                     |
 | `swing_sword`, `swing_axe` | in place of `weapon_swing`, by kind of weapon | Six kinds of weapon exist. Worth it once they also differ in damage and speed.                               |
 | `wolf_bite`                | a wolf strikes                                | Zombies have such a sound and wolves do not.                                                                 |
-| `death_waker_summon`       | a death waker shakes and raises zombies       | It shakes for two and a half seconds, which is a warning you can only see.                                   |
 | `soldier_alarm`            | a soldier goes after somebody                 | Tells you that you are in trouble before he is on the screen.                                                |
 | `step_grass`, `step_stone` | every other stride, by tileset or tile        | Adds the most life, and the most noise: every villager walks. After the graphics are redone, and only yours. |
 | `chat_message`             | somebody else says something near you         | Useful in a hidden tab, but villagers chatter all the time, so only for players.                             |

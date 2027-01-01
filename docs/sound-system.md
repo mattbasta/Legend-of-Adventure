@@ -58,7 +58,7 @@ They are in `src/client/synth/patches.json`:
 
 - **Layers** are what jsfx lacks. Eating is three crunches, and a door is a click
   and a creak. Each has a start time, a wave (sine, triangle, saw, square or
-  noise), a volume shape, repeats, a pitch that can slide, jump or wobble, and a
+  noise), a volume shape, repeats, even or not, a pitch that can slide, jump or wobble, and a
   low-pass and high-pass filter. Those settings are jsfx's, in seconds and hertz.
   `SETTINGS` in `patch.ts` lists them with their limits and defaults, and a layer
   mentions only those that differ.
@@ -130,7 +130,9 @@ slides to, and the size of the throat. It is three filters side by side.
   from "ah" to "oo".
 - **Pitch and size are separate.** A zombie is big and low, and a lamb can be small and
   low. Slowed samples cannot do that: they get bigger as they get lower.
-- **Each kind is hurt in its own way.** Only people grunt.
+- **Each kind is hurt in its own way.** Only people say "ugh".
+- **The death waker is not a person.** It is made of skin, so it is all bubbles and
+  squelches, and never gets a voice. Its summoning sound lasts as long as it shakes.
 
 This was to be done with the voice samples. They are one person's, 0.15 seconds to the
 letter, so animals would have sounded like somebody imitating them, and a howl would
@@ -162,7 +164,6 @@ each. We take the samples but not the code, which is short and builds WAV files 
 | Soldier      | down 11 | clipped                       |
 | Old women    | down 3  | slow, a little grit           |
 | Zombie       | down 16 | very slow, a lot of grit      |
-| Death waker  | down 14 | slow, trails off in an echo   |
 | Player       | down 6  | up to 3 either way, by player |
 
 These are guesses to start from. Nobody has heard them yet.

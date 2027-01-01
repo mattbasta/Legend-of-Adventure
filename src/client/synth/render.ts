@@ -140,6 +140,7 @@ function prepare(layer: Layer, tweak: Tweak, sampleRate: number) {
     start: Math.round(get("at") * stretch),
     every: Math.round(get("every") * stretch),
     times: Math.round(get("times")),
+    uneven: get("uneven"),
     length: Math.ceil(attack + hold + decay),
     attack,
     hold,
@@ -172,13 +173,26 @@ type Prepared = ReturnType<typeof prepare>;
 
 const noise = () => Math.random() * 2 - 1;
 
+/** When a layer sounds, in samples, and how many times higher than it says. */
+function repeats({ start, every, times, uneven }: Prepared) {
+  return Array.from({ length: times }, (_, i) => ({
+    start: Math.round(start + (i + Math.random() * uneven) * every),
+    higher: octaves(noise() * uneven),
+  }));
+}
+
 /** Adds a layer to `out`, from sample `start`, once. */
-function addLayer(out: Float32Array, start: number, layer: Prepared) {
+function addLayer(
+  out: Float32Array,
+  start: number,
+  higher: number,
+  layer: Prepared,
+) {
   const { wave, attack, hold, decay, length, high, grit } = layer;
   const end = Math.min(length, out.length - start);
   const slide = semitones(layer.slide / length);
   const top = hold ? 1 + layer.punch : 1;
-  let turn = layer.pitch;
+  let turn = layer.pitch * higher;
   let phase = 0;
   let held = noise();
   const mouth = layer.mouth ? new Mouth() : null;
@@ -245,26 +259,24 @@ function addLayer(out: Float32Array, start: number, layer: Prepared) {
 }
 
 /**
- * Makes the samples of a sound, with nothing beyond -1 to 1. Noise is different
- * every time; `tweak` is for everything else that is to be.
+ * Makes the samples of a sound, with nothing beyond -1 to 1. Noise and uneven
+ * repeats are different every time; `tweak` is for everything else that is to be.
  */
 export function render(
   patch: Patch,
   tweak: Tweak,
   sampleRate: number,
 ): Float32Array<ArrayBuffer> {
-  const layers = patch.layers.map((layer) => prepare(layer, tweak, sampleRate));
+  const parts = patch.layers.flatMap((each) => {
+    const layer = prepare(each, tweak, sampleRate);
+    return repeats(layer).map((repeat) => ({ ...repeat, layer }));
+  });
   const wanted = Math.max(
-    ...layers.map(
-      ({ start, times, every, length }) => start + (times - 1) * every + length,
-    ),
+    ...parts.map(({ start, layer }) => start + layer.length),
   );
   const out = new Float32Array(Math.min(wanted, MAX_SECONDS * sampleRate));
-  for (const layer of layers) {
-    for (let time = 0; time < layer.times; time++) {
-      const start = layer.start + time * layer.every;
-      if (start < out.length) addLayer(out, start, layer);
-    }
+  for (const { start, higher, layer } of parts) {
+    if (start < out.length) addLayer(out, start, higher, layer);
   }
 
   if (out.length < wanted) {

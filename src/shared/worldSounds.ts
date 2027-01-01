@@ -8,6 +8,9 @@
 export const WORLD_SOUNDS = [
   "bleat",
   "chest_smash",
+  "death_waker_gurgle",
+  "death_waker_hurt",
+  "death_waker_summon",
   "door",
   "eat",
   "hit_grunt",
@@ -17,12 +20,12 @@ export const WORLD_SOUNDS = [
   "pot_smash",
   "potion",
   "sheep_hurt",
-  "undead_hurt",
   "weapon_swing",
   "wolf_howl",
   "wolf_hurt",
   "zombie_attack",
   "zombie_groan",
+  "zombie_hurt",
 ] as const;
 
 export type WorldSound = (typeof WORLD_SOUNDS)[number];

@@ -45,7 +45,17 @@ const PAUSE = 0.25;
 const GROUPS: ReadonlyArray<readonly [title: string, SettingName[]]> = [
   [
     "Volume",
-    ["level", "at", "attack", "hold", "punch", "decay", "times", "every"],
+    [
+      "level",
+      "at",
+      "attack",
+      "hold",
+      "punch",
+      "decay",
+      "times",
+      "every",
+      "uneven",
+    ],
   ],
   [
     "Pitch",
@@ -245,6 +255,7 @@ function slider(
 function isIdle(layer: Layer, name: SettingName) {
   switch (name) {
     case "every":
+    case "uneven":
       return settingOf(layer, "times") === 1;
     case "punch":
       return settingOf(layer, "hold") === 0;
