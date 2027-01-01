@@ -109,8 +109,9 @@ Labels and counts are Pixelify Sans at 22 CSS pixels, which is sharp at
 densities 1, 1.5, 2 and 3. Chat is Pixel Operator at 24, which is sharp at
 density 2 but not at 3, where 21⅓ or 32 would be.
 
-In Pixelify Sans a 2 was hard to tell from an 8, so the copy in `www/fonts/` has
-one with a flat bottom. The boards still show the old one.
+In Pixelify Sans a 2 was hard to tell from an 8, and a 5 from an S or a 9. So the
+copy in `www/fonts/` has a 2 with a flat bottom and a 5 with a flat top. The
+boards still show the old ones.
 
 ## What was decided
 
