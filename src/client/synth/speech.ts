@@ -1,28 +1,34 @@
+import { clamp } from "../../shared/clamp.ts";
+import { Filter } from "./filter.ts";
 import type { Tweak } from "./patch.ts";
 
 /**
  * Turns text into babble, the way Animal Crossing does: a short recording for each
- * letter, one after another. `letters` are those recordings, from A to Z, each of
- * them LETTER_SECONDS long.
+ * letter, one running into the next.
  */
 
-const LETTER_SECONDS = 0.15;
+/** How long the recordings are, which are of A to Z, one after another. */ const LETTER_SECONDS = 0.15;
 const A = "a".codePointAt(0)!;
-const ALPHABET = 26;
 
-/** How long a letter is spoken for. That is less than what was recorded of it. */
-const SPOKEN_SECONDS = 0.075;
+/** How long a letter is spoken for, more or less. */
+const SPOKEN_SECONDS = 0.052;
+/**
+ * Most recorded consonants are syllables, such as "buh". If those are as long as the
+ * vowels, every letter is a syllable of its own.
+ */
+const VOWEL_LENGTH = 1.3;
+const CONSONANT_LENGTH = 0.7;
+/** How long a letter goes on under whatever comes after it. */
+const SMEAR = 0.6;
+const WORD_PAUSE = 0.6;
+const PHRASE_PAUSE = 2.2;
+
 /** Nobody goes on for longer than this. */
 const MOST_SECONDS = 2.5;
 /** Of somebody who is cut off there. */
 const TRAIL_SECONDS = 0.25;
-/** At the edges of a letter, which would click otherwise. */
+/** At the start of what does not fade in, which would click otherwise. */
 const IN_SECONDS = 0.003;
-const OUT_SECONDS = 0.01;
-
-/** In letters. */
-const WORD_PAUSE = 0.6;
-const PHRASE_PAUSE = 1.6;
 
 /** In semitones. */
 const LILT = 0.8;
@@ -41,13 +47,50 @@ const RISING_LETTERS = 4;
 const USUAL_LEVEL = 0.15;
 const EVENNESS = 0.6;
 const MOST_GAIN = 3;
+/** Of all speech, in decibels, next to the other sounds. */
+const LOUDNESS = -5;
+
+const VOWELS = "aeiou";
+/** These start at once, and cannot be held. */
+const STOPS = "bcdgkpqt";
+
+/**
+ * Letters that are only air. There is next to nothing of them in the recordings, so
+ * they are made of noise around a `pitch`, in hertz. `seconds` is how soon one is over.
+ */
+interface Hiss {
+  pitch: number;
+  width: number;
+  level: number;
+  seconds?: number;
+}
+const HISSES: { [letter: string]: Hiss } = {
+  f: { pitch: 4500, width: 1.6, level: 0.07 },
+  h: { pitch: 1500, width: 1.2, level: 0.2 },
+  s: { pitch: 6500, width: 0.6, level: 0.17 },
+  t: { pitch: 4200, width: 1.2, level: 0.4, seconds: 0.012 },
+};
+/** How much higher or lower they are for somebody with another voice. */
+const HISS_SHIFT = 0.35;
+
+/** Where the spelling is too far from how it sounds, or makes too much of a letter. */
+const SPELLINGS: readonly [RegExp, string][] = [
+  [/x/gi, "ks"],
+  [/ck/gi, "k"],
+  [/ph/gi, "f"],
+  [/c(?=[eiy])/gi, "s"],
+  // As in "where", "this" and "much".
+  [/(?<=[bcdgkpqrstw])h/gi, ""],
+  // As in "getting", but there is more to hear of an "ss".
+  [/([bcdgkpqt])\1+/gi, "$1"],
+];
 
 /** What to say for any letter that is not in the alphabet, in no real order. */
 const STAND_INS = "abedigolumonakitesu";
 
 /** A letter or, without one, a pause. */
 interface Spoken {
-  letter: number | null;
+  letter: string | null;
   /** As a part of SPOKEN_SECONDS. */
   length: number;
   /** In semitones and decibels, on top of the voice. */
@@ -59,11 +102,24 @@ const isLetter = (char: string) => /[\p{L}\p{N}]/u.test(char);
 /** Of a capital that is shouted, and not only the first of a word. */
 const isCapital = (char = "") => /\p{Lu}/u.test(char);
 
-function letterOf(char: string): number {
-  const code = char.toLowerCase().codePointAt(0)!;
-  if (code >= A && code < A + ALPHABET) return code - A;
-  return STAND_INS.codePointAt(code % STAND_INS.length)! - A;
+function letterOf(char: string): string {
+  const lower = char.toLowerCase();
+  return /^[a-z]$/.test(lower)
+    ? lower
+    : STAND_INS[lower.codePointAt(0)! % STAND_INS.length]!;
 }
+
+/** Spells a text more like it sounds. What is in capitals stays so. */
+const respell = (text: string) =>
+  SPELLINGS.reduce(
+    (spelled, [from, to]) =>
+      spelled.replace(from, (match, letter?: string | number) => {
+        const sound =
+          typeof letter === "string" ? to.replace("$1", letter) : to;
+        return isCapital(match[0]) ? sound.toUpperCase() : sound;
+      }),
+    text,
+  );
 
 /** The first and the last letter of each word, which is all there is time for. */
 const shorten = (text: string) =>
@@ -82,11 +138,12 @@ function read(text: string): Spoken[] {
     else spoken.push({ letter: null, length, pitch: 0, level: 0 });
   };
 
-  const sentences = text
-    .normalize("NFD")
-    // Accents.
-    .replace(/\p{M}/gu, "")
-    .match(/[^.!?…\n]+[.!?…\n]*/gu);
+  const sentences = respell(
+    text
+      .normalize("NFD")
+      // Accents.
+      .replace(/\p{M}/gu, ""),
+  ).match(/[^.!?…\n]+[.!?…\n]*/gu);
   for (const sentence of sentences ?? []) {
     const isQuestion = sentence.includes("?");
     const isShout = sentence.includes("!");
@@ -100,9 +157,10 @@ function read(text: string): Spoken[] {
         const isLoud =
           isCapital(char) &&
           (isCapital(chars[i - 1]) || isCapital(chars[i + 1]));
+        const letter = letterOf(char);
         spoken.push({
-          letter: letterOf(char),
-          length: 1,
+          letter,
+          length: VOWELS.includes(letter) ? VOWEL_LENGTH : CONSONANT_LENGTH,
           pitch:
             (isQuestion
               ? QUESTION_RISE * Math.max(1 - left / RISING_LETTERS, 0)
@@ -160,39 +218,107 @@ function findLoop(recording: Float32Array, rate: number): Loop {
   return best;
 }
 
-/** The recordings, and what was found out about them. */
+/** The recording of a letter, and what was found out about it. */
+interface Recording {
+  samples: Float32Array;
+  /** Where it can be heard from. */
+  start: number;
+  gain: number;
+}
+
+const levelOf = (samples: Float32Array) =>
+  Math.sqrt(
+    samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length,
+  );
+
+function study(samples: Float32Array, rate: number, letter: string): Recording {
+  const block = Math.round(0.005 * rate);
+  const levels = Array.from(
+    { length: Math.floor(samples.length / block) },
+    (_, i) => levelOf(samples.subarray(i * block, (i + 1) * block)),
+  );
+  const most = Math.max(...levels);
+  const start = levels.findIndex((level) => level >= most * 0.08) * block;
+  const heard = (VOWELS.includes(letter) ? 0.07 : 0.04) * rate;
+  const level = levelOf(samples.subarray(start, start + heard)) + 1e-6;
+  return {
+    samples,
+    start,
+    gain: Math.min((USUAL_LEVEL / level) ** EVENNESS, MOST_GAIN),
+  };
+}
+
+/** The recordings of A to Z. */
 export class Letters {
   /** Of the recordings, and of what is made of them. */
   readonly rate: number;
-  private readonly recordings: Float32Array[];
-  private readonly gains: number[];
-  private readonly loops = new Map<number, Loop>();
+  private readonly samples: Float32Array;
+  private readonly recordings = new Map<string, Recording>();
+  private readonly loops = new Map<string, Loop>();
 
   constructor(samples: Float32Array, rate: number) {
+    this.samples = samples;
     this.rate = rate;
-    const length = Math.floor(LETTER_SECONDS * rate);
-    this.recordings = Array.from({ length: ALPHABET }, (_, i) =>
-      samples.subarray(i * length, (i + 1) * length),
-    );
-    this.gains = this.recordings.map((recording) => {
-      const start = recording.subarray(0, SPOKEN_SECONDS * rate);
-      const energy = start.reduce((sum, sample) => sum + sample * sample, 0);
-      const level = Math.sqrt(energy / start.length) + 1e-6;
-      return Math.min((USUAL_LEVEL / level) ** EVENNESS, MOST_GAIN);
-    });
   }
 
-  recordingOf = (letter: number) => this.recordings[letter]!;
-  gainOf = (letter: number) => this.gains[letter]!;
+  recordingOf(letter: string): Recording {
+    let recording = this.recordings.get(letter);
+    if (!recording) {
+      const length = Math.floor(LETTER_SECONDS * this.rate);
+      const start = (letter.codePointAt(0)! - A) * length;
+      const samples = this.samples.subarray(start, start + length);
+      recording = study(samples, this.rate, letter);
+      this.recordings.set(letter, recording);
+    }
+    return recording;
+  }
 
-  loopOf(letter: number): Loop {
+  /** Apart from the rest, because it takes a while and few letters need it. */
+  loopOf(letter: string): Loop {
     let loop = this.loops.get(letter);
     if (!loop) {
-      loop = findLoop(this.recordingOf(letter), this.rate);
+      loop = findLoop(this.recordingOf(letter).samples, this.rate);
       this.loops.set(letter, loop);
     }
     return loop;
   }
+}
+
+/** Gives the next sample of a letter, which is `higher` than it was recorded. */
+type Source = (higher: number) => number;
+
+/** With a `loop` it goes on for as long as it has to. */
+function recorded(
+  { samples, start, gain }: Recording,
+  loop: Loop | null,
+): Source {
+  let position = start;
+  return (higher) => {
+    let sample = sampleAt(samples, position);
+    if (loop) {
+      const fade = loop.length / 2;
+      const into = position - (loop.end - fade);
+      if (into > 0) {
+        const before = sampleAt(samples, position - loop.length);
+        sample += (before - sample) * (into / fade);
+      }
+    }
+    position += higher;
+    if (loop && position >= loop.end) position -= loop.length;
+    return sample * gain;
+  };
+}
+
+function hissed(hiss: Hiss, higher: number, rate: number): Source {
+  const filter = new Filter();
+  filter.tune((hiss.pitch * higher) / rate, hiss.width);
+  const fading = hiss.seconds ? Math.exp(-1 / (hiss.seconds * rate)) : 1;
+  let level = hiss.level * hiss.width;
+  return () => {
+    filter.run(Math.random() * 2 - 1);
+    level *= fading;
+    return filter.band * level;
+  };
 }
 
 /** What a hoarse voice does to what comes by: it rattles, breathes and breaks. */
@@ -231,6 +357,20 @@ class Throat {
 const semitones = (n: number) => 2 ** (n / 12);
 const decibels = (n: number) => 10 ** (n / 20);
 
+/** Goes from one value to the next in a straight line, for each of `length` samples. */
+function glide(points: { at: number; value: number }[], length: number) {
+  const values = new Float32Array(length);
+  let next = 0;
+  for (let i = 0; i < length; i++) {
+    while (next < points.length && points[next]!.at <= i) next++;
+    const to = points[Math.min(next, points.length - 1)]!;
+    const from = points[Math.max(next - 1, 0)]!;
+    const part = to.at > from.at ? (i - from.at) / (to.at - from.at) : 0;
+    values[i] = from.value + (to.value - from.value) * part;
+  }
+  return values;
+}
+
 /**
  * Makes the samples of somebody saying `text`, at the rate of the letters. Null if
  * there is nothing in it to say.
@@ -246,65 +386,68 @@ export function speak(
   if (lengthOf(spoken) * pace > MOST_SECONDS) spoken = read(shorten(text));
   if (!spoken.length) return null;
 
-  const seconds = lengthOf(spoken) * pace;
-  const out = new Float32Array(
-    Math.ceil(Math.min(seconds, MOST_SECONDS) * rate),
-  );
-  const speed = semitones(voice.pitch ?? 0);
-  const level = decibels(voice.level ?? 0);
-  const grit = Math.min(Math.max(voice.grit ?? 0, 0), 1);
-  const throat = grit ? new Throat(grit, rate) : null;
-  const fadeIn = IN_SECONDS * rate;
-  const fadeOut = OUT_SECONDS * rate;
+  const smear = Math.round(SMEAR * pace * rate);
+  const most = MOST_SECONDS * rate;
+  const wanted = lengthOf(spoken) * pace * rate + smear;
+  const out = new Float32Array(Math.ceil(Math.min(wanted, most)));
 
   let at = 0;
-  for (let i = 0; i < spoken.length && at < out.length;) {
-    const { letter, length } = spoken[i]!;
-    const samples = length * pace * rate;
-    if (letter === null) {
-      at += samples;
-      i++;
-      continue;
-    }
+  const timed = spoken.map((each) => {
+    const start = at;
+    at += each.length * pace * rate;
+    return { ...each, start: Math.round(start), end: Math.round(at) };
+  });
+  const sung = timed.filter(({ letter }) => letter !== null);
+  const bends = glide(
+    sung.map(({ start, pitch }) => ({ at: start, value: pitch })),
+    out.length,
+  );
+  const swells = glide(
+    sung.map(({ start, level }) => ({ at: start, value: level })),
+    out.length,
+  );
+
+  const pitch = voice.pitch ?? 0;
+  const speed = semitones(pitch);
+  for (let i = 0; i < timed.length && timed[i]!.start < out.length; i++) {
+    const { letter, start } = timed[i]!;
+    if (letter === null) continue;
+    const isAfterAnother = i > 0 && timed[i - 1]!.letter !== null;
     // The same letter again is the same one, but held.
-    let count = 1;
-    while (spoken[i + count]?.letter === letter) count++;
-    const recording = letters.recordingOf(letter);
-    const loop = count > 1 ? letters.loopOf(letter) : null;
-    const gain = letters.gainOf(letter);
-    const start = Math.round(at);
-    const end = Math.round(at + samples * count);
-    let position = 0;
-    for (let n = 0; n < end - start && start + n < out.length; n++) {
-      // From one letter of a held one to the next, there is no step.
-      const along = n / samples;
-      const now = spoken[i + Math.min(Math.floor(along), count - 1)]!;
-      const next = spoken[i + Math.min(Math.floor(along) + 1, count - 1)]!;
-      const part = along % 1;
-      const pitch = now.pitch + (next.pitch - now.pitch) * part;
-      const louder = now.level + (next.level - now.level) * part;
+    const isRepeated = timed[i + 1]?.letter === letter;
+    while (timed[i + 1]?.letter === letter) i++;
+    const { end } = timed[i]!;
 
-      let sample = sampleAt(recording, position);
-      if (loop) {
-        const fade = loop.length / 2;
-        const into = position - (loop.end - fade);
-        if (into > 0) {
-          const before = sampleAt(recording, position - loop.length);
-          sample += (before - sample) * (into / fade);
-        }
-      }
-      const edge = Math.min(n / fadeIn, (end - start - n) / fadeOut, 1);
-      sample *= gain * decibels(louder);
-      out[start + n] = (throat ? throat.run(sample) : sample) * edge * level;
+    const isVowel = VOWELS.includes(letter);
+    const isStop = STOPS.includes(letter);
+    const hiss = HISSES[letter];
+    const next = hiss
+      ? hissed(hiss, semitones(pitch * HISS_SHIFT), rate)
+      : recorded(
+          letters.recordingOf(letter),
+          isVowel || isRepeated ? letters.loopOf(letter) : null,
+        );
 
-      position += speed * semitones(pitch);
-      if (loop && position >= loop.end) position -= loop.length;
+    const fadeIn = isAfterAnother && !isStop ? smear : IN_SECONDS * rate;
+    const last = Math.min(end + smear, out.length);
+    for (let n = start; n < last; n++) {
+      // These two add up to the same loudness wherever one letter takes over.
+      const edge =
+        Math.sin((Math.PI / 2) * Math.min((n - start) / fadeIn, 1)) *
+        Math.cos((Math.PI / 2) * Math.max((n - end) / smear, 0));
+      const higher = speed * semitones(bends[n]!);
+      out[n]! += next(higher) * edge * decibels(swells[n]!);
     }
-    at += samples * count;
-    i += count;
   }
 
-  if (seconds > MOST_SECONDS) {
+  const grit = clamp(voice.grit ?? 0, 0, 1);
+  const throat = grit ? new Throat(grit, rate) : null;
+  const level = decibels((voice.level ?? 0) + LOUDNESS);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = (throat ? throat.run(out[i]!) : out[i]!) * level;
+  }
+
+  if (wanted > most) {
     const trail = TRAIL_SECONDS * rate;
     for (let i = 1; i <= trail; i++) out[out.length - i]! *= (i - 1) / trail;
   }

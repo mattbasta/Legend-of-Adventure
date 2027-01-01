@@ -69,7 +69,7 @@ To add something that happens now and then, put its name in `AMBIENT_SOUNDS`
 
 | Name                 | Plays when                                                      | Who hears it | Made of                                         |
 | -------------------- | --------------------------------------------------------------- | ------------ | ----------------------------------------------- |
-| `hit_grunt`          | a person is hurt; also when you die                             | world        | "ooof!" and the like, in their own voice        |
+| `hit_grunt`          | a person is hurt; also when you die                             | world        | "ooow!" and the like, in their own voice        |
 | `sheep_hurt`         | a sheep is hurt                                                 | world        | a short, high "meh!"                            |
 | `wolf_hurt`          | a wolf is hurt                                                  | world        | a gruff yelp, up and then down                  |
 | `zombie_hurt`        | a zombie is hurt                                                | world        | a gravelly grunt                                |
@@ -85,8 +85,8 @@ Whoever is hurt is hurt by a `force`, which makes it louder and longer.
 ## Talking
 
 What people say in chat is spoken, in the voice of whoever says it, and heard from as
-far as it is shown, which is 10 tiles. Zombies groan that way, every 5 to 8 seconds,
-so there is no sound of that name. Two can be heard at once, and the nearest come
+far as it is shown, which is 10 tiles. Zombies moan that way, every 5 to 8 seconds,
+so there is no sound for it above. Two can be heard at once, and the nearest come
 first. See [Voices](sound-system.md#voices).
 
 ## Everything else

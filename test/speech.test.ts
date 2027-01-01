@@ -7,7 +7,10 @@ import { Letters, speak } from "../src/client/synth/speech.ts";
 import { VOICES } from "../src/shared/voices.ts";
 
 const RATE = 44_100;
-const LETTER = 0.075;
+/** What one takes up, and how long the last of them goes on after that. */
+const VOWEL = 0.0676;
+const CONSONANT = 0.0364;
+const TAIL = 0.0312;
 /** What a letter sounds like here: each has a pitch of its own. */
 const pitchOfLetter = (letter: string) =>
   300 + 40 * (letter.charCodeAt(0) - "a".charCodeAt(0));
@@ -58,19 +61,45 @@ const biggestStep = (samples: Float32Array) => {
 
 describe("speak", () => {
   it("says one letter after another, with pauses in between", () => {
-    const samples = say("me do");
-    isAbout(secondsOf(samples), 4.6 * LETTER, 0.01);
-    ["m", "e", null, "d", "o"].forEach((letter, i) => {
-      // The pause is the shorter one.
-      const at = (i > 2 ? i - 0.4 : i) * LETTER;
-      if (letter === null) {
-        assert.equal(level(samples.slice(at * RATE, (at + 0.04) * RATE)), 0);
-      } else {
-        const heard = pitch(samples, at + 0.01, at + 0.06);
-        // It goes up and down a little, by a semitone or two.
-        isAbout(heard, pitchOfLetter(letter), 0.13);
+    const samples = say("ao. e");
+    const pause = 2.2 * 0.052;
+    isAbout(secondsOf(samples), 3 * VOWEL + pause + TAIL, 0.01);
+    const [o, e] = [VOWEL, 2 * VOWEL + pause];
+    // It goes up and down a little, by a semitone or two.
+    isAbout(pitch(samples, 0, VOWEL), pitchOfLetter("a"), 0.13);
+    isAbout(pitch(samples, o + TAIL, o + VOWEL), pitchOfLetter("o"), 0.13);
+    isAbout(pitch(samples, e, e + VOWEL), pitchOfLetter("e"), 0.13);
+    const silence = samples.slice((2 * VOWEL + TAIL + 0.002) * RATE, e * RATE);
+    assert.equal(level(silence), 0);
+  });
+
+  it("lets each letter run on under the next, without a gap", () => {
+    for (const text of ["lemon", "mole", "anemone"]) {
+      const samples = say(text);
+      const usual = level(samples);
+      for (let at = 0.005; at < secondsOf(samples) - TAIL - 0.01; at += 0.005) {
+        const part = samples.slice(at * RATE, (at + 0.01) * RATE);
+        assert.ok(level(part) > usual * 0.3, `${text}: a gap at ${at} s`);
       }
-    });
+    }
+  });
+
+  it("does not make a syllable of every consonant", () => {
+    isAbout(secondsOf(say("nemo")), 2 * VOWEL + 2 * CONSONANT + TAIL, 0.01);
+    // These are written with more letters than they are said with.
+    isAbout(secondsOf(say("when")), secondsOf(say("wen")), 0.001);
+    isAbout(secondsOf(say("getting")), secondsOf(say("geting")), 0.001);
+    isAbout(secondsOf(say("nice")), secondsOf(say("nise")), 0.001);
+  });
+
+  it("makes the letters that are only air of noise", () => {
+    for (const letter of "fhst") {
+      // The recordings in this test are tones, which would rise far less often.
+      assert.ok(pitch(say(letter)) > 1000, letter);
+    }
+    const isThere = (text: string) =>
+      level(say(text).slice((VOWEL + TAIL) * RATE, (VOWEL + 0.05) * RATE));
+    assert.ok(isThere("assss") > 0.005);
   });
 
   it("has nothing to say without any letters", () => {
@@ -92,29 +121,34 @@ describe("speak", () => {
   });
 
   it("drops accents", () => {
-    isAbout(pitch(say("é"), 0.01, 0.06), pitchOfLetter("e"), 0.13);
+    isAbout(pitch(say("é")), pitchOfLetter("e"), 0.13);
   });
 
   it("does not stop for an apostrophe", () => {
-    isAbout(secondsOf(say("don't")), 4 * LETTER, 0.01);
+    isAbout(secondsOf(say("don't")), secondsOf(say("dont")), 0.001);
   });
 
   it("is higher or lower, slower or quicker, by voice", () => {
     isAbout(pitch(say("o", { pitch: -12 })), pitchOfLetter("o") / 2, 0.13);
     isAbout(pitch(say("o", { pitch: 7 })), pitchOfLetter("o") * 1.5, 0.13);
-    isAbout(secondsOf(say("hello", { length: 1 })), 10 * LETTER, 0.01);
+    isAbout(
+      secondsOf(say("melon", { length: 1 })),
+      2 * secondsOf(say("melon")),
+      0.01,
+    );
     isAbout(level(say("o", { level: -6 })), level(say("o")) / 2, 0.1);
   });
 
   it("holds a letter for as long as it is written, without a click", () => {
     const samples = say("ooooooo", { pitch: -5 });
-    isAbout(secondsOf(samples), 7 * LETTER, 0.01);
+    isAbout(secondsOf(samples), 7 * VOWEL + TAIL, 0.01);
     const usual = level(say("o").slice(0.01 * RATE, 0.06 * RATE));
-    for (let i = 0; i < 7; i++) {
-      const part = samples.slice(i * 0.075 * RATE, (i * 0.075 + 0.06) * RATE);
+    for (let at = 0.01; at < 7 * VOWEL - 0.05; at += 0.05) {
+      const part = samples.slice(at * RATE, (at + 0.05) * RATE);
       isAbout(level(part), usual, 0.1);
     }
-    const steepest = (2 * Math.PI * pitchOfLetter("o") * 0.15) / RATE;
+    const steepest =
+      (2 * Math.PI * pitchOfLetter("o") * usual * Math.SQRT2) / RATE;
     assert.ok(biggestStep(samples) < steepest * 1.5, "it clicks");
   });
 
@@ -122,22 +156,24 @@ describe("speak", () => {
     const last = (text: string) => {
       const samples = say(text);
       const end = secondsOf(samples);
-      return pitch(samples, end - 0.065, end - 0.01);
+      return pitch(samples, end - TAIL - 0.03, end - 0.005);
     };
-    assert.ok(last("is it so?") > pitchOfLetter("o") * 1.2);
-    assert.ok(last("it is so.") < pitchOfLetter("o"));
+    assert.ok(last("is it you no?") > pitchOfLetter("o") * 1.2);
+    assert.ok(last("is it you no.") < pitchOfLetter("o"));
   });
 
   it("is louder when shouted, but not for a capital at the start", () => {
-    const usual = level(say("halt"));
-    isAbout(level(say("Halt")), usual, 0.1);
-    isAbout(level(say("HALT")), usual * 1.58, 0.1);
-    isAbout(level(say("halt!")), usual * 1.58, 0.1);
+    const usual = level(say("mole"));
+    isAbout(level(say("Mole")), usual, 0.1);
+    isAbout(level(say("MOLE")), usual * 1.58, 0.1);
+    isAbout(level(say("mole!")), usual * 1.58, 0.1);
   });
 
   it("cuts long lines short", () => {
-    // In full that would be 3.1 seconds.
-    const long = say("where did everybody put all of my trousers");
+    // In full that would be over 3 seconds.
+    const long = say(
+      "where did everybody put all of my trousers and umbrellas yesterday evening",
+    );
     assert.ok(secondsOf(long) < 2.2, `${secondsOf(long)} s`);
 
     const endless = say("blah ".repeat(400));
@@ -155,11 +191,11 @@ describe("speak", () => {
 
   for (const [who, voice] of Object.entries(VOICES)) {
     it(`is never too loud, or broken: ${who}`, () => {
-      for (const text of ["UURrrrrGGHHHH", "NOOOO! Why me?", "ugh"]) {
+      for (const text of ["Braainsss...", "NOOOO! Why me?", "ow", "tsst"]) {
         const samples = say(text, voice);
         assert.ok(samples.every(Number.isFinite));
         assert.ok(samples.every((sample) => Math.abs(sample) <= 1));
-        assert.ok(level(samples) > 0.02);
+        assert.ok(level(samples) > 0.005);
       }
     });
   }
@@ -176,7 +212,7 @@ describe("perform", () => {
   it("says the words if there is somebody to say them", () => {
     isAbout(
       secondsOf(perform(patch, { voice }, letters, RATE)),
-      2 * LETTER,
+      secondsOf(say("oh")),
       0.01,
     );
   });
@@ -207,6 +243,6 @@ describe("perform", () => {
 
   it("is said according to what happened, too", () => {
     const hard = perform(patch, { voice, args: { force: 1 } }, letters, RATE);
-    isAbout(secondsOf(hard), 3 * LETTER, 0.01);
+    isAbout(secondsOf(hard), 1.5 * secondsOf(say("oh")), 0.01);
   });
 });

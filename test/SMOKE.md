@@ -251,13 +251,13 @@ browser. No sound is quite the same twice.
       again when you come out
 - [ ] `/tel 37 76 overworld,field:1:0` and walk up into the dungeon, and out again:
       a deep swell each time
-- [ ] `/spn zombie` with `/god on`: a snarl with each of its blows, and a groan every 5
+- [ ] `/spn zombie` with `/god on`: a snarl with each of its blows, and a moan every 5
       to 8 seconds, which is what it says in the chat
 - [ ] `/spn wolf` with `/god on`, and stay out of its reach: a howl within 30 seconds
 - [ ] `/spn death_waker` with `/god on`: it gurgles within 12 seconds. Once it shakes it
       comes to a boil, and bursts as the zombies appear
 - [ ] Hit a sheep, a wolf, a zombie, a death waker and a villager: a bleat, a yelp, a
-      gravelly grunt, a squelch and an "ooof!". Nobody could mix them up
+      gravelly grunt, a squelch and an "ooow!". Nobody could mix them up
 - [ ] `/giv wbo.plain.1` and `/giv wha.plain.1`, and swing both: a flick and a heavy
       whoosh
 - [ ] `/spn soldier` and hit something near it: a whoosh with each of its blows

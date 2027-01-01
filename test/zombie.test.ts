@@ -6,11 +6,13 @@ import { Zombie } from "../src/entities/species/zombie.ts";
 import { EntityType, INANIMATE_TYPES, UNDEAD_TYPES } from "../src/types.ts";
 import { FakeRegion, TICK_MS } from "./support/fakeRegion.ts";
 
-const GROANS = [
-  "UURrrrrGGHHHH",
-  "auughghhhHHHHH",
-  "MMMUuuuhhhhhh",
-  "BLLuuuhhrrrrrrr",
+const LINES = [
+  "Braainsss...",
+  "Come closer...",
+  "Sooo hungryyy...",
+  "Join usss...",
+  "Just one biiite...",
+  "Nooo, don't ruuun...",
 ];
 
 const makeZombie = (region: FakeRegion, x = 50, y = 50): Zombie =>
@@ -33,7 +35,7 @@ describe("Zombie", () => {
     });
   });
 
-  it("groans every 5 to 8 seconds", () => {
+  it("says something every 5 to 8 seconds", () => {
     const region = new FakeRegion();
     const zombie = makeZombie(region);
     const said = new Set<string>();
@@ -56,11 +58,11 @@ describe("Zombie", () => {
       // Clients say it out loud, so there is no sound to go with it.
       assert.ok(chat && !sound);
       assert.strictEqual(chat.origin, zombie.eid);
-      // No nametag: just the groan.
+      // No nametag: just the line.
       said.add(chat.text);
     }
 
-    assert.deepStrictEqual([...said].sort(), [...GROANS].sort());
+    assert.deepStrictEqual([...said].sort(), [...LINES].sort());
   });
 
   it("squishes when hurt, and takes eight blows to put down", () => {

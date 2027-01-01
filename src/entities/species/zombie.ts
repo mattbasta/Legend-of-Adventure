@@ -6,14 +6,17 @@ import { CLAWS } from "../constants.ts";
 import { Faction, type EntityHost, type SpeciesTraits } from "../types.ts";
 import { Undead } from "../undead.ts";
 
-const MIN_GROAN_MS = 5_000;
-const MAX_GROAN_MS = 8_000;
+const MIN_SILENCE_MS = 5_000;
+const MAX_SILENCE_MS = 8_000;
 
-const GROANS = [
-  "UURrrrrGGHHHH",
-  "auughghhhHHHHH",
-  "MMMUuuuhhhhhh",
-  "BLLuuuhhrrrrrrr",
+/** Letters that are written more than once are drawn out when they are spoken. */
+const LINES = [
+  "Braainsss...",
+  "Come closer...",
+  "Sooo hungryyy...",
+  "Join usss...",
+  "Just one biiite...",
+  "Nooo, don't ruuun...",
 ] as const;
 
 const ZOMBIE: SpeciesTraits = {
@@ -48,22 +51,22 @@ export class Zombie extends Undead {
 
   constructor(host: EntityHost) {
     super(host);
-    this.scheduleGroan();
+    this.scheduleLine();
     this.schedule(() => this.behavior.wander(), 0);
   }
 
   /**
-   * Groaning is restored from the Python original, which had zombies both
-   * `write_chat` a groan and play a sound. The otto port dropped the text. Now
-   * what they say is the sound.
+   * In the Python original zombies groaned, both in the chat and as a sound, and
+   * the otto port dropped the text. Now they have lines, and since clients speak
+   * those, what they say is the sound.
    */
-  private scheduleGroan(): void {
+  private scheduleLine(): void {
     this.schedule(
       () => {
-        this.speech.say(pickOne(GROANS, this.rng));
-        this.scheduleGroan();
+        this.speech.say(pickOne(LINES, this.rng));
+        this.scheduleLine();
       },
-      this.rng.uniform() * (MAX_GROAN_MS - MIN_GROAN_MS) + MIN_GROAN_MS,
+      this.rng.uniform() * (MAX_SILENCE_MS - MIN_SILENCE_MS) + MIN_SILENCE_MS,
     );
   }
 }

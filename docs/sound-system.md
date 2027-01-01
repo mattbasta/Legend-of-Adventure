@@ -64,7 +64,7 @@ They are in `src/client/synth/patches.json`:
   mentions only those that differ.
 - **`vary`** is how far chance may take the sound each time it plays.
 - **A mouth** is what jsfx lacks too; see [Creatures](#creatures).
-- **`say`** is a row of words, such as `"ooof!, owww!"`. If whoever makes the sound has
+- **`say`** is a row of words, such as `"ooow!, oooof!"`. If whoever makes the sound has
   a voice, one of them is said in place of the layers; see [Voices](#voices).
 - **`args`** is what each [argument](#tweaks) does to it.
 - **It is plain JSON**, so that the file the editor saves is the file in the source.
@@ -121,7 +121,7 @@ A fresh take for each play, without delay. In Node, on this Mac:
 A phone will be several times slower, and the portal would cost it a frame or
 more. So each sound keeps one take ready, and renders the next in idle time once
 that has played (`takes.ts`). Sounds with a voice or arguments cannot be rendered ahead, but
-they are the short ones, and a line of speech takes a few milliseconds at most.
+they are the short ones, and a line of speech takes about 10 milliseconds at most.
 
 ## Creatures
 
@@ -147,18 +147,27 @@ have been a tiny loop.
 
 **Everybody who talks does so with the same recordings.** That is people, and zombies,
 who are people after all: a funky, low and slow variant of the same voice. Zombies have
-no sound for their groans, as they say them in chat. People say `hit_grunt`, as an
-"ugh" or an "oof" in their own voice, without it showing up in chat.
+no sound of their own for that, as it is in the chat: "Braainsss...", "Come closer..."
+People say `hit_grunt`, as an "ooow!", "oooof!", "aaah!" or "ouuuch!" in their own voice,
+without it showing up in chat.
 
 The recordings are `animalese.wav` from
 [animalese.js](https://github.com/Acedio/animalese.js): 26 letters of 0.15 seconds
 each. We took the recordings but not the code, which is short and builds WAV files for
-`<audio>`. `synth/speech.ts` does the same and a few things more:
+`<audio>`. One recording after another sounds choppy, though, like somebody reading out
+syllables. `synth/speech.ts` does what it can about that:
 
-- **Held letters.** A letter that is written more than once is held, by going around in
-  the middle of it. The place to go back from is where the sound is most like what it
-  was, which is looked up once for each letter. Zombies need it, for "UURrrrrGGHHHH".
-- **Fades** of a few milliseconds between letters, without which the joins click.
+- **Smearing.** Each letter goes on under the next one for a while, and into the pause
+  between two words.
+- **Short consonants.** Most of them were recorded as syllables, such as "buh". They get
+  half as long as vowels, and what is left of the "uh" is under the next letter.
+- **Air.** There is next to nothing of F, H, S and T in the recordings, which left holes.
+  They are made of noise instead.
+- **Spelling.** "Where", "nice" and "getting" are said as "were", "nise" and "geting", by a
+  handful of rules. It is still babble, and not meant to be understood without the text.
+- **Held letters.** Vowels, and letters that are written more than once, go around in the
+  middle of the recording. The place to go back from is where the sound is most like what
+  it was, which is looked up once for each letter. Zombies need it, for "Braainsss...".
 - **Evening out.** The letters are up to 30 decibels apart. They still are not the same,
   which is what gives speech its rhythm, but none of them is lost.
 - **Hoarseness** (`grit`): it rattles, 22 to 46 times a second, breathes, and breaks.
@@ -197,7 +206,7 @@ they already say who they are from.
 
 ### Speech
 
-Chat is spoken, 75 ms to the letter, by whoever is within 10 tiles, which is how
+Chat is spoken, 52 ms to the letter, by whoever is within 10 tiles, which is how
 far chat is shown. It fades twice as fast as other sounds do on the way there.
 
 - A question rises at the end, and anything else falls. Each letter is a little higher or
@@ -207,7 +216,7 @@ far chat is shown. It fades twice as fast as other sounds do on the way there.
   speaker cuts off the last, and so does a blow.
 - Nobody talks for more than 2.5 seconds. Longer lines shorten each word to its first
   and last letter, and fade out after that. Players can send 2,000 characters, which
-  would otherwise be two and a half minutes.
+  would otherwise be well over a minute.
 - Accents are dropped, and letters outside A to Z are mapped onto them, so that no
   language is silent. Digits are too.
 - The server's own replies and slash commands are not spoken.
