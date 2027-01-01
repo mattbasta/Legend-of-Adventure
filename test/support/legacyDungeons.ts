@@ -1,17 +1,20 @@
-import * as rng from "../rng.ts";
-import {
-  DUNGEON_ANGEL_ODDS,
-  DUNGEON_BOSS_ODDS,
-  DUNGEON_MAX_SIZE,
-  DUNGEON_MIN_SIZE,
-  DUNGEON_STAIRS_DOWN_ODDS,
-  DUNGEON_STATUE_ODDS,
-  getCoordRNG,
-  Terrain,
-} from "../terrain.ts";
-import * as pairing from "./pairing.ts";
-import { Portal } from "./portal.ts";
-import { logger } from "../logger.ts";
+// The generator for dungeon rooms as it was before it was drawn on a canvas,
+// kept word for word so that test/legacyDungeons.test.ts can compare the two.
+// Both go once they have been seen to agree.
+
+import * as rng from "../../src/rng.ts";
+import { getCoordRNG, Terrain } from "../../src/terrain.ts";
+import * as pairing from "../../src/terrainGen/pairing.ts";
+import { Portal } from "../../src/terrainGen/portal.ts";
+import { logger } from "../../src/logger.ts";
+
+// As they were in src/terrain.ts.
+const DUNGEON_MIN_SIZE = 3;
+const DUNGEON_MAX_SIZE = 7;
+const DUNGEON_STAIRS_DOWN_ODDS = 7; // out of 10
+const DUNGEON_BOSS_ODDS = 3; // out of 10
+const DUNGEON_ANGEL_ODDS = 3; // out of 10
+const DUNGEON_STATUE_ODDS = 6; // out of 10
 
 const movableDirections: Array<[0 | 1 | -1, 0 | 1 | -1]> = [
   [0, 1],

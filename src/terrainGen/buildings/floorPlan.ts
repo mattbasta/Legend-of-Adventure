@@ -4,6 +4,10 @@
 
 import type { RNG } from "../../rng.ts";
 import { RegionType } from "../constants.ts";
+import { Side } from "../plan.ts";
+
+// A floor plan is checked as any plan of rooms is.
+export { check, Side } from "../plan.ts";
 
 export const RoomType = {
   Lobby: "lobby",
@@ -15,14 +19,6 @@ export const RoomType = {
   Storage: "bed",
 } as const;
 export type RoomType = (typeof RoomType)[keyof typeof RoomType];
-
-export const Side = {
-  Top: "top",
-  Right: "right",
-  Bottom: "bottom",
-  Left: "left",
-} as const;
-export type Side = (typeof Side)[keyof typeof Side];
 
 /** A floor has room for this many rooms each way. */
 export const GRID = 3;
@@ -192,51 +188,4 @@ export function floorPlanOf(layout: Layout, type: RegionType): FloorPlan {
   }
 
   return { rooms, links, entrance: roomId(1, 2) };
-}
-
-/**
- * Everything that is wrong with a plan, in words. Empty for a good one.
- *
- * This is where the rule lives that every room can be walked to from the door
- * to the street.
- */
-export function check(plan: FloorPlan): string[] {
-  const problems: string[] = [];
-  const ids = new Set(plan.rooms.map((room) => room.id));
-  if (ids.size !== plan.rooms.length) {
-    problems.push("two rooms have the same id");
-  }
-  if (!ids.has(plan.entrance)) {
-    problems.push(`the entrance, ${plan.entrance}, is not a room of the plan`);
-  }
-
-  const neighbours = new Map<string, string[]>();
-  for (const { from, to } of plan.links) {
-    for (const [a, b] of [
-      [from, to],
-      [to, from],
-    ] as const) {
-      if (!ids.has(a)) {
-        problems.push(`a hallway leads to ${a}, which is not a room`);
-      }
-      neighbours.set(a, [...(neighbours.get(a) ?? []), b]);
-    }
-  }
-
-  const reached = new Set<string>();
-  const toVisit = [plan.entrance];
-  for (let next = toVisit.pop(); next; next = toVisit.pop()) {
-    if (reached.has(next)) {
-      continue;
-    }
-    reached.add(next);
-    toVisit.push(...(neighbours.get(next) ?? []));
-  }
-  for (const id of ids) {
-    if (!reached.has(id)) {
-      problems.push(`${id} cannot be walked to from the entrance`);
-    }
-  }
-
-  return problems;
 }

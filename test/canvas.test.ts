@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import * as assert from "assert";
 
 import {
+  block,
   column,
   Drawing,
   ninePatch,
@@ -105,6 +106,12 @@ describe("a canvas", () => {
       canvas.stamp(0, 0, column(1, 2, 3));
     });
     assert.deepStrictEqual(picture(drawing), ["1560", "2780", "3000"]);
+  });
+
+  it("stamps a block of one tile", () => {
+    assert.deepStrictEqual(block(3, 2, 7), rows([7, 7, 7], [7, 7, 7]));
+    const drawing = drawn(4, 3, (canvas) => canvas.stamp(1, 1, block(2, 2, 5)));
+    assert.deepStrictEqual(picture(drawing), ["0000", "0550", "0550"]);
   });
 
   it("fills itself with a nine patch, and returns the middle", () => {

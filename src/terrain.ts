@@ -12,17 +12,9 @@ import { FIELD } from "./terrainGen/tilesets.ts";
 import { generateBuildings } from "./terrainGen/buildings/index.ts";
 import { generateTown } from "./terrainGen/towns.ts";
 import { getFeatureTiles } from "./terrainGen/featureTiles.ts";
-import { applyDungeon } from "./terrainGen/dungeons.ts";
+import { generateDungeonRoom } from "./terrainGen/dungeons/index.ts";
 import { logger } from "./logger.ts";
 import { clamp } from "./util.ts";
-
-export const DUNGEON_MIN_SIZE = 3;
-export const DUNGEON_MAX_SIZE = 7;
-export const DUNGEON_STAIRS_DOWN_ODDS = 7; // out of 10
-export const DUNGEON_BOSS_ODDS = 3; // out of 10
-export const DUNGEON_ANGEL_ODDS = 3; // out of 10
-
-export const DUNGEON_STATUE_ODDS = 6; // out of 10
 
 export const getCoordOption = (x: number, y: number, odds: number) =>
   pairing.getCoordInt(x, y) % odds === 0;
@@ -271,7 +263,7 @@ export class Terrain {
         r.range(this.height - tiles.height - 1),
       );
     } else if (region.type === RegionType.Dungeon) {
-      applyDungeon(region.parentID, this);
+      generateDungeonRoom(this, region.parentID);
     } else if (
       region.type === RegionType.House ||
       region.type === RegionType.Shop

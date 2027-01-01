@@ -247,7 +247,7 @@ describe("checking a floor plan", () => {
     const plan = floorPlanOf(layoutOfRooms([1, 2]), RegionType.House);
     plan.links.push({ from: "room:1,2", to: "room:2,2", direction: "across" });
     assert.deepStrictEqual(check(plan), [
-      "a hallway leads to room:2,2, which is not a room",
+      "a way between rooms leads to room:2,2, which is not a room",
     ]);
   });
 });

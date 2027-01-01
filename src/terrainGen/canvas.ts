@@ -45,6 +45,10 @@ export function rows(...tileRows: Tile[][]): Piece {
 export const column = (...tiles: Tile[]): Piece =>
   rows(...tiles.map((tile) => [tile]));
 
+/** A piece that is one tile over and over. */
+export const block = (width: number, height: number, tile: Tile): Piece =>
+  rows(...Array.from({ length: height }, () => Array<Tile>(width).fill(tile)));
+
 /**
  * Corners, edges and a middle, which between them fill a canvas of any size.
  * The corners are drawn once. The edges and the middle are repeated, in step
