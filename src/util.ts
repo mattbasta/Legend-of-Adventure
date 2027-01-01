@@ -1,16 +1,14 @@
 import { distanceBetween, type Point } from "./geometry.ts";
 import type { RNG } from "./rng.ts";
 
+export { clamp } from "./shared/clamp.ts";
+
 /**
  * Asserts that a value cannot occur, which makes a `switch` exhaustive: if a
  * new variant is added, the `default` branch stops compiling.
  */
 export function absurd(value: never): never {
   throw new Error(`Unreachable value: ${JSON.stringify(value)}`);
-}
-
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(value, min));
 }
 
 /** Picks one of `options` at random, or returns `options` if it is not a list. */

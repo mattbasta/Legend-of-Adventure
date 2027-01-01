@@ -1,9 +1,10 @@
 import type { RegionType } from "../shared/regionType.ts";
 import * as audio from "./audio.ts";
 import * as comm from "./comm.ts";
+import { LOW_HEALTH } from "./constants.ts";
 import * as entities from "./entities.ts";
 import { Heart } from "./heart.ts";
-import { hearingWith, LOW_HEALTH } from "./hearing.ts";
+import { hearingWith } from "./hearing.ts";
 import type { Channel } from "./mixer.ts";
 import {
   Crowd,

@@ -4,6 +4,8 @@
  * those that somebody made in the editor.
  */
 
+import { clamp } from "../../shared/clamp.ts";
+
 export const WAVES = ["sine", "triangle", "square", "saw", "noise"] as const;
 export type Wave = (typeof WAVES)[number];
 
@@ -254,7 +256,7 @@ function parseNumbers<Name extends string>(
     if (typeof number !== "number" || !Number.isFinite(number)) {
       throw new Error(`${where}: "${name}" has to be a number`);
     }
-    const clamped = Math.min(Math.max(number, min), max);
+    const clamped = clamp(number, min, max);
     if (clamped !== initial) numbers[name] = clamped;
   }
   return numbers;

@@ -1,5 +1,5 @@
 import * as comm from "./comm.ts";
-import { LOW_HEALTH } from "./hearing.ts";
+import { LOW_HEALTH } from "./constants.ts";
 // Circular with playerStatsOverlay (it draws our health); safe because both
 // modules only dereference each other inside event handlers, never at
 // module-evaluation time.

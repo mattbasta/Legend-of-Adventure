@@ -1,4 +1,4 @@
-import { LOW_HEALTH } from "./hearing.ts";
+import { LOW_HEALTH } from "./constants.ts";
 
 /** Between two beats, in seconds, with no health left and when it gets low. */
 const FASTEST = 0.55;

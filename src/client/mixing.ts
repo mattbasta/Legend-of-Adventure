@@ -1,3 +1,5 @@
+import { clamp } from "../shared/clamp.ts";
+
 /** Background music; each has an ogg and an mp3 in `www/music/`. */
 export const LOOPS = ["daylight"] as const;
 
@@ -47,7 +49,7 @@ export function heardFrom(dx: number, dy: number, reach = 1): Heard | null {
   if (volume <= 0) return null;
   return {
     volume,
-    pan: Math.min(Math.max(dx / SIDE, -1), 1) * MOST_PAN,
+    pan: clamp(dx / SIDE, -1, 1) * MOST_PAN,
     low: NEAR_LOW * (FAR_LOW / NEAR_LOW) ** (distance / EARSHOT),
   };
 }

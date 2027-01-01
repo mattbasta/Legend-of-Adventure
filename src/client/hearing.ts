@@ -1,3 +1,4 @@
+import { LOW_HEALTH } from "./constants.ts";
 import type { Echo } from "./places.ts";
 
 /**
@@ -61,9 +62,7 @@ export const HEARD_EFFECTS = Object.keys(EFFECTS) as HeardEffect[];
 const isHeard = (effect: string): effect is HeardEffect =>
   Object.hasOwn(EFFECTS, effect);
 
-/** Below this, the hearts shake, and the player hears their own. */
-export const LOW_HEALTH = 30;
-/** What is lost at that point, and what is when there is no health left. */
+/** What is lost once health is low, and what is when there is none left. */
 const MUFFLED = { from: 4000, to: 800, level: 0.85 };
 
 /** What an effect does to the ears, and how little health there is left. */

@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { LOW_HEALTH } from "../src/client/constants.ts";
 import { Heart } from "../src/client/heart.ts";
-import {
-  CLEAR,
-  HEARD_EFFECTS,
-  hearingWith,
-  LOW_HEALTH,
-} from "../src/client/hearing.ts";
+import { CLEAR, HEARD_EFFECTS, hearingWith } from "../src/client/hearing.ts";
 
 describe("hearingWith", () => {
   it("is clear without an effect, or with one that is not for the ears", () => {
