@@ -1,9 +1,9 @@
 # Sounds
 
-Every sound has a name. Most are made by a synthesizer in the client, from numbers in
-`src/client/synth/patches.json`. Voices are still recordings, in `www/sounds/`. This
-is the list of both, and of what else could make a sound.
-[sound-system.md](sound-system.md) is the design behind it.
+Every sound has a name, and is made by a synthesizer in the client, from numbers in
+`src/client/synth/patches.json`. This is the list of them, and of what else could make
+a sound. [sound-system.md](sound-system.md) is the design behind it. Only the music is
+a recording.
 
 ## Changing a sound
 
@@ -23,18 +23,13 @@ table below, or `npm test` fails.
 
 A new name in `worldSounds.ts` is a change to the [protocol](protocol.md).
 
-## Recordings
+## Making a voice
 
-Each is a file named after its sound, such as `bleat.mp3`.
-
-- **Format**: mp3, mono, 44.1 kHz. `.ogg`, `.m4a` and `.wav` work too. If a sound
-  comes in several formats, the first that the browser can play is used, in the
-  order mp3, ogg, m4a, wav.
-- **Variants** are numbered from 0, as in `hit_grunt0.mp3`. Each play picks one at
-  random.
-- A file that cannot be played is skipped, with one warning in the console.
-- A file for anything but the recorded sounds below is never played, and fails
-  `npm test`.
+Turn up **Mouth**, which shapes a layer the way a mouth does, and pick a **Vowel**.
+They run from "oo" through "oh", "ah" and "eh" to "ee", and **Vowel slide** goes from
+one to another while it sounds. A longer **Throat** makes it bigger, whatever its
+pitch. A saw wave works best, and noise whispers. Or start over from **Voice** or
+**Growl**.
 
 ## Who plays what
 
@@ -48,7 +43,26 @@ Each is a file named after its sound, such as `bleat.mp3`.
 
 **M** turns all sound off and on, and the browser remembers it.
 
-## Synthesized
+## Creatures
+
+| Name            | Plays when                                           | Who hears it | Made of                                     |
+| --------------- | ---------------------------------------------------- | ------------ | ------------------------------------------- |
+| `hit_grunt`     | a person is hurt; also when you die                  | world        | a short "ugh", with some breath             |
+| `sheep_hurt`    | a sheep is hurt                                      | world        | a short, high "meh!"                        |
+| `wolf_hurt`     | a wolf is hurt                                       | world        | a yelp, up and then down                    |
+| `undead_hurt`   | a zombie or a death waker is hurt                    | world        | a squelch and a hollow moan                 |
+| `bleat`         | a sheep, every 8 to 20 seconds                       | world        | a wavering "maaeh"                          |
+| `wolf_howl`     | a wolf, every 15 to 30 seconds, unless it is hunting | world        | "aah-ooo", which breaks to a lower note     |
+| `zombie_attack` | a zombie strikes at somebody                         | world        | a rough snarl                               |
+| `zombie_groan`  | a zombie, every 5 to 8 seconds                       | world        | a low, rattling groan. To be spoken instead |
+
+Your own grunts are the exception to "announced by the server": others hear them
+that way, while your client plays them when it is told that your health went down.
+
+Once chat is spoken, `zombie_groan` can go, since a zombie already says its groan in
+chat, and people will speak their grunts.
+
+## Everything else
 
 | Name                | Plays when                                          | Who hears it | Made of                                  |
 | ------------------- | --------------------------------------------------- | ------------ | ---------------------------------------- |
@@ -68,22 +82,6 @@ Each is a file named after its sound, such as `bleat.mp3`.
 where the player comes out. The player, and whoever is spectating it, hears them
 once.
 
-## Recorded
-
-| Name            | Plays when                                           | Who hears it | Files |
-| --------------- | ---------------------------------------------------- | ------------ | ----- |
-| `bleat`         | a sheep, every 8 to 20 seconds                       | world        | 1     |
-| `hit_grunt`     | anybody is hurt; also when you die                   | world        | 4     |
-| `wolf_howl`     | a wolf, every 15 to 30 seconds, unless it is hunting | world        | 1     |
-| `zombie_attack` | a zombie strikes at somebody                         | world        | 1     |
-| `zombie_groan`  | a zombie, every 5 to 8 seconds                       | world        | 1     |
-
-`zombie_attack` was last heard in the Python version. The file stayed, but nothing
-played it until now.
-
-Your own grunts are the exception to "announced by the server": others hear them
-that way, while your client plays them when it is told that your health went down.
-
 ## Proposed
 
 Not wired. Roughly in the order I would add them.
@@ -95,7 +93,7 @@ Not wired. Roughly in the order I would add them.
 | `heartbeat`                | your health is below 30                       | The hearts already shake then, but you are looking at the fight. Needs a loop and good judgement of volume.  |
 | `refused`                  | you eat at full health, or pick up when full  | Both do nothing at all today, which looks like a bug. Needs the server to say that it refused.               |
 | `chest_hit`                | a blow to a chest that does not break it      | It gives up an item each time, in silence.                                                                   |
-| `weapon_hit`               | a swing lands                                 | Would tell a hit from a miss, but `hit_grunt` mostly does so already.                                        |
+| `weapon_hit`               | a swing lands                                 | Would tell a hit from a miss, but whoever is hit mostly does so already.                                     |
 | `swing_sword`, `swing_axe` | in place of `weapon_swing`, by kind of weapon | Six kinds of weapon exist. Worth it once they also differ in damage and speed.                               |
 | `wolf_bite`                | a wolf strikes                                | Zombies have such a sound and wolves do not.                                                                 |
 | `death_waker_summon`       | a death waker shakes and raises zombies       | It shakes for two and a half seconds, which is a warning you can only see.                                   |

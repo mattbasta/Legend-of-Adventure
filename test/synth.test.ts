@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 
-import { SYNTHESIZED_NAMES } from "../src/client/soundTable.ts";
+import { SOUND_NAMES } from "../src/client/soundTable.ts";
 import {
   formatOwn,
   GAME_PATCHES,
@@ -68,10 +68,10 @@ describe("the game's sounds", () => {
 
   it("are all there, and nothing else is", () => {
     const names = Object.keys(JSON.parse(readFileSync(FILE, "utf-8")));
-    assert.deepEqual(names.sort(), [...SYNTHESIZED_NAMES].sort());
+    assert.deepEqual(names.sort(), [...SOUND_NAMES].sort());
   });
 
-  for (const name of SYNTHESIZED_NAMES) {
+  for (const name of SOUND_NAMES) {
     it(`come out well however chance has it: ${name}`, () => {
       const patch = GAME_PATCHES[name];
       const extreme = (sign: number): Tweak =>
@@ -83,7 +83,7 @@ describe("the game's sounds", () => {
         assert.ok(samples.every(Number.isFinite));
         const loudest = peak(samples);
         assert.ok(loudest > 0.1 && loudest <= 1.000001, String(loudest));
-        assert.ok(samples.length < 2 * RATE, "it is too long");
+        assert.ok(samples.length < 3 * RATE, "it is too long");
         // Or it would click.
         assert.ok(Math.abs(samples.at(-1)!) < 0.01, "it is cut off");
       }

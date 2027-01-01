@@ -7,9 +7,9 @@
 import * as audio from "../audio.ts";
 import {
   PRIVATE_SOUNDS,
-  SYNTHESIZED,
-  SYNTHESIZED_NAMES,
-  type SynthesizedSound,
+  SOUNDS,
+  SOUND_NAMES,
+  type SoundName,
 } from "../soundTable.ts";
 import { GAME_PATCHES, isChanged, type Patches } from "../synth/gamePatches.ts";
 import {
@@ -64,18 +64,17 @@ const status = find("status");
 interface State {
   patches: Patches;
   /** The sound that was changed last, to go back to on an undo. */
-  name: SynthesizedSound;
+  name: SoundName;
 }
 
 let history = new History<State>({
   patches: loadPatches(),
-  name: SYNTHESIZED_NAMES[0]!,
+  name: SOUND_NAMES[0]!,
 });
-let selected: SynthesizedSound = SYNTHESIZED_NAMES[0]!;
+let selected: SoundName = SOUND_NAMES[0]!;
 
-const patchOf = (name: SynthesizedSound) => history.current.patches[name];
-const isOwn = (name: SynthesizedSound) =>
-  isChanged(history.current.patches, name);
+const patchOf = (name: SoundName) => history.current.patches[name];
+const isOwn = (name: SoundName) => isChanged(history.current.patches, name);
 
 const say = (text: string) => {
   status.textContent = text;
@@ -127,7 +126,7 @@ function drawWave(samples: Float32Array) {
 
 // ----- changing -----------------------------------------------------------
 
-function commit(patches: Patches, name: SynthesizedSound) {
+function commit(patches: Patches, name: SoundName) {
   history.push({ patches, name });
   savePatches(patches);
   // Whatever was said about a file is old news now.
@@ -178,11 +177,8 @@ function download() {
 
 async function upload(file: File) {
   try {
-    const loaded = parsePatches(
-      JSON.parse(await file.text()),
-      SYNTHESIZED_NAMES,
-    );
-    const names = Object.keys(loaded) as SynthesizedSound[];
+    const loaded = parsePatches(JSON.parse(await file.text()), SOUND_NAMES);
+    const names = Object.keys(loaded) as SoundName[];
     if (!names.length) throw new Error("None of its sounds are in this game");
     selected = names.includes(selected) ? selected : names[0]!;
     commit({ ...history.current.patches, ...loaded }, selected);
@@ -354,7 +350,7 @@ function editorView() {
   );
   return [
     h("h2", {}, selected),
-    h("p", {}, SYNTHESIZED[selected]),
+    h("p", {}, SOUNDS[selected]),
     h(
       "div",
       { className: "tools" },
@@ -424,7 +420,7 @@ function editorView() {
 }
 
 function listView() {
-  return SYNTHESIZED_NAMES.map((name) => {
+  return SOUND_NAMES.map((name) => {
     const isPrivate = (PRIVATE_SOUNDS as readonly string[]).includes(name);
     const entry = button(
       name,
@@ -447,7 +443,7 @@ function show() {
   const focus = document.activeElement?.id;
   list.replaceChildren(...listView());
   editor.replaceChildren(...editorView());
-  find<HTMLButtonElement>("resetAll").disabled = !SYNTHESIZED_NAMES.some(isOwn);
+  find<HTMLButtonElement>("resetAll").disabled = !SOUND_NAMES.some(isOwn);
   const patch = patchOf(selected);
   drawWave(render(patch, {}, audio.SAMPLE_RATE));
   if (focus) {

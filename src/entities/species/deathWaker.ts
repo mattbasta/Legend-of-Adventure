@@ -17,6 +17,7 @@ const DEATH_WAKER: SpeciesTraits = {
   image: "death_waker",
   faction: Faction.undead,
   hurtParticle: "deathwakersquish",
+  hurtSound: "undead_hurt",
   disposition: new Peaceful(),
 };
 

@@ -251,7 +251,11 @@ browser. No sound is quite the same twice.
       again when you come out
 - [ ] `/tel 37 76 overworld,field:1:0` and walk up into the dungeon, and out again:
       a deep swell each time
-- [ ] `/spn zombie` with `/god on`: a snarl with each of its blows
+- [ ] `/spn zombie` with `/god on`: a snarl with each of its blows, and a groan every 5
+      to 8 seconds, along with what it says
+- [ ] `/spn wolf` with `/god on`, and stay out of its reach: a howl within 30 seconds
+- [ ] Hit a sheep, a wolf, a zombie and a villager: a bleat, a yelp, a squelch and a
+      grunt. Nobody could mix them up
 - [ ] `/spn soldier` and hit something near it: a whoosh with each of its blows
 - [ ] Open `/spectate/EID` of the player, click in it once (browsers want that),
       and go through the list again: it sounds the same as the player's own tab,
@@ -267,6 +271,8 @@ Open `/editor/sounds` in one tab and the game in another.
 - [ ] Drag a slider: the sound plays once when you let go. The arrow keys work too,
       and the slider keeps the focus
 - [ ] Play five: five times, each a little different
+- [ ] Start over from Voice, and drag Vowel from one end to the other: "oo", "oh", "ah",
+      "eh", "ee". At no Mouth, the sliders after it are off
 - [ ] Change `inventory_forward`, and press K in the game: it is the new one, without
       a reload. Reload both: it still is, and the editor marks it as changed
 - [ ] Nudge, undo, redo. Change a second sound and undo twice: the editor goes back to

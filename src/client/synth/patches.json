@@ -20,6 +20,308 @@
       "level": 1.5
     }
   },
+  "hit_grunt": {
+    "layers": [
+      {
+        "wave": "saw",
+        "level": 1,
+        "attack": 0.012,
+        "hold": 0.06,
+        "punch": 0.5,
+        "decay": 0.2,
+        "pitch": 165,
+        "slide": -9,
+        "mouth": 1,
+        "vowelSlide": -1.2,
+        "grit": 0.12
+      },
+      {
+        "wave": "noise",
+        "level": 0.62,
+        "attack": 0.02,
+        "decay": 0.14,
+        "pitch": 9000,
+        "mouth": 1,
+        "vowel": 1.8,
+        "vowelSlide": -0.8
+      }
+    ],
+    "vary": {
+      "pitch": 3,
+      "length": 0.15,
+      "bright": 0.15,
+      "level": 1
+    }
+  },
+  "sheep_hurt": {
+    "layers": [
+      {
+        "wave": "saw",
+        "level": 0.62,
+        "attack": 0.012,
+        "hold": 0.1,
+        "punch": 0.4,
+        "decay": 0.18,
+        "pitch": 330,
+        "slide": -5,
+        "wobble": 1.2,
+        "wobbleRate": 16,
+        "mouth": 1,
+        "vowel": 3.2,
+        "vowelSlide": -0.6,
+        "throat": 0.8,
+        "high": 150,
+        "grit": 0.08
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.15,
+      "bright": 0.15,
+      "level": 1
+    }
+  },
+  "wolf_hurt": {
+    "layers": [
+      {
+        "wave": "saw",
+        "level": 0.44,
+        "attack": 0.008,
+        "hold": 0.03,
+        "decay": 0.13,
+        "pitch": 620,
+        "slide": 7,
+        "mouth": 1,
+        "vowel": 3.4,
+        "vowelSlide": -1,
+        "throat": 0.75,
+        "low": 4000,
+        "grit": 0.05
+      },
+      {
+        "wave": "saw",
+        "level": 0.38,
+        "at": 0.09,
+        "attack": 0.01,
+        "hold": 0.04,
+        "decay": 0.2,
+        "pitch": 880,
+        "slide": -16,
+        "mouth": 1,
+        "vowel": 3,
+        "vowelSlide": -2,
+        "throat": 0.75,
+        "low": 4000,
+        "grit": 0.05
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.15,
+      "bright": 0.15,
+      "level": 1
+    }
+  },
+  "undead_hurt": {
+    "layers": [
+      {
+        "wave": "noise",
+        "level": 0.43,
+        "attack": 0.006,
+        "hold": 0.02,
+        "decay": 0.1,
+        "times": 2,
+        "every": 0.07,
+        "pitch": 5000,
+        "slide": -12,
+        "low": 1400,
+        "lowSlide": -1.5,
+        "resonance": 0.75
+      },
+      {
+        "wave": "saw",
+        "attack": 0.02,
+        "hold": 0.08,
+        "decay": 0.22,
+        "pitch": 95,
+        "slide": -7,
+        "wobble": 1.5,
+        "wobbleRate": 27,
+        "mouth": 1,
+        "vowel": 1.2,
+        "vowelSlide": -0.8,
+        "throat": 1.35,
+        "grit": 0.2
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.15,
+      "bright": 0.25,
+      "level": 1
+    }
+  },
+  "zombie_attack": {
+    "layers": [
+      {
+        "wave": "saw",
+        "level": 0.66,
+        "attack": 0.03,
+        "hold": 0.22,
+        "punch": 0.4,
+        "decay": 0.35,
+        "pitch": 125,
+        "slide": -8,
+        "wobble": 2,
+        "wobbleRate": 31,
+        "mouth": 1,
+        "vowel": 1.8,
+        "vowelSlide": 1,
+        "throat": 1.25,
+        "grit": 0.35
+      },
+      {
+        "wave": "noise",
+        "level": 0.49,
+        "attack": 0.05,
+        "hold": 0.12,
+        "decay": 0.3,
+        "pitch": 10000,
+        "mouth": 1,
+        "vowel": 2.4,
+        "vowelSlide": 0.8,
+        "throat": 1.25
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.15,
+      "bright": 0.2,
+      "level": 1
+    }
+  },
+  "zombie_groan": {
+    "layers": [
+      {
+        "wave": "saw",
+        "level": 0.53,
+        "attack": 0.25,
+        "hold": 0.6,
+        "decay": 0.8,
+        "pitch": 100,
+        "slide": -6,
+        "wobble": 1,
+        "wobbleRate": 23,
+        "mouth": 1,
+        "vowel": 0.6,
+        "vowelSlide": 1.5,
+        "throat": 1.35,
+        "grit": 0.2
+      },
+      {
+        "wave": "noise",
+        "level": 0.23,
+        "attack": 0.3,
+        "hold": 0.4,
+        "decay": 0.8,
+        "pitch": 8000,
+        "mouth": 1,
+        "vowel": 0.8,
+        "vowelSlide": 1.2,
+        "throat": 1.35
+      }
+    ],
+    "vary": {
+      "pitch": 3,
+      "length": 0.2,
+      "bright": 0.2,
+      "level": 1
+    }
+  },
+  "bleat": {
+    "layers": [
+      {
+        "wave": "saw",
+        "level": 0.62,
+        "attack": 0.06,
+        "hold": 0.4,
+        "decay": 0.3,
+        "pitch": 205,
+        "slide": -2,
+        "wobble": 0.9,
+        "wobbleRate": 9,
+        "mouth": 1,
+        "vowel": 2.9,
+        "vowelSlide": -0.4,
+        "throat": 0.85,
+        "high": 150,
+        "grit": 0.06
+      },
+      {
+        "wave": "saw",
+        "level": 0.29,
+        "attack": 0.02,
+        "hold": 0.03,
+        "decay": 0.08,
+        "pitch": 175,
+        "slide": 3,
+        "mouth": 1,
+        "vowel": 0,
+        "throat": 0.85,
+        "low": 600
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.2,
+      "bright": 0.15,
+      "level": 1
+    }
+  },
+  "wolf_howl": {
+    "layers": [
+      {
+        "wave": "saw",
+        "level": 0.24,
+        "attack": 0.1,
+        "hold": 0.12,
+        "decay": 0.3,
+        "pitch": 400,
+        "slide": 11,
+        "mouth": 1,
+        "vowel": 1.6,
+        "vowelSlide": -1.4,
+        "throat": 0.5,
+        "low": 2500
+      },
+      {
+        "wave": "saw",
+        "level": 0.24,
+        "at": 0.22,
+        "attack": 0.3,
+        "hold": 0.65,
+        "decay": 1.2,
+        "pitch": 600,
+        "slide": -1,
+        "jump": -5,
+        "jumpAt": 0.95,
+        "wobble": 0.25,
+        "wobbleRate": 4.5,
+        "mouth": 1,
+        "vowel": 0.4,
+        "vowelSlide": -0.5,
+        "throat": 0.5,
+        "low": 2500,
+        "grit": 0.02
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.15,
+      "bright": 0.1,
+      "level": 1
+    }
+  },
   "eat": {
     "layers": [
       {

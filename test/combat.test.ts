@@ -2,7 +2,9 @@ import { describe, it } from "node:test";
 import * as assert from "assert";
 
 import { CLAWS, FANGS, SOLDIER_WEAPON } from "../src/entities/constants.ts";
+import { DeathWaker } from "../src/entities/species/deathWaker.ts";
 import { Sheep } from "../src/entities/species/sheep.ts";
+import { Soldier } from "../src/entities/species/soldier.ts";
 import { Wolf } from "../src/entities/species/wolf.ts";
 import { Zombie } from "../src/entities/species/zombie.ts";
 import type { SpeciesTraits } from "../src/entities/types.ts";
@@ -205,6 +207,25 @@ describe("a blow", () => {
         assert.ok(catches(Bystander, weapon, dx * near, dy * near), where);
         assert.ok(!catches(Bystander, weapon, dx * far, dy * far), where);
       }
+    });
+  }
+
+  for (const [who, Victim, sound] of [
+    ["a sheep", Sheep, "sheep_hurt"],
+    ["a wolf", Wolf, "wolf_hurt"],
+    ["a zombie", Zombie, "undead_hurt"],
+    ["a death waker", DeathWaker, "undead_hurt"],
+    ["a soldier", Soldier, "hit_grunt"],
+  ] as const) {
+    it(`hurts ${who}, and one can hear which it is`, () => {
+      const region = new FakeRegion();
+      const victim = region.place(new Victim(region), 50, 50);
+      region.strike("somebody", victim);
+      region.tick();
+      assert.deepStrictEqual(
+        region.eventsOfType("sound").map((event) => event.sound),
+        [sound],
+      );
     });
   }
 

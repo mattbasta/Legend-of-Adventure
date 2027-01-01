@@ -159,7 +159,7 @@ export abstract class Animat extends Entity {
 
   protected onHurt(): void {
     this.emit({ type: "particles", ...this.blood(), on: this.eid });
-    this.sound("hit_grunt");
+    this.sound(this.traits.hurtSound ?? "hit_grunt");
   }
 
   protected blood() {

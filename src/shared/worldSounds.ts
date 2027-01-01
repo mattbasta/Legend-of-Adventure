@@ -16,8 +16,11 @@ export const WORLD_SOUNDS = [
   "portal",
   "pot_smash",
   "potion",
+  "sheep_hurt",
+  "undead_hurt",
   "weapon_swing",
   "wolf_howl",
+  "wolf_hurt",
   "zombie_attack",
   "zombie_groan",
 ] as const;
