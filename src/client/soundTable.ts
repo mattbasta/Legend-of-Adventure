@@ -1,15 +1,7 @@
 import type { WorldSound } from "../shared/worldSounds.ts";
 
 /** Of no one in particular. Where each belongs is in `places.ts`. */
-export const AMBIENT_SOUNDS = [
-  "bird",
-  "clink",
-  "creak",
-  "drip",
-  "gust",
-  "moan",
-  "stones",
-] as const;
+export const AMBIENT_SOUNDS = ["bird", "drip", "moan", "stones"] as const;
 export type AmbientSound = (typeof AMBIENT_SOUNDS)[number];
 
 /** Not in the world at all, so without an echo or a distance. */
@@ -55,10 +47,7 @@ export const SOUNDS: Record<SoundName, string> = {
   inventory_forward: "You turn the inventory forward (K).",
   inventory_back: "You turn the inventory backward (J).",
   heartbeat: "Your health is low.",
-  bird: "Now and then in a field, and outside a house.",
-  gust: "Now and then in a field.",
-  creak: "Now and then in a house or a shop.",
-  clink: "Now and then in a shop.",
+  bird: "Now and then in a field.",
   drip: "Now and then in a dungeon.",
   stones: "Now and then in a dungeon, a way off.",
   moan: "Once in a while in a dungeon, far off.",

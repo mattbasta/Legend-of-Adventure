@@ -9,6 +9,12 @@ import { makeEcho } from "./synth/echo.ts";
  */
 export type Channel = "sounds" | "ambience" | "ours";
 
+/** Something that echoes, which goes on for a while after it is told to stop. */
+interface Echoing {
+  echo: Echo;
+  stop: () => void;
+}
+
 /** How quickly things change, as the time constant of a glide, in seconds. */
 const GLIDE = 0.15;
 const PLACE_GLIDE = 0.4;
@@ -39,7 +45,7 @@ const PANNED = Math.SQRT2;
  *     music ──> muffled by walls ─┴─> hearing ──┐
  *     ours ─────────────────────────────────────┴─> limiter ──> out
  *
- * All of it is always there, and does nothing most of the time.
+ * All of it but the echoes is always there, and does nothing most of the time.
  */
 export class Mixer {
   private readonly ctx: BaseAudioContext;
@@ -50,7 +56,8 @@ export class Mixer {
 
   /** Where everything in the world comes together, and goes to the ears. */
   private readonly world: GainNode;
-  private echo: { input: GainNode; seconds: number } | null = null;
+  private placeEcho: Echoing | null = null;
+  private heardEcho: Echoing | null = null;
   private bed: { level: GainNode; sources: AudioScheduledSourceNode[] } | null =
     null;
   private noise: AudioBuffer | null = null;
@@ -113,7 +120,12 @@ export class Mixer {
   setPlace(place: Place | null): void {
     this.glide(this.walls.low.frequency, place?.music.low ?? 20_000, true);
     this.glide(this.walls.level.gain, place?.music.level ?? 1, true);
-    this.setEcho(place?.echo ?? null);
+    this.placeEcho?.stop();
+    this.placeEcho = this.startEcho(
+      place?.echo ?? null,
+      this.world,
+      this.ears.input,
+    );
     this.setBed(place?.bed ?? null);
   }
 
@@ -130,6 +142,10 @@ export class Mixer {
     const depth = bend / (2 * Math.PI * WOBBLE_RATE);
     this.glide(ears.wobbleDepth.gain, depth);
     this.glide(ears.wobble.delayTime, depth * 1.1);
+    // This is also called for every blow, which is no reason to start over.
+    if (hearing.echo === (this.heardEcho?.echo ?? null)) return;
+    this.heardEcho?.stop();
+    this.heardEcho = this.startEcho(hearing.echo, ears.level, ears.output);
   }
 
   /** The world is gone for as long as this, and then comes back. */
@@ -205,16 +221,13 @@ export class Mixer {
     };
   }
 
-  private setEcho(echo: Echo | null): void {
+  private startEcho(
+    echo: Echo | null,
+    from: AudioNode,
+    to: AudioNode,
+  ): Echoing | null {
+    if (!echo) return null;
     const { ctx } = this;
-    if (this.echo) {
-      const { input, seconds } = this.echo;
-      // What is in there already takes that long to come out.
-      input.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
-      this.later(FADE + seconds, () => input.disconnect());
-      this.echo = null;
-    }
-    if (!echo) return;
     const ears = makeEcho(echo, ctx.sampleRate);
     const buffer = new AudioBuffer({
       length: ears[0].length,
@@ -223,9 +236,14 @@ export class Mixer {
     });
     ears.forEach((samples, ear) => buffer.copyToChannel(samples, ear));
     const input = this.gain(echo.level);
-    this.world.connect(input);
-    input.connect(new ConvolverNode(ctx, { buffer })).connect(this.ears.input);
-    this.echo = { input, seconds: echo.seconds + echo.delay };
+    from.connect(input);
+    input.connect(new ConvolverNode(ctx, { buffer })).connect(to);
+    const stop = () => {
+      input.gain.setTargetAtTime(0, ctx.currentTime, FADE / 4);
+      // What is in there already takes that long to come out.
+      this.later(FADE + buffer.duration, () => from.disconnect(input));
+    };
+    return { echo, stop };
   }
 
   private setBed(bed: Bed | null): void {
@@ -282,6 +300,8 @@ export class Mixer {
   private later(seconds: number, callback: () => void): void {
     const timer = new ConstantSourceNode(this.ctx, { offset: 0 });
     timer.onended = callback;
+    // It may not run otherwise, silent as it is.
+    timer.connect(this.ctx.destination);
     timer.start();
     timer.stop(this.ctx.currentTime + seconds);
   }

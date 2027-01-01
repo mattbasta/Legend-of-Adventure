@@ -1,7 +1,9 @@
+import type { Echo } from "./places.ts";
+
 /**
  * How the player hears, which is to the ears what `effects.ts` is to the eyes. All
- * of it is numbers for the same few nodes in `mixer.ts`, so that going from one to
- * another is a glide.
+ * of it but the echo is numbers for the same few nodes in `mixer.ts`, so that going
+ * from one to another is a glide.
  */
 export interface Hearing {
   /** How loud everything is, from 0 to 1. */
@@ -13,6 +15,8 @@ export interface Hearing {
   bright: number;
   /** How loud a second copy is, a moment later, from 0 to 1. */
   double: number;
+  /** On top of the one of the place. */
+  echo: Echo | null;
   /** How far the pitch goes up and down, in semitones. */
   wobble: number;
   /** How loud the music is, from 0 to 1. */
@@ -28,6 +32,7 @@ export const CLEAR: Hearing = {
   high: 10,
   bright: 0,
   double: 0,
+  echo: null,
   wobble: 0,
   music: 1,
   reach: 1,
@@ -39,7 +44,14 @@ const EFFECTS = {
   flip: { wobble: 0.8, isBackwards: true },
   /** With nothing to see, there is more to hear. */
   blindness: { reach: 1.6, bright: 3, music: 0.3 },
-  drained: { level: 0.6, high: 450, low: 3500, music: 0.6 },
+  /** As if from the far end of a large, empty hall. */
+  drained: {
+    level: 0.6,
+    high: 450,
+    low: 3500,
+    music: 0.6,
+    echo: { seconds: 1.5, delay: 0.03, low: 4000, level: 0.6 },
+  },
   invincible: { bright: 6, double: 0.6 },
 } satisfies { [effect: string]: Partial<Hearing> };
 

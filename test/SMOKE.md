@@ -270,18 +270,18 @@ browser. No sound is quite the same twice.
 With headphones. `/god on` first. What should be there is in
 [docs/sound-system.md](../docs/sound-system.md#places).
 
-- [ ] Stand still in a field for a minute: a light wind, birds from different sides,
-      and a gust, all quieter than the music
+- [ ] Stand still in a field for a minute: a light wind, and birds from different
+      sides
 - [ ] `/spn sheep` and walk around it: its bleats come from the side it is on, and
       get duller as well as fainter the further off it is
-- [ ] Go into a house: the music is muffled, sounds have a short, boxy echo, and a
-      floorboard creaks. In a shop jars clink too
+- [ ] Go into a house and a shop: the music is muffled, and sounds have a short, boxy
+      echo. Nothing else makes a noise but who is in there
 - [ ] `/tel 37 76 overworld,field:1:0` and walk into the dungeon: the music sinks to a
       rumble, swings echo for two seconds, and water drips. Out again: the echo of
       the portal still rings out, and the birds are back
 - [ ] Walk from one field to the next: the wind does not start over
 - [ ] `/efx flip` next to a sheep: bleats are backwards, and the music wobbles.
-      `/efx blindness`: the music steps back. `/efx drained`: thin and quiet.
+      `/efx blindness`: the music steps back. `/efx drained`: thin and quiet, with a little reverb.
       `/efx invincible`: bright and doubled. `/efc`: all is as before, at a glide
 - [ ] K and J are the same through all of that
 - [ ] Drink potions (`/giv p1`): each lasts 6 to 12 seconds

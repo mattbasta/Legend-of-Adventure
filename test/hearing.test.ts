@@ -35,6 +35,12 @@ describe("hearingWith", () => {
       assert.equal(lows.at(-1), 800);
       assert.equal(lows.at(-2), 800);
     }
+    // The same echo, or the mixer would start it over with every blow.
+    assert.ok(hearingWith("drained", 100).echo);
+    assert.equal(
+      hearingWith("drained", 10).echo,
+      hearingWith("drained", 100).echo,
+    );
     // The rest of the effect is still there.
     assert.ok(hearingWith("flip", 10).isBackwards);
   });

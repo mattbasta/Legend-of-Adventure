@@ -222,11 +222,11 @@ and a note that we changed them, in `LICENSE.md` and somewhere a player can find
 
 Each type of region has a scene, in `places.ts`:
 
-| Region      | Echo                       | Music                               | Always there      | Now and then                  |
-| ----------- | -------------------------- | ----------------------------------- | ----------------- | ----------------------------- |
-| Field       | none                       | as it is                            | a light wind      | birds, a gust                 |
-| House, shop | very short, boxy           | muffled, as if from outside         | the wind, outside | a creak, a bird outside; jars |
-| Dungeon     | long and dark, 1.8 seconds | faint and very low, almost a rumble | a low rumble      | drips, stones, a far-off moan |
+| Region      | Echo                       | Music                               | Always there | Now and then                      |
+| ----------- | -------------------------- | ----------------------------------- | ------------ | --------------------------------- |
+| Field       | none                       | as it is                            | a light wind | birds                             |
+| House, shop | very short, boxy           | muffled, as if from outside         | nothing      | nothing                           |
+| Dungeon     | long and dark, 1.8 seconds | faint and very low, almost a rumble | a low rumble | drips, and quiet stones and moans |
 
 - **Echo** is a `ConvolverNode` whose impulse is made of fading noise (`echo.ts`), so
   there is no file for it either.
@@ -236,7 +236,8 @@ Each type of region has a scene, in `places.ts`:
   one track.
 - **`level` has a `kind`** for the client to know the type of region. Before it only
   got a tileset, which houses and shops share.
-- **There is no fire indoors**, which was the plan, because there is none to be seen.
+- **Indoors makes no noise of its own.** That is for whoever is in there: what they
+  say now, and their footsteps later.
 
 **Ambience** is played by each client on its own, and no two players hear the same
 drip. A drip is an ordinary patch at a random spot around you, so it gets its echo and
@@ -261,7 +262,7 @@ neutral, so that going from one to another is a glide. The numbers are in `heari
 | ------------ | ------------------- | --------------------------------------------------- |
 | `flip`       | upside down         | sounds play backwards, and wobble on a slow sine    |
 | `blindness`  | nearly black        | sharper: you hear further, and the music steps back |
-| `drained`    | washed out          | thin, quiet and distant                             |
+| `drained`    | washed out          | thin, quiet and distant, with a little reverb       |
 | `invincible` | you, in odd colours | bright and doubled                                  |
 | Low health   | shaking hearts      | muffled, with a heartbeat                           |
 | Death        | particles           | everything drops away for a second                  |

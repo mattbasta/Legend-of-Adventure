@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 
-import { SOUND_NAMES } from "../src/client/soundTable.ts";
+import { AMBIENT_SOUNDS, SOUND_NAMES } from "../src/client/soundTable.ts";
 import {
   formatOwn,
   GAME_PATCHES,
@@ -72,9 +72,12 @@ describe("the game's sounds", () => {
     assert.deepEqual(names.sort(), [...SOUND_NAMES].sort());
   });
 
+  const ambient = new Set<string>(AMBIENT_SOUNDS);
   for (const name of SOUND_NAMES) {
     it(`come out well however chance has it: ${name}`, () => {
       const patch = GAME_PATCHES[name];
+      // What is in the background may be quiet, but has to be there.
+      const least = ambient.has(name) ? 0.05 : 0.1;
       const extreme = (sign: number): Tweak =>
         Object.fromEntries(
           TWEAK_NAMES.map((t) => [t, sign * (patch.vary?.[t] ?? 0)]),
@@ -83,7 +86,7 @@ describe("the game's sounds", () => {
         const samples = render(patch, tweak, RATE);
         assert.ok(samples.every(Number.isFinite));
         const loudest = peak(samples);
-        assert.ok(loudest > 0.1 && loudest <= 1.000001, String(loudest));
+        assert.ok(loudest > least && loudest <= 1.000001, String(loudest));
         assert.ok(samples.length < 3 * RATE, "it is too long");
         // Or it would click.
         assert.ok(Math.abs(samples.at(-1)!) < 0.01, "it is cut off");

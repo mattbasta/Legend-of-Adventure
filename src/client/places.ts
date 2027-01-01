@@ -38,19 +38,17 @@ export interface Place {
   echo: Echo | null;
   /** The same music everywhere, and what is left of it here. `low` is in hertz. */
   music: { level: number; low: number };
-  bed: Bed;
+  bed: Bed | null;
   nowAndThen: readonly Occasion[];
 }
 
-/** Small, and full of wood. The music and the birds are out in the street. */
+/** Small, and full of wood. The music is out in the street. */
 const INDOORS: Place = {
   echo: { seconds: 0.45, delay: 0.005, low: 3500, level: 1.1 },
   music: { level: 1, low: 500 },
-  bed: { pitch: 180, closeness: 0.7, level: 0.05, sway: 0.7 },
-  nowAndThen: [
-    { sound: "creak", every: [12, 40], distance: [2, 7] },
-    { sound: "bird", every: [15, 45], distance: [18, 22] },
-  ],
+  // Whoever is in there makes the noise.
+  bed: null,
+  nowAndThen: [],
 };
 
 export const PLACES: Record<RegionType, Place> = {
@@ -58,19 +56,10 @@ export const PLACES: Record<RegionType, Place> = {
     echo: null,
     music: { level: 1, low: 20_000 },
     bed: { pitch: 450, closeness: 0.5, level: 0.035, sway: 0.9 },
-    nowAndThen: [
-      { sound: "bird", every: [5, 20], distance: [5, 18] },
-      { sound: "gust", every: [25, 60], distance: [0, 8] },
-    ],
+    nowAndThen: [{ sound: "bird", every: [5, 20], distance: [5, 18] }],
   },
   house: INDOORS,
-  shop: {
-    ...INDOORS,
-    nowAndThen: [
-      ...INDOORS.nowAndThen,
-      { sound: "clink", every: [8, 30], distance: [2, 7] },
-    ],
-  },
+  shop: INDOORS,
   dungeon: {
     echo: { seconds: 1.8, delay: 0.025, low: 2400, level: 0.7 },
     music: { level: 1.4, low: 170 },

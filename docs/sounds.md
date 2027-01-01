@@ -112,15 +112,12 @@ The heartbeat starts out loud, and gets quieter until you are hurt again.
 
 ## Now and then
 
-| Name     | Where                                  | Who hears it | Made of                                 |
-| -------- | -------------------------------------- | ------------ | --------------------------------------- |
-| `bird`   | fields, and outside of houses or shops | ambient      | a few rising chirps and two falling     |
-| `gust`   | fields                                 | ambient      | wind that swells and dies down          |
-| `creak`  | houses and shops                       | ambient      | a floorboard, twice                     |
-| `clink`  | shops                                  | ambient      | two jars that touch                     |
-| `drip`   | dungeons                               | ambient      | a drop into a puddle, going up          |
-| `stones` | dungeons, a way off                    | ambient      | pebbles coming down, with a few thuds   |
-| `moan`   | dungeons, seldom and far off           | ambient      | wind, or not: a hollow "oh" with breath |
+| Name     | Where                        | Who hears it | Made of                                 |
+| -------- | ---------------------------- | ------------ | --------------------------------------- |
+| `bird`   | fields                       | ambient      | a few rising chirps and two falling     |
+| `drip`   | dungeons                     | ambient      | a drop into a puddle, going up          |
+| `stones` | dungeons, a way off          | ambient      | pebbles coming down, with a few thuds   |
+| `moan`   | dungeons, seldom and far off | ambient      | wind, or not: a hollow "oh" with breath |
 
 ## Proposed
 
