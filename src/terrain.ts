@@ -6,22 +6,15 @@ import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import * as pairing from "./terrainGen/pairing.ts";
 import * as perlin from "./terrainGen/perlin.ts";
 import * as rounding from "./terrainGen/rounding.ts";
+import type { Area, Drawing } from "./terrainGen/canvas.ts";
 import { Portal } from "./terrainGen/portal.ts";
 import { FIELD } from "./terrainGen/tilesets.ts";
-import { generateBuildings } from "./terrainGen/buildings.ts";
+import { generateBuildings } from "./terrainGen/buildings/index.ts";
 import { generateTown } from "./terrainGen/towns.ts";
 import { getFeatureTiles } from "./terrainGen/featureTiles.ts";
-import { applyDungeon } from "./terrainGen/dungeons.ts";
+import { generateDungeonRoom } from "./terrainGen/dungeons/index.ts";
 import { logger } from "./logger.ts";
 import { clamp } from "./util.ts";
-
-export const DUNGEON_MIN_SIZE = 3;
-export const DUNGEON_MAX_SIZE = 7;
-export const DUNGEON_STAIRS_DOWN_ODDS = 7; // out of 10
-export const DUNGEON_BOSS_ODDS = 3; // out of 10
-export const DUNGEON_ANGEL_ODDS = 3; // out of 10
-
-export const DUNGEON_STATUE_ODDS = 6; // out of 10
 
 export const getCoordOption = (x: number, y: number, odds: number) =>
   pairing.getCoordInt(x, y) % odds === 0;
@@ -231,6 +224,8 @@ export class Terrain {
   tiles: Uint16Array;
   hitmap: Hitmap;
   portals: Set<Portal> = new Set();
+  /** The parts of the region that were given a name as they were drawn. */
+  areas: Area[] = [];
 
   constructor(region: Region) {
     [this.width, this.height] = regionSizes[region.type];
@@ -268,13 +263,33 @@ export class Terrain {
         r.range(this.height - tiles.height - 1),
       );
     } else if (region.type === RegionType.Dungeon) {
-      applyDungeon(region.parentID, this);
+      generateDungeonRoom(this, region.parentID);
     } else if (
       region.type === RegionType.House ||
       region.type === RegionType.Shop
     ) {
       generateBuildings(this, region.type, region.parentID, region.instance);
     }
+  }
+
+  /**
+   * Takes on what was drawn on a canvas over these tiles: where the walls
+   * are, which follows from the tiles, and what was declared along the way.
+   */
+  adopt(drawing: Drawing) {
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (drawing.isSolid(x, y)) {
+          this.hitmap.set(x, y);
+        } else {
+          this.hitmap.unset(x, y);
+        }
+      }
+    }
+    for (const portal of drawing.portals) {
+      this.portals.add(portal);
+    }
+    this.areas.push(...drawing.areas);
   }
 
   renderDownTilemap() {
