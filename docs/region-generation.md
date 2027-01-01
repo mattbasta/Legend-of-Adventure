@@ -1,13 +1,14 @@
 # Region generation design
 
-How the inside of a building and a dungeon room should be put together, and
-why. The first part of it is built, and "Where it stands" says which. The
-last three sections are the work that is left, in order, and the questions
-that need an answer first.
+How a region is put together, and why. Every region is now drawn this way,
+and "Where it stands" says what that covers and what it does not. The last
+three sections are the work that is left, in order, and the questions that
+need an answer first.
 
-**Fields and towns are set aside.** Most of what is wrong is indoors and
-underground, and those two can be redone without touching the ground above.
-What that leaves is listed at the end.
+**The design was written with fields and towns set aside**, and the sections
+after "Where it stands" still read that way. They are on the canvas now all
+the same, as they were, with what is wrong with a town still wrong. That is
+listed at the end.
 
 Line numbers are those of `master` at `6b13e20`, before any of it was built.
 "How a region gets built today" and "What is wrong with it" describe that
@@ -19,24 +20,35 @@ they do. In **Python** an interior was a single room drawn by hand.
 
 ## Where it stands
 
-Built, and drawing every house, every shop and every dungeon room:
+Every region is drawn on a canvas: fields with their towns and dungeon
+entrances, dungeon rooms, houses and shops.
 
-| What                | Where                                   | Notes                                                       |
-| ------------------- | --------------------------------------- | ----------------------------------------------------------- |
-| The canvas          | `src/terrainGen/canvas.ts`              | `Canvas`, `Drawing`, pieces and nine patches                |
-| What plans share    | `src/terrainGen/plan.ts`                | `Side`, and the `check` that every room can be walked to    |
-| Interior tiles      | `src/terrainGen/buildings/interiors.ts` | the only file with those numbers in it                      |
-| The floor plan      | `src/terrainGen/buildings/floorPlan.ts` | `planFloor` and `floorPlanOf`                               |
-| Houses and shops    | `src/terrainGen/buildings/index.ts`     | `drawFloor` and a function per thing that is drawn          |
-| Dungeon tiles       | `src/terrainGen/dungeons/tiles.ts`      | the only file with those numbers in it                      |
-| The level plan      | `src/terrainGen/dungeons/levelPlan.ts`  | `planLevel`, `getLevelPlan` and a `check` with more rules   |
-| Dungeon rooms       | `src/terrainGen/dungeons/index.ts`      | `drawDungeonRoom` and a table of what each type has in it   |
-| Taking on a drawing | `Terrain.adopt`, `src/terrain.ts`       | the hitmap from the tiles, the portals, and `Terrain.areas` |
+| What             | Where                                   | Notes                                                         |
+| ---------------- | --------------------------------------- | ------------------------------------------------------------- |
+| The canvas       | `src/terrainGen/canvas.ts`              | `Canvas`, `Drawing`, pieces and nine patches                  |
+| What plans share | `src/terrainGen/plan.ts`                | `Side`, and the `check` that every room can be walked to      |
+| Region types     | `KINDS`, `src/terrain.ts`               | size, image, tile table and what draws it, for each           |
+| Field tiles      | `src/terrainGen/fields/tiles.ts`        | roads and every town building; the ground is in `tilesets.ts` |
+| Fields           | `src/terrainGen/fields/index.ts`        | `drawField`: the ground, then a town or a dungeon entrance    |
+| Towns            | `src/terrainGen/fields/towns.ts`        | `drawTown`, and a function per building                       |
+| Interior tiles   | `src/terrainGen/buildings/interiors.ts` | the only file with those numbers in it                        |
+| The floor plan   | `src/terrainGen/buildings/floorPlan.ts` | `planFloor` and `floorPlanOf`                                 |
+| Houses and shops | `src/terrainGen/buildings/index.ts`     | `drawBuilding`, `drawFloor` and a function per thing drawn    |
+| Dungeon tiles    | `src/terrainGen/dungeons/tiles.ts`      | the only file with those numbers in it                        |
+| The level plan   | `src/terrainGen/dungeons/levelPlan.ts`  | `planLevel`, `getLevelPlan` and a `check` with more rules     |
+| Dungeon rooms    | `src/terrainGen/dungeons/index.ts`      | `drawDungeon`, `drawDungeonRoom` and a table of room types    |
+
+`Terrain` makes the canvas, has the region's type draw on it, and takes from
+the drawing its tiles, its portals, its named areas and, worked out from the
+tiles, its hitmap. No generator knows about `Terrain`. The server reads no
+files to generate a region: `resources/tilesets/` is gone, and so are
+`featureTiles.ts`, `Terrain.fillArea` and the hitmap's drawing methods.
 
 What comes out is tile for tile, wall for wall and portal for portal what it
 was. Before each old generator was deleted, a test drew with both and found
-no difference: 7,800 buildings, and 10,187 rooms of 500 dungeon levels, whose
-plans were compared as well.
+no difference: 7,800 buildings; 10,187 rooms of 500 dungeon levels, whose
+plans were compared as well; and 300 plain fields, 3,000 towns and 2,000
+dungeon entrances.
 
 Where what was built differs from the sketches further down:
 
@@ -61,9 +73,31 @@ Where what was built differs from the sketches further down:
 - **A place in a level that no passage was dug to is still a region**, and
   is drawn as a room with no way in. The plan does not list it as a room.
 - **`Drawing` is what the sketches call `Drawn`**, and has no hitmap of its
-  own: `Terrain.adopt` works it out.
+  own: `Terrain` works it out.
+- **A canvas can be told that a cell is a wall whatever its tile**, with
+  `block`, and told otherwise with `unblock`. Outdoors needs it twice: for
+  the grass between the headstones that stand in a row, and for the old
+  fault below.
+- **The table of region types hands `draw` the region**, so tests still fake
+  one, and the 52 of a building is still written out.
+- **A town is not planned before it is drawn.** `drawTown` is the old spiral,
+  drawing as it goes. Each building is a labelled child of the field, so
+  `Terrain.areas` says where every house, shop and door is.
 
-Items 2 to 5 are done. Not built: item 1, and items 6 onwards.
+Items 2 to 5, 7 and the drawing half of 16 are done. Not built: item 1,
+item 6 and items 8 onwards.
+
+What was found in towns and kept, so that nothing changed:
+
+- **A road is sometimes laid over part of a building.** In 600 towns it
+  happened to 42 buildings, one each in 42 towns. No two buildings
+  overlapped.
+- **A road laid over a wall leaves the wall.** Roads never touched the
+  hitmap, so that part of the building looks like road and cannot be walked
+  on: 282 cells in those 600 towns. `road` in `towns.ts` keeps it, in a few
+  lines that can go.
+- **A town can have up to three buildings more than its limit**: each side
+  of the ring that is being built when the limit is reached gets one yet.
 
 ## How a region gets built today
 
@@ -824,26 +858,30 @@ In order. S is a few hours, M is one session, L is more than one.
 
 ## Left for later
 
-Fields and towns keep working as they are throughout, and are item 16. What
-is wrong there, for when it is picked up:
+Fields and towns are drawn on the canvas, as they were. What is still wrong
+there, for the rest of item 16:
 
-- **The town spiral** (`towns.ts:87`) is hard to read and draws as it goes.
-  On the canvas a building is a piece on a plot, and a plot is a labelled
-  child.
-- **A building's instance is a count of portals.** `:I` in a `.portals` file
-  becomes the number of portals the terrain has so far
-  (`featureTiles.ts:56`). A town should number its plots.
-- **Town buildings need their own hitmap.** A roof is one picture cut into
-  tiles and you can walk behind part of it, so a piece has to be able to
-  carry which of its cells are solid.
+- **The town spiral** (`fields/towns.ts`) is hard to read and draws as it
+  goes. It wants planning first, as a floor and a level are, with a `check`
+  that no two plots overlap and no road crosses one. The second fails today
+  in about one town in fourteen.
 - **A field and its town share dice.** The population of a field is seeded
-  exactly like its town (`regions.ts:341`, `towns.ts:53`).
+  exactly like its town (`regions.ts:341`).
 - **A town's people start anywhere** in a field 100 tiles wide.
-- **`TOWN_MAX_EDGE` is 190** (`towns.ts:14`) in a field that is 100 wide, so
-  it never applies.
+- **`TOWN_MAX_EDGE` is 190** in a field that is 100 wide, so it never
+  applies.
+- **`perlin.ts`, `rounding.ts` and `tilesets.ts` are only for fields** and
+  belong in `src/terrainGen/fields/`. They were left where they are because
+  another branch was changing `tilesets.ts`.
+
+Two things this list used to say are no longer so. A town numbers its doors
+itself, and no longer counts portals. And town buildings did not need a
+hitmap of their own: every tile of theirs is a wall wherever it is drawn, or
+is not, but for the grass between the headstones.
 
 Deliberately left alone:
 
-- **Noise and rounding**, which were just reworked.
+- **Noise and rounding**, which were just reworked. They still work the
+  ground out on their own, and `fields/index.ts` sets it on the canvas.
 - **Region ids as strings.** They work, and nothing here needs them typed.
 - **The ether**, which has its own item.
