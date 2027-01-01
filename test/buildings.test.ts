@@ -3,11 +3,15 @@ import * as assert from "assert";
 
 import { MT } from "../src/rng.ts";
 import { Terrain } from "../src/terrain.ts";
-import { drawFloor, ROOM_PITCH } from "../src/terrainGen/buildings.ts";
+import { drawFloor, ROOM_PITCH } from "../src/terrainGen/buildings/index.ts";
 import { type Area, Drawing } from "../src/terrainGen/canvas.ts";
 import { RegionType, WorldType } from "../src/terrainGen/constants.ts";
-import { floorPlanOf, GRID, RoomType } from "../src/terrainGen/floorPlan.ts";
-import { INTERIORS } from "../src/terrainGen/tiles/interiors.ts";
+import {
+  floorPlanOf,
+  GRID,
+  RoomType,
+} from "../src/terrainGen/buildings/floorPlan.ts";
+import { INTERIORS } from "../src/terrainGen/buildings/interiors.ts";
 import { Region } from "../src/regions.ts";
 
 const SIZE = 52;

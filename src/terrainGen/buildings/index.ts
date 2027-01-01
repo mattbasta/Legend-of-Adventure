@@ -5,11 +5,11 @@
 // draws rooms, a room draws its walls and hands on its floor, and the floor
 // gets a carpet. None of them knows where in the building it is.
 
-import * as rng from "../rng.ts";
-import * as pairing from "./pairing.ts";
-import type { Terrain } from "../terrain.ts";
-import { Drawing, type Canvas } from "./canvas.ts";
-import { RegionType } from "./constants.ts";
+import * as rng from "../../rng.ts";
+import * as pairing from "../pairing.ts";
+import type { Terrain } from "../../terrain.ts";
+import { Drawing, type Canvas } from "../canvas.ts";
+import { RegionType } from "../constants.ts";
 import {
   planFloor,
   RoomType,
@@ -17,7 +17,7 @@ import {
   type FloorPlan,
   type Room,
 } from "./floorPlan.ts";
-import { INTERIORS as T } from "./tiles/interiors.ts";
+import { INTERIORS as T } from "./interiors.ts";
 
 /** A room is this many tiles each way, walls included. */
 export const ROOM_SIZE = 15;

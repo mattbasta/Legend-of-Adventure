@@ -21,13 +21,13 @@ they do. In **Python** an interior was a single room drawn by hand.
 
 Built, and drawing every house and shop:
 
-| What                | Where                               | Notes                                                       |
-| ------------------- | ----------------------------------- | ----------------------------------------------------------- |
-| The canvas          | `src/terrainGen/canvas.ts`          | `Canvas`, `Drawing`, pieces and nine patches                |
-| Interior tiles      | `src/terrainGen/tiles/interiors.ts` | the only file with those numbers in it                      |
-| The floor plan      | `src/terrainGen/floorPlan.ts`       | `planFloor`, `floorPlanOf` and `check`                      |
-| Houses and shops    | `src/terrainGen/buildings.ts`       | `drawFloor` and a function per thing that is drawn          |
-| Taking on a drawing | `Terrain.adopt`, `src/terrain.ts`   | the hitmap from the tiles, the portals, and `Terrain.areas` |
+| What                | Where                                   | Notes                                                       |
+| ------------------- | --------------------------------------- | ----------------------------------------------------------- |
+| The canvas          | `src/terrainGen/canvas.ts`              | `Canvas`, `Drawing`, pieces and nine patches                |
+| Interior tiles      | `src/terrainGen/buildings/interiors.ts` | the only file with those numbers in it                      |
+| The floor plan      | `src/terrainGen/buildings/floorPlan.ts` | `planFloor`, `floorPlanOf` and `check`                      |
+| Houses and shops    | `src/terrainGen/buildings/index.ts`     | `drawFloor` and a function per thing that is drawn          |
+| Taking on a drawing | `Terrain.adopt`, `src/terrain.ts`       | the hitmap from the tiles, the portals, and `Terrain.areas` |
 
 The buildings that come out are tile for tile, wall for wall and portal for
 portal what they were. Before the old generator was deleted, a test drew
@@ -277,10 +277,11 @@ interface Drawn {
 ### Tiles by name
 
 One file per tileset names every tile, patch and piece the generator uses,
-and nothing else may hold a tile number:
+and nothing else may hold a tile number. It lives in the folder of the
+generator that draws with it:
 
 ```ts
-// src/terrainGen/tiles/interiors.ts
+// src/terrainGen/buildings/interiors.ts
 export const INTERIORS = {
   image: "tileset_interiors",
   floor: 1,

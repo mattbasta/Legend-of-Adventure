@@ -9,7 +9,7 @@ import * as rounding from "./terrainGen/rounding.ts";
 import type { Area, Drawing } from "./terrainGen/canvas.ts";
 import { Portal } from "./terrainGen/portal.ts";
 import { FIELD } from "./terrainGen/tilesets.ts";
-import { generateBuildings } from "./terrainGen/buildings.ts";
+import { generateBuildings } from "./terrainGen/buildings/index.ts";
 import { generateTown } from "./terrainGen/towns.ts";
 import { getFeatureTiles } from "./terrainGen/featureTiles.ts";
 import { applyDungeon } from "./terrainGen/dungeons.ts";

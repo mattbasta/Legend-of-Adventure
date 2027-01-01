@@ -2,8 +2,8 @@
 // before anything is drawn, and is plain data, so that it can be checked and
 // asked about. docs/region-generation.md has the design.
 
-import type { RNG } from "../rng.ts";
-import { RegionType } from "./constants.ts";
+import type { RNG } from "../../rng.ts";
+import { RegionType } from "../constants.ts";
 
 export const RoomType = {
   Lobby: "lobby",

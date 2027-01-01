@@ -14,7 +14,7 @@ import {
   planFloor,
   RoomType,
   Side,
-} from "../src/terrainGen/floorPlan.ts";
+} from "../src/terrainGen/buildings/floorPlan.ts";
 
 const INSTANCES = [...Array(12).keys()];
 const TOWNS = ["0:0", "3:0", "0:3", "-3:5", "12:-7"];

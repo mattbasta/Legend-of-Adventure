@@ -23,7 +23,7 @@ import {
 } from "./terrain.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 import { isInDungeon } from "./terrainGen/dungeons.ts";
-import { INTERIORS } from "./terrainGen/tiles/interiors.ts";
+import { INTERIORS } from "./terrainGen/buildings/interiors.ts";
 import { EntityType } from "./types.ts";
 import { logger } from "./logger.ts";
 
