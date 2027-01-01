@@ -7,8 +7,7 @@
 
 import * as rng from "../../rng.ts";
 import * as pairing from "../pairing.ts";
-import type { Terrain } from "../../terrain.ts";
-import { Drawing, type Canvas } from "../canvas.ts";
+import type { Canvas } from "../canvas.ts";
 import { RegionType } from "../constants.ts";
 import {
   planFloor,
@@ -59,8 +58,9 @@ interface RoomParts {
 
 const coin = (r: rng.RNG) => r.uniform() > 0.5;
 
-export function generateBuildings(
-  terrain: Terrain,
+/** Draws a house or a shop. The canvas is the whole of its region. */
+export function drawBuilding(
+  canvas: Canvas,
   type: RegionType,
   parent: string,
   instance: number | null,
@@ -68,10 +68,7 @@ export function generateBuildings(
   // Every door in a town has its own instance, and so its own floor plan.
   const name = parent + "." + type + (instance != null ? `:${instance}` : "");
   const r = new rng.MT(pairing.getNameInt(name));
-
-  const drawing = new Drawing(terrain.width, terrain.height, T, terrain.tiles);
-  drawFloor(drawing.canvas, planFloor(type, r), r);
-  terrain.adopt(drawing);
+  drawFloor(canvas, planFloor(type, r), r);
 }
 
 /** Draws every room of a floor and the ways between them. */

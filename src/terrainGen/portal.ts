@@ -28,18 +28,6 @@ export class Portal {
     this.destY = destY;
   }
 
-  offset(x: number, y: number) {
-    return new Portal(
-      x + this.x,
-      y + this.y,
-      this.width,
-      this.height,
-      this.target,
-      this.destX,
-      this.destY,
-    );
-  }
-
   collidingWithEntity({ x, y, width, height }: Body) {
     return (
       x + width >= this.x &&

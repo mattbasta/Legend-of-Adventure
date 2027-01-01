@@ -6,8 +6,7 @@
 // room it leads to draws the rest.
 
 import * as rng from "../../rng.ts";
-import type { Terrain } from "../../terrain.ts";
-import { Drawing, type Canvas } from "../canvas.ts";
+import type { Canvas } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import { Side } from "../plan.ts";
 import {
@@ -45,21 +44,27 @@ type RoomToDraw = Pick<LevelRoom, "type" | "passages">;
  */
 const SEALED: RoomToDraw = { type: DungeonRoomType.Room, passages: [] };
 
-export function generateDungeonRoom(terrain: Terrain, parent: string) {
+/**
+ * Draws the room at these coordinates of the level that `parent` leads down
+ * to. The canvas is the whole of its region.
+ */
+export function drawDungeon(
+  canvas: Canvas,
+  parent: string,
+  x: number,
+  y: number,
+) {
   const plan = getLevelPlan(parent);
-  if (!isInLevel(plan, terrain.x, terrain.y)) {
+  if (!isInLevel(plan, x, y)) {
     return;
   }
-  const room = roomAt(plan, terrain.x, terrain.y) ?? SEALED;
+  const room = roomAt(plan, x, y) ?? SEALED;
 
   // Seeded by where the room is and not by which dungeon it is in, so the
   // same room of every dungeon cracks alike. That goes when each room gets
   // dice of its own.
-  const r = new rng.MT(pairing.getCoordInt(terrain.x, terrain.y));
-
-  const drawing = new Drawing(terrain.width, terrain.height, T, terrain.tiles);
-  drawDungeonRoom(drawing.canvas, room, r);
-  terrain.adopt(drawing);
+  const r = new rng.MT(pairing.getCoordInt(x, y));
+  drawDungeonRoom(canvas, room, r);
 }
 
 /** Draws a room and what is in it. The canvas is the whole of its region. */

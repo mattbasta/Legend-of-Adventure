@@ -2,8 +2,7 @@
 // docs/region-generation.md has the design.
 
 import * as rng from "../../rng.ts";
-import type { Terrain } from "../../terrain.ts";
-import { Drawing, type Canvas } from "../canvas.ts";
+import type { Canvas } from "../canvas.ts";
 import * as pairing from "../pairing.ts";
 import * as perlin from "../perlin.ts";
 import * as rounding from "../rounding.ts";
@@ -21,12 +20,6 @@ const BELOW_THE_STAIRS = { x: 14, y: 14 };
 export interface OnTheField {
   town: boolean;
   dungeonEntrance: boolean;
-}
-
-export function generateField(terrain: Terrain, what: OnTheField) {
-  const drawing = new Drawing(terrain.width, terrain.height, T, terrain.tiles);
-  drawField(drawing.canvas, terrain.x, terrain.y, what);
-  terrain.adopt(drawing);
 }
 
 /** Draws the field at these coordinates. The canvas is the whole of it. */
