@@ -4,16 +4,11 @@ import * as rng from "./rng.ts";
 import { RegionType, WorldType } from "./terrainGen/constants.ts";
 
 import * as pairing from "./terrainGen/pairing.ts";
-import * as perlin from "./terrainGen/perlin.ts";
-import * as rounding from "./terrainGen/rounding.ts";
 import type { Area, Drawing } from "./terrainGen/canvas.ts";
 import { Portal } from "./terrainGen/portal.ts";
-import { FIELD } from "./terrainGen/tilesets.ts";
 import { generateBuildings } from "./terrainGen/buildings/index.ts";
-import { generateTown } from "./terrainGen/towns.ts";
-import { getFeatureTiles } from "./terrainGen/featureTiles.ts";
+import { generateField } from "./terrainGen/fields/index.ts";
 import { generateDungeonRoom } from "./terrainGen/dungeons/index.ts";
-import { logger } from "./logger.ts";
 import { clamp } from "./util.ts";
 
 export const getCoordOption = (x: number, y: number, odds: number) =>
@@ -238,37 +233,20 @@ export class Terrain {
 
     this.portals = new Set();
 
-    if (region.type === RegionType.Field) {
-      const ng = new perlin.NoiseGenerator(125);
-      ng.fillGrid(
-        this.x * this.width,
-        this.y * this.height,
-        this.tiles,
-        this.width,
-        this.height,
-      );
-
-      rounding.round(this, FIELD);
-    }
-
-    if (region.isTown()) {
-      generateTown(this);
-    } else if (region.isDungeonEntrance()) {
-      logger.debug({ x: this.x, y: this.y }, "applying dungeon entrance");
-      const r = new rng.MT(pairing.getCoordInt(this.x, this.y));
-      const tiles = getFeatureTiles("dungeon_portal");
-      tiles.apply(
-        this,
-        r.range(this.width - tiles.width - 1),
-        r.range(this.height - tiles.height - 1),
-      );
-    } else if (region.type === RegionType.Dungeon) {
-      generateDungeonRoom(this, region.parentID);
-    } else if (
-      region.type === RegionType.House ||
-      region.type === RegionType.Shop
-    ) {
-      generateBuildings(this, region.type, region.parentID, region.instance);
+    switch (region.type) {
+      case RegionType.Field:
+        generateField(this, {
+          town: region.isTown(),
+          dungeonEntrance: region.isDungeonEntrance(),
+        });
+        break;
+      case RegionType.Dungeon:
+        generateDungeonRoom(this, region.parentID);
+        break;
+      case RegionType.House:
+      case RegionType.Shop:
+        generateBuildings(this, region.type, region.parentID, region.instance);
+        break;
     }
   }
 

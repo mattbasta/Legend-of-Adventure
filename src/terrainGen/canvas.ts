@@ -146,6 +146,8 @@ export class Drawing {
 
   /** The cells nothing may be put on, whatever their tile. */
   readonly reserved: Uint8Array;
+  /** The cells that are a wall, whatever their tile. */
+  readonly blocked: Uint8Array;
   readonly walkable: ReadonlySet<Tile>;
 
   constructor(
@@ -161,13 +163,15 @@ export class Drawing {
     this.height = height;
     this.tiles = tiles;
     this.reserved = new Uint8Array(width * height);
+    this.blocked = new Uint8Array(width * height);
     this.walkable = new Set(table.walkable);
     this.canvas = new Canvas(this, 0, 0, width, height);
   }
 
   /** Whether there is a wall here, x and y being the region's own. */
   isSolid(x: number, y: number): boolean {
-    return !this.walkable.has(this.tiles[y * this.width + x]!);
+    const index = y * this.width + x;
+    return this.blocked[index] === 1 || !this.walkable.has(this.tiles[index]!);
   }
 }
 
@@ -316,11 +320,16 @@ export class Canvas {
     return this.inset(insets, label);
   }
 
-  /** Whether something could be put here: walkable, and not spoken for. */
-  isFree(x: number, y: number): boolean {
+  /** Whether there is a wall here. */
+  isSolid(x: number, y: number): boolean {
     const index = this.#index(x, y);
-    const { walkable, tiles, reserved } = this.#drawing;
-    return walkable.has(tiles[index]!) && !reserved[index];
+    const { width } = this.#drawing;
+    return this.#drawing.isSolid(index % width, Math.floor(index / width));
+  }
+
+  /** Whether something could be put here: no wall, and not spoken for. */
+  isFree(x: number, y: number): boolean {
+    return !this.isSolid(x, y) && !this.#drawing.reserved[this.#index(x, y)];
   }
 
   /** Every free cell, row after row. */
@@ -338,11 +347,20 @@ export class Canvas {
 
   /** Nothing may be put on this canvas: it is the way through a door, say. */
   reserve(): void {
-    for (let y = 0; y < this.height; y++) {
-      for (let x = 0; x < this.width; x++) {
-        this.#drawing.reserved[this.#index(x, y)] = 1;
-      }
-    }
+    this.#mark(this.#drawing.reserved, 1);
+  }
+
+  /**
+   * All of this canvas is a wall, whatever is drawn on it now or later: the
+   * grass between two headstones, which nobody can squeeze through.
+   */
+  block(): void {
+    this.#mark(this.#drawing.blocked, 1);
+  }
+
+  /** Where the walls are on this canvas is up to its tiles again. */
+  unblock(): void {
+    this.#mark(this.#drawing.blocked, 0);
   }
 
   /**
@@ -362,6 +380,14 @@ export class Canvas {
         arriveAt.y,
       ),
     );
+  }
+
+  #mark(cells: Uint8Array, as: 0 | 1): void {
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        cells[this.#index(x, y)] = as;
+      }
+    }
   }
 
   #index(x: number, y: number): number {

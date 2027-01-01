@@ -1,7 +1,11 @@
-import * as rng from "../rng.ts";
-import { Terrain } from "../terrain.ts";
-import * as featureTiles from "./featureTiles.ts";
-import * as pairing from "./pairing.ts";
+// The generator for towns as it was before it was drawn on a canvas, kept
+// word for word so that test/legacyFields.test.ts can compare the two. Both
+// go once they have been seen to agree.
+
+import * as rng from "../../src/rng.ts";
+import { Terrain } from "../../src/terrain.ts";
+import * as featureTiles from "./legacyFeatureTiles.ts";
+import * as pairing from "../../src/terrainGen/pairing.ts";
 
 const roadWidth = 4;
 const roadMaterial = 81;

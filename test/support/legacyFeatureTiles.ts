@@ -1,7 +1,11 @@
+// The reader of the town feature files as it was before towns were drawn on
+// a canvas, kept word for word for test/legacyFields.test.ts. The files it
+// reads are kept beside it.
+
 import * as fs from "fs";
 import * as path from "path";
-import { Hitmap, Terrain } from "../terrain.ts";
-import { Portal } from "./portal.ts";
+import { Hitmap, Terrain } from "../../src/terrain.ts";
+import { Portal } from "../../src/terrainGen/portal.ts";
 
 export class FeatureTiles {
   name: string;
@@ -66,7 +70,7 @@ export class FeatureTiles {
 
 const cache: Record<string, FeatureTiles> = {};
 
-const prefix = path.join(import.meta.dirname, "../../resources/tilesets");
+const prefix = path.join(import.meta.dirname, "./legacyTilesets");
 
 export function getFeatureTiles(name: string) {
   if (name in cache) {

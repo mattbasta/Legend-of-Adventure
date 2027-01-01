@@ -264,6 +264,29 @@ describe("a drawing", () => {
     ]);
   });
 
+  it("has a wall where a canvas was blocked, whatever is drawn there", () => {
+    const solid = (drawing: Drawing) =>
+      [0, 1, 2].map((x) => drawing.isSolid(x, 0));
+    const drawing = drawn(3, 1, (canvas) => {
+      canvas.fill(1);
+      const middle = canvas.child(1, 0, 1, 1);
+      assert.strictEqual(middle.isSolid(0, 0), false);
+      middle.block();
+      assert.strictEqual(middle.isSolid(0, 0), true);
+      assert.strictEqual(canvas.isFree(1, 0), false);
+      // Drawing over it does not open it again.
+      canvas.fill(2);
+    });
+    assert.deepStrictEqual(solid(drawing), [false, true, false]);
+
+    drawing.canvas.child(0, 0, 2, 1).unblock();
+    assert.deepStrictEqual(solid(drawing), [false, false, false]);
+    // Unblocking leaves a wall that is a wall by its tile.
+    drawing.canvas.set(0, 0, 9);
+    drawing.canvas.unblock();
+    assert.deepStrictEqual(solid(drawing), [true, false, false]);
+  });
+
   it("can be made over tiles that are already there", () => {
     const tiles = new Uint16Array(6);
     const drawing = new Drawing(3, 2, TABLE, tiles);

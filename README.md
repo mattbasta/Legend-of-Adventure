@@ -67,17 +67,16 @@ into chat to find out your own EID, which changes whenever you reconnect.
 
 ## Layout
 
-| Path                  | What                                                  |
-| --------------------- | ----------------------------------------------------- |
-| `index.ts`            | entry point                                           |
-| `src/server/`         | HTTP and WebSocket server, development client bundler |
-| `src/`                | players, regions, items and the wire protocol         |
-| `src/terrainGen/`     | world generation                                      |
-| `src/entities/`       | entities and NPC behavior                             |
-| `src/client/`         | browser client, bundled to `www/`                     |
-| `www/`                | static files: page, styles, images, sounds and music  |
-| `test/`               | tests, terrain snapshots and a manual smoke checklist |
-| `resources/tilesets/` | tileset data used by world generation                 |
+| Path              | What                                                  |
+| ----------------- | ----------------------------------------------------- |
+| `index.ts`        | entry point                                           |
+| `src/server/`     | HTTP and WebSocket server, development client bundler |
+| `src/`            | players, regions, items and the wire protocol         |
+| `src/terrainGen/` | world generation                                      |
+| `src/entities/`   | entities and NPC behavior                             |
+| `src/client/`     | browser client, bundled to `www/`                     |
+| `www/`            | static files: page, styles, images, sounds and music  |
+| `test/`           | tests, terrain snapshots and a manual smoke checklist |
 
 ## Status
 
