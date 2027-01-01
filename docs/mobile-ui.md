@@ -109,8 +109,8 @@ Labels and counts are Pixelify Sans at 22 CSS pixels, which is sharp at
 densities 1, 1.5, 2 and 3. Chat is Pixel Operator at 24, which is sharp at
 density 2 but not at 3, where 21⅓ or 32 would be.
 
-In Pixelify Sans **a 2 is hard to tell from an 8**. The labels keep that font, and
-its 2 is to get a flat bottom. The boards still show the 2 as it is today.
+In Pixelify Sans a 2 was hard to tell from an 8, so the copy in `www/fonts/` has
+one with a flat bottom. The boards still show the old one.
 
 ## What was decided
 
@@ -118,7 +118,7 @@ By the owner, on 2027-01-01:
 
 1. **The floating stick**, with a smaller base that the knob reaches past.
 2. **Tapping a slot uses the item right away**, like the keys 1 to 5.
-3. **One font for labels.** The 2 is to be changed, not the font of the counts.
+3. **One font for labels.** The 2 was changed, not the font of the counts.
 4. **The log fades**, on the desktop as well, as [above](#the-chat-log).
 5. **Spectators get the settings and the chat button**, without a text field.
 6. **The desktop gets the same settings**, without "Walk with" where there are no

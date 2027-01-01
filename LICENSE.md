@@ -42,7 +42,8 @@ copyrights of game assets.
 # Fonts
 
 The fonts in `www/fonts/` are not covered by the license above. Both were
-converted to WOFF2 and are otherwise unchanged.
+converted to WOFF2. Nothing else was changed but the 2 of Pixelify Sans, whose
+bottom is flat here, so that it does not look like an 8.
 
 - **Pixelify Sans** (`PixelifySans.woff2`): Copyright 2021 The Pixelify Sans
   Project Authors (https://github.com/eifetx/Pixelify-Sans). Designed by Stefie
