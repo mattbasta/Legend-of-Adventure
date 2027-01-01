@@ -51,6 +51,7 @@ const GROUPS: ReadonlyArray<readonly [title: string, SettingName[]]> = [
     "Pitch",
     ["pitch", "slide", "jump", "jumpAt", "wobble", "wobbleRate", "width"],
   ],
+  ["Voice", ["mouth", "vowel", "vowelSlide", "throat"]],
   ["Tone", ["low", "lowSlide", "resonance", "high", "grit"]],
 ];
 
@@ -196,9 +197,10 @@ async function upload(file: File) {
 
 // ----- what there is to see -----------------------------------------------
 
-function format(value: number, { unit, step: size }: Setting) {
+function format(value: number, { unit, step: size, names }: Setting) {
   const decimals = Math.min(String(size).split(".")[1]?.length ?? 0, 3);
-  return `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`;
+  const suffix = names?.[Math.round(value)] ?? unit;
+  return `${value.toFixed(decimals)}${suffix ? ` ${suffix}` : ""}`;
 }
 
 function slider(
@@ -256,6 +258,10 @@ function isIdle(layer: Layer, name: SettingName) {
       return settingOf(layer, "wobble") === 0;
     case "width":
       return layer.wave !== "square";
+    case "vowel":
+    case "vowelSlide":
+    case "throat":
+      return settingOf(layer, "mouth") === 0;
     default:
       return false;
   }

@@ -17,6 +17,7 @@ import {
   type Patch,
   parsePatch,
   parsePatches,
+  settingOf,
   type Tweak,
   TWEAK_NAMES,
 } from "../src/client/synth/patch.ts";
@@ -41,6 +42,17 @@ function pitchOf(samples: Float32Array) {
     if (samples[i - 1]! < 0 && samples[i]! >= 0) rises++;
   }
   return (rises * RATE) / samples.length;
+}
+
+/** How much of a wave of this pitch there is in a sound. */
+function strength(samples: Float32Array, hertz: number) {
+  let [re, im] = [0, 0];
+  samples.forEach((sample, i) => {
+    const turn = (2 * Math.PI * hertz * i) / RATE;
+    re += sample * Math.cos(turn);
+    im += sample * Math.sin(turn);
+  });
+  return (2 * Math.hypot(re, im)) / samples.length;
 }
 
 const isAbout = (actual: number, expected: number, within = 0.05) =>
@@ -121,6 +133,48 @@ describe("render", () => {
     isAbout(loud({ pitch: 4000, high: 100 }), 0.5);
   });
 
+  describe("with a mouth", () => {
+    const VOICE: Layer = { wave: "saw", pitch: 100, hold: 0.9, decay: 0.1 };
+    const speak = (layer: Omit<Layer, "wave">, tweak: Tweak = {}) =>
+      render({ layers: [{ ...VOICE, mouth: 1, ...layer }] }, tweak, RATE);
+    /**
+     * Where the second resonance is: above 1 near that of "oo", below 1 near that
+     * of "ee", and 1 without a mouth.
+     */
+    const ooToEe = (samples: Float32Array, size = 1) =>
+      (strength(samples, 900 * size) * 900) /
+      (strength(samples, 2300 * size) * 2300);
+    const from = (samples: Float32Array, seconds: number) =>
+      samples.slice(seconds * RATE, (seconds + 0.1) * RATE);
+
+    it("says the vowel that it is told to", () => {
+      isAbout(ooToEe(from(speak({ mouth: 0 }), 0.3)), 1);
+      assert.ok(ooToEe(from(speak({ vowel: 0 }), 0.3)) > 1.4);
+      assert.ok(ooToEe(from(speak({ vowel: 4 }), 0.3)) < 0.6);
+    });
+
+    it("goes from one vowel to another", () => {
+      const samples = speak({ vowel: 0, vowelSlide: 4 });
+      assert.ok(ooToEe(from(samples, 0)) > 1.4);
+      assert.ok(ooToEe(from(samples, 0.9)) < 0.6);
+    });
+
+    it("sounds bigger with a longer throat, at the same pitch", () => {
+      const samples = from(speak({ vowel: 4, throat: 2, pitch: 50 }), 0.3);
+      assert.ok(ooToEe(samples, 0.5) < 0.6);
+      assert.ok(strength(samples, 50) > strength(samples, 70) * 5);
+      const small = from(speak({ vowel: 0 }, { bright: 1 }), 0.3);
+      assert.ok(ooToEe(small, 2) > 1.4);
+    });
+
+    it("can be half open, and is not there at first", () => {
+      const loud = (mouth: number) =>
+        strength(from(speak({ mouth, vowel: 0 }), 0.3), 2300);
+      assert.ok(loud(0) > loud(0.5) && loud(0.5) > loud(1));
+      assert.equal(settingOf(VOICE, "mouth"), 0);
+    });
+  });
+
   it("goes by a tweak", () => {
     const sound = { pitch: 500, hold: 0.4, decay: 0.1, level: 0.4 };
     const samples = make(sound, { pitch: 12, length: 0.5, level: -6 });
@@ -143,6 +197,9 @@ describe("render", () => {
       resonance: 0.95,
       wobble: 12,
       wobbleRate: 60,
+      mouth: 1,
+      vowelSlide: 4,
+      throat: 0.4,
     };
     const patch = { layers: Array.from({ length: MAX_LAYERS }, () => layer) };
     const samples = render(patch, { pitch: 12, bright: 2, level: 12 }, RATE);
