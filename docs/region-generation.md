@@ -1,18 +1,57 @@
 # Region generation design
 
 How the inside of a building and a dungeon room should be put together, and
-why. **This is a proposal.** Nothing here is built yet; the last three
-sections are the work, in order, and the questions that need an answer first.
+why. The first part of it is built, and "Where it stands" says which. The
+last three sections are the work that is left, in order, and the questions
+that need an answer first.
 
 **Fields and towns are set aside.** Most of what is wrong is indoors and
 underground, and those two can be redone without touching the ground above.
 What that leaves is listed at the end.
 
-Line numbers are those of `master` at `6b13e20`.
+Line numbers are those of `master` at `6b13e20`, before any of it was built.
+"How a region gets built today" and "What is wrong with it" describe that
+commit, and are kept as the reason for the rest.
 
 The interiors and dungeons came from the **Go** version (`terrain/` on the
 `golang` branch) and were ported line for line, which is why they read the way
 they do. In **Python** an interior was a single room drawn by hand.
+
+## Where it stands
+
+Built, and drawing every house and shop:
+
+| What                | Where                               | Notes                                                       |
+| ------------------- | ----------------------------------- | ----------------------------------------------------------- |
+| The canvas          | `src/terrainGen/canvas.ts`          | `Canvas`, `Drawing`, pieces and nine patches                |
+| Interior tiles      | `src/terrainGen/tiles/interiors.ts` | the only file with those numbers in it                      |
+| The floor plan      | `src/terrainGen/floorPlan.ts`       | `planFloor`, `floorPlanOf` and `check`                      |
+| Houses and shops    | `src/terrainGen/buildings.ts`       | `drawFloor` and a function per thing that is drawn          |
+| Taking on a drawing | `Terrain.adopt`, `src/terrain.ts`   | the hitmap from the tiles, the portals, and `Terrain.areas` |
+
+The buildings that come out are tile for tile, wall for wall and portal for
+portal what they were. Before the old generator was deleted, a test drew
+7,800 buildings with both and found no difference.
+
+Where what was built differs from the sketches further down:
+
+- **A room has a `column` and a `row`** in the plan, and not a place in
+  tiles. Where that is on the region is for `drawFloor` to say.
+- **`check` returns its problems as sentences.**
+- **`canvas.portal` takes today's string** (`".."`) and where to arrive.
+  Typed targets are item 8.
+- **There is no `canvas.spawn` yet.** Chests and pots are still found by
+  their tiles, which `regions.ts` now knows by name. That is item 6.
+- **The dice are one stream, thrown in the old order.** So `drawFloor`
+  furnishes rooms in a second pass, `storage` throws chests at the whole
+  room the way it always did, and `STORAGE_ROOM_CLEAR_COLUMN` is still
+  there. All three go with item 9.
+- **`Drawing` is what the sketches call `Drawn`**, and has no hitmap of its
+  own: `Terrain.adopt` works it out.
+
+Not built: dungeon rooms on the canvas and their tile table (the rest of
+items 2 and 3), `check` for dungeon levels (the rest of item 4), and items 1
+and 6 onwards.
 
 ## How a region gets built today
 
