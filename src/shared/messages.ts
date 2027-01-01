@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { EntityType } from "./entityType.ts";
+import { RegionType } from "./regionType.ts";
 import { WORLD_SOUNDS } from "./worldSounds.ts";
 
 /**
@@ -84,6 +85,8 @@ const levelData = z.object({
   h: z.number(),
   /** Whether walking off the edge leads to the region next door. */
   can_slide: z.boolean(),
+  /** What kind of place it is, which decides what it sounds like. */
+  kind: z.enum(RegionType),
   tileset: z.string(),
   /** Tiles, by row and then by column, as is the hitmap. */
   level: z.array(z.array(z.number())),

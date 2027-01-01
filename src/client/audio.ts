@@ -1,5 +1,10 @@
-/** A sound that is playing. */
-export interface Voice {
+import { CLEAR, type Hearing } from "./hearing.ts";
+import { type Channel, Mixer } from "./mixer.ts";
+import { HERE } from "./mixing.ts";
+import type { Place } from "./places.ts";
+
+/** A loop that is playing. */
+export interface Loop {
   source: AudioBufferSourceNode;
   gain: GainNode;
 }
@@ -36,26 +41,56 @@ export function toBuffer(samples: Float32Array<ArrayBuffer>): AudioBuffer {
   return buffer;
 }
 
-let context: AudioContext | null = null;
-/** What everything goes through on its way out. */
-let master: GainNode | null = null;
-let muted = false;
+/** The same sound from its end to its beginning. */
+export const reversed = (buffer: AudioBuffer): AudioBuffer =>
+  toBuffer(buffer.getChannelData(0).slice().reverse());
+
+interface Output {
+  context: AudioContext;
+  mixer: Mixer;
+}
+let output: Output | null = null;
+
+// What it is to be like once there is one.
+let isMuted = false;
+let place: Place | null = null;
+let hearing: Hearing = CLEAR;
 
 /** Allows sound, which only works while a press or a click is being handled. */
 export async function allowSound(): Promise<void> {
-  if (!context) {
-    context = new AudioContext();
-    master = context.createGain();
-    master.gain.value = muted ? 0 : 1;
-    master.connect(context.destination);
+  if (!output) {
+    const context = new AudioContext();
+    const mixer = new Mixer(context, isMuted);
+    mixer.setPlace(place);
+    mixer.setHearing(hearing);
+    output = { context, mixer };
   }
-  await context.resume();
+  await output.context.resume();
 }
 
-export function setMuted(isMuted: boolean) {
-  muted = isMuted;
-  // Not at once, which would click.
-  master?.gain.setTargetAtTime(muted ? 0 : 1, context!.currentTime, 0.02);
+/** What plays now, if sound is allowed: a late sound is worse than none. */
+const running = () => (output?.context.state === "running" ? output : null);
+
+export const isRunning = () => running() !== null;
+
+export function setMuted(muted: boolean) {
+  isMuted = muted;
+  output?.mixer.setMuted(muted);
+}
+
+export function setPlace(next: Place | null) {
+  place = next;
+  output?.mixer.setPlace(next);
+}
+
+export function setHearing(next: Hearing) {
+  hearing = next;
+  output?.mixer.setHearing(next);
+}
+
+/** Nothing in the world can be heard for this long. */
+export function dropAway(seconds: number) {
+  output?.mixer.dropAway(seconds);
 }
 
 /**
@@ -64,7 +99,7 @@ export function setMuted(isMuted: boolean) {
  */
 export function unlockOnGesture(onUnlock: () => void) {
   const unlock = () => {
-    if (context?.state === "running") return;
+    if (isRunning()) return;
     void allowSound();
     onUnlock();
   };
@@ -74,53 +109,45 @@ export function unlockOnGesture(onUnlock: () => void) {
   }
 }
 
-function start(
-  ctx: AudioContext,
+/** Plays a sound once. Returns null if sound is not allowed. */
+export const playOnce = (
   buffer: AudioBuffer,
-  volume: number,
-  loop: boolean,
-): Voice {
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.loop = loop;
-  const gain = ctx.createGain();
-  gain.gain.value = volume;
-  source.connect(gain).connect(master!);
-  source.start();
-  return { source, gain };
-}
-
-/** Plays a sound once, if sound is allowed: a late one is worse than none. */
-export function playOnce(buffer: AudioBuffer, volume: number): Voice | null {
-  if (context?.state !== "running") return null;
-  return start(context, buffer, volume, false);
-}
+  channel: Channel,
+  heard = HERE,
+): AudioBufferSourceNode | null =>
+  running()?.mixer.play(buffer, channel, heard) ?? null;
 
 /** Fades a loop in. Returns null until the player has pressed something. */
 export function startLoop(
   buffer: AudioBuffer,
   volume: number,
   fadeSeconds: number,
-): Voice | null {
-  if (!context) return null;
-  const voice = start(context, buffer, 0, true);
-  fade(context, voice, volume, fadeSeconds);
-  return voice;
+): Loop | null {
+  if (!output) return null;
+  const { context, mixer } = output;
+  const source = new AudioBufferSourceNode(context, { buffer, loop: true });
+  const gain = new GainNode(context, { gain: 0 });
+  source.connect(gain).connect(mixer.music);
+  source.start();
+  const loop = { source, gain };
+  fade(context, loop, volume, fadeSeconds);
+  return loop;
 }
 
-export function stopLoop(voice: Voice, fadeSeconds: number) {
-  if (!context) return;
-  fade(context, voice, 0, fadeSeconds);
-  voice.source.stop(context.currentTime + fadeSeconds);
+export function stopLoop(loop: Loop, fadeSeconds: number) {
+  if (!output) return;
+  const { context } = output;
+  fade(context, loop, 0, fadeSeconds);
+  loop.source.stop(context.currentTime + fadeSeconds);
 }
 
 /** Works from whatever the volume is now, also halfway through a fade. */
 function fade(
-  ctx: AudioContext,
-  { gain }: Voice,
+  { currentTime }: AudioContext,
+  { gain }: Loop,
   volume: number,
   seconds: number,
 ) {
   // An exponential approach, which is 98% there after four time constants.
-  gain.gain.setTargetAtTime(volume, ctx.currentTime, seconds / 4);
+  gain.gain.setTargetAtTime(volume, currentTime, seconds / 4);
 }

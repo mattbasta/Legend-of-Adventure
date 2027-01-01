@@ -180,8 +180,8 @@ export class Inventory {
         this.remove(i);
 
         const effectN = (Math.random() * 4) | 0;
-        // One to two seconds, in whole ticks.
-        const effectDuration = (((Math.random() * 10) | 0) + 10) * 100;
+        // Six to twelve seconds, in whole ticks.
+        const effectDuration = (((Math.random() * 61) | 0) + 60) * 100;
         switch (effectN) {
           case 0:
             holder.setEffect("flip", effectDuration);

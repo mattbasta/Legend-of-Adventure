@@ -1,7 +1,27 @@
 import type { WorldSound } from "../shared/worldSounds.ts";
 
+/** Of no one in particular. Where each belongs is in `places.ts`. */
+export const AMBIENT_SOUNDS = [
+  "bird",
+  "clink",
+  "creak",
+  "drip",
+  "gust",
+  "moan",
+  "stones",
+] as const;
+export type AmbientSound = (typeof AMBIENT_SOUNDS)[number];
+
+/** Not in the world at all, so without an echo or a distance. */
+export const OUR_SOUNDS = [
+  "heartbeat",
+  "inventory_back",
+  "inventory_forward",
+] as const;
+export type OurSound = (typeof OUR_SOUNDS)[number];
+
 /** Played by the client itself, and heard by nobody else. */
-export const PRIVATE_SOUNDS = ["inventory_back", "inventory_forward"] as const;
+export const PRIVATE_SOUNDS = [...AMBIENT_SOUNDS, ...OUR_SOUNDS] as const;
 
 export type SoundName = WorldSound | (typeof PRIVATE_SOUNDS)[number];
 
@@ -34,6 +54,14 @@ export const SOUNDS: Record<SoundName, string> = {
   pot_smash: "A clay pot breaks.",
   inventory_forward: "You turn the inventory forward (K).",
   inventory_back: "You turn the inventory backward (J).",
+  heartbeat: "Your health is low.",
+  bird: "Now and then in a field, and outside a house.",
+  gust: "Now and then in a field.",
+  creak: "Now and then in a house or a shop.",
+  clink: "Now and then in a shop.",
+  drip: "Now and then in a dungeon.",
+  stones: "Now and then in a dungeon, a way off.",
+  moan: "Once in a while in a dungeon, far off.",
 };
 
 export const SOUND_NAMES = Object.keys(SOUNDS) as SoundName[];

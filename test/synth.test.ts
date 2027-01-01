@@ -21,6 +21,7 @@ import {
   type Tweak,
   TWEAK_NAMES,
 } from "../src/client/synth/patch.ts";
+import { makeEcho } from "../src/client/synth/echo.ts";
 import { chance, render } from "../src/client/synth/render.ts";
 import { Takes } from "../src/client/synth/takes.ts";
 
@@ -237,6 +238,40 @@ describe("render", () => {
     isAbout(peak(samples), 1);
     assert.equal(samples.length, 5 * RATE);
     assert.equal(Math.abs(samples.at(-1)!), 0);
+  });
+});
+
+describe("makeEcho", () => {
+  const echo = { seconds: 1, delay: 0.02, low: 2000 };
+  const loudness = (samples: Float32Array, from: number) =>
+    Math.hypot(...samples.slice(from * RATE, (from + 0.05) * RATE));
+
+  it("comes after a moment, and fades to nothing", () => {
+    for (const samples of makeEcho(echo, RATE)) {
+      isAbout(samples.length / RATE, 1.02);
+      assert.ok(samples.slice(0, 0.02 * RATE).every((s) => s === 0));
+      const loud = [0.02, 0.3, 0.6, 0.9].map((at) => loudness(samples, at));
+      assert.deepEqual(
+        loud.toSorted((a, b) => b - a),
+        loud,
+      );
+      assert.ok(loud.at(-1)! < loud[0]! / 100);
+    }
+  });
+
+  it("is duller the lower it goes, and not the same for both ears", () => {
+    const [left, right] = makeEcho(echo, RATE);
+    assert.notDeepEqual(left, right);
+    const sharpness = (samples: Float32Array) => {
+      let [steps, all] = [0, 0];
+      for (let i = 1; i < samples.length; i++) {
+        steps += (samples[i]! - samples[i - 1]!) ** 2;
+        all += samples[i]! ** 2;
+      }
+      return steps / all;
+    };
+    const [dark] = makeEcho({ ...echo, low: 400 }, RATE);
+    assert.ok(sharpness(dark) < sharpness(left) / 2);
   });
 });
 

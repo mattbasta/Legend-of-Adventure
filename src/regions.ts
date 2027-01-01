@@ -511,6 +511,7 @@ export class Region implements EntityHost {
         portal.serialize(),
       ),
       can_slide: true,
+      kind: this.type,
       h: this.terrain.height,
       w: this.terrain.width,
       x: this.terrain.x,

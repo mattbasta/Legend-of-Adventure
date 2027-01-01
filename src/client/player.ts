@@ -1,4 +1,5 @@
 import * as comm from "./comm.ts";
+import { LOW_HEALTH } from "./hearing.ts";
 // Circular with playerStatsOverlay (it draws our health); safe because both
 // modules only dereference each other inside event handlers, never at
 // module-evaluation time.
@@ -14,7 +15,7 @@ comm.messages.on("health", function (message) {
   const newHealth = Math.trunc(message.health);
 
   if (newHealth < health) {
-    sound.playSound("hit_grunt");
+    sound.playOwn("hit_grunt");
   }
 
   setHealth(newHealth);
@@ -25,6 +26,7 @@ comm.connection.on("disconnected", () => setHealth(MAX_HEALTH));
 
 function setHealth(newHealth: number) {
   health = newHealth;
+  sound.setHealth(health);
 
   if (healthIsLow()) {
     if (!lowHealth)
@@ -38,4 +40,4 @@ function setHealth(newHealth: number) {
 }
 
 export const getHealth = () => health;
-export const healthIsLow = () => health < 30;
+export const healthIsLow = () => health < LOW_HEALTH;

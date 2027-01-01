@@ -36,7 +36,7 @@ function cycle(to: "forward" | "back") {
   if (!comm.send({ type: "cycle", to })) return;
   incrSel(to === "forward" ? 1 : -1);
   // With fewer than two things in it, nothing moves.
-  if (slots.filter(Boolean).length > 1) sound.playSound(`inventory_${to}`);
+  if (slots.filter(Boolean).length > 1) sound.playClick(`inventory_${to}`);
 }
 keys.up.on("KeyK", () => cycle("forward"));
 keys.up.on("KeyJ", () => cycle("back"));

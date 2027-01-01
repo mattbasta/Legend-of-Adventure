@@ -265,6 +265,32 @@ browser. No sound is quite the same twice.
 - [ ] M: silence, music included, and the chat says so. Reload: still silent. M again:
       the music is back. M typed into chat is only a letter
 
+### Places and hearing
+
+With headphones. `/god on` first. What should be there is in
+[docs/sound-system.md](../docs/sound-system.md#places).
+
+- [ ] Stand still in a field for a minute: a light wind, birds from different sides,
+      and a gust, all quieter than the music
+- [ ] `/spn sheep` and walk around it: its bleats come from the side it is on, and
+      get duller as well as fainter the further off it is
+- [ ] Go into a house: the music is muffled, sounds have a short, boxy echo, and a
+      floorboard creaks. In a shop jars clink too
+- [ ] `/tel 37 76 overworld,field:1:0` and walk into the dungeon: the music sinks to a
+      rumble, swings echo for two seconds, and water drips. Out again: the echo of
+      the portal still rings out, and the birds are back
+- [ ] Walk from one field to the next: the wind does not start over
+- [ ] `/efx flip` next to a sheep: bleats are backwards, and the music wobbles.
+      `/efx blindness`: the music steps back. `/efx drained`: thin and quiet.
+      `/efx invincible`: bright and doubled. `/efc`: all is as before, at a glide
+- [ ] K and J are the same through all of that
+- [ ] Drink potions (`/giv p1`): each lasts 6 to 12 seconds
+- [ ] `/hea 25`: a heartbeat, which gets quieter, and a muffled world. `/hea 5`:
+      faster, loud again, and more muffled. Eat: both are gone
+- [ ] `/god off`, `/hea 0`: a grunt, silence for a second, and then the world again
+- [ ] A spectator hears all of this but the heart, and K and J
+- [ ] Stop the server: the wind stops, and the music plays on as in a field
+
 ### Sound editor
 
 Open `/editor/sounds` in one tab and the game in another.
@@ -277,6 +303,9 @@ Open `/editor/sounds` in one tab and the game in another.
       "eh", "ee". At no Mouth, the sliders after it are off
 - [ ] Change `inventory_forward`, and press K in the game: it is the new one, without
       a reload. Reload both: it still is, and the editor marks it as changed
+- [ ] Listening: in a dungeon the sound echoes, under `flip` it is backwards, and the
+      slider moves it from ear to ear. Undo does not touch any of that, and a reload
+      forgets it
 - [ ] Nudge, undo, redo. Change a second sound and undo twice: the editor goes back to
       the first
 - [ ] Save to a file, reset all sounds, and load the file: your changes are back

@@ -73,7 +73,8 @@ About that client's own player or its connection, so there is no `origin`.
   so it reloads itself. If that did not help, or the browser blocks the storage
   it needs to know whether it already has, it asks the player to.
 - `level` keeps the fields it had: `level` (tiles), `hitmap`, `tileset`,
-  `portals`, `can_slide`, `w`, `h`, `x` and `y`.
+  `portals`, `can_slide`, `w`, `h`, `x` and `y`. New is `kind`, the type of region
+  (`src/shared/regionType.ts`), which decides what it sounds like.
 - `slots` has an entry for every slot: `{ code, count }`, or `null` if it is
   empty.
 - `effect` is `null` when there is no effect any more.

@@ -11,12 +11,10 @@ const DOC = path.join(import.meta.dirname, "../docs/sounds.md");
 
 describe("the sound table", () => {
   it("has everything the server can announce, and what only we hear", () => {
-    const known = new Set<string>(WORLD_SOUNDS);
     assert.deepEqual(
-      SOUND_NAMES.filter((name) => !known.has(name)),
-      [...PRIVATE_SOUNDS].reverse(),
+      [...SOUND_NAMES].sort(),
+      [...WORLD_SOUNDS, ...PRIVATE_SOUNDS].sort(),
     );
-    assert.equal(SOUND_NAMES.length, WORLD_SOUNDS.length + 2);
   });
 
   it("goes with what the wire allows, which is no other name", () => {

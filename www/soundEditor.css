@@ -17,7 +17,7 @@ body {
     22px/1.2 "Pixelify Sans",
     monospace;
   gap: 1rem 1.5rem;
-  grid-template: "header header" auto "nav editor" 1fr / 15rem minmax(0, 1fr);
+  grid-template: "header header" auto "nav editor" 1fr / 17rem minmax(0, 1fr);
   margin: 0 auto;
   max-width: 80rem;
   padding: 1rem;
@@ -171,6 +171,21 @@ legend {
   display: grid;
   gap: 0.5rem 1.5rem;
   grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+}
+.listening {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 0.5rem;
+}
+.choice {
+  align-items: center;
+  display: flex;
+  gap: 0.5rem;
+}
+.listening .slider {
+  flex: 1 1 20rem;
 }
 .slider {
   align-items: center;

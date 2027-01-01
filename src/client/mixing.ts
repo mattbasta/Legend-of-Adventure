@@ -12,9 +12,67 @@ export const loopUrls = (name: string) => [
 /** How far away a sound can be heard, in tiles. */
 const EARSHOT = 25;
 
+/** How far to the side something has to be to come from that side only. */
+const SIDE = 15;
+/** Nothing is ever in only one ear, which is unpleasant with headphones. */
+const MOST_PAN = 0.8;
+/** What is above this is lost in the air at the edge of earshot, in hertz. */
+const FAR_LOW = 1200;
+const NEAR_LOW = 20_000;
+
 /** How loud something is from `distance` tiles away, from 0 to 1. */
 export function volumeAt(distance: number): number {
   return Math.max(1 - (distance / EARSHOT) ** 2, 0);
+}
+
+/** How a sound reaches the player. */
+export interface Heard {
+  volume: number;
+  /** From -1, which is the left ear, to 1. */
+  pan: number;
+  /** What is above this has been lost on the way, in hertz. */
+  low: number;
+}
+
+/** Right here, and as it is. */
+export const HERE: Heard = { volume: 1, pan: 0, low: NEAR_LOW };
+
+/**
+ * How something sounds from `dx` tiles to the right and `dy` down. `reach` is how
+ * much further than usual the player can hear. Null if that is not far enough.
+ */
+export function heardFrom(dx: number, dy: number, reach = 1): Heard | null {
+  const distance = Math.hypot(dx, dy) / reach;
+  const volume = volumeAt(distance);
+  if (volume <= 0) return null;
+  return {
+    volume,
+    pan: Math.min(Math.max(dx / SIDE, -1), 1) * MOST_PAN,
+    low: NEAR_LOW * (FAR_LOW / NEAR_LOW) ** (distance / EARSHOT),
+  };
+}
+
+const MOST_AT_ONCE = 24;
+/** Two of the same any closer together only sound like a louder one. */
+const SECONDS_APART = 0.04;
+
+/** Keeps a crowd from being a roar. */
+export class Crowd<Name> {
+  private size = 0;
+  private readonly last = new Map<Name, number>();
+
+  /** Whether a sound may start at `now`, in seconds. If so, it has to `leave`. */
+  enter(name: Name, now: number): boolean {
+    const last = this.last.get(name) ?? -Infinity;
+    if (this.size >= MOST_AT_ONCE || now - last < SECONDS_APART) return false;
+    this.last.set(name, now);
+    this.size++;
+    return true;
+  }
+
+  leave(): void {
+    this.size--;
+  }
 }
 
 export interface LoopSwitchOptions<Name, Voice> {

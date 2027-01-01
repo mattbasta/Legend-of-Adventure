@@ -301,6 +301,22 @@ describe("effects", () => {
   });
 });
 
+describe("potions", () => {
+  it("do something for six to twelve seconds", () => {
+    const region = emptyRegion();
+    const client = join();
+    client.player.giveItem("p1");
+    const slot = client.player.inventory.slots.indexOf("p1");
+    client.say({ type: "use", slot });
+    const effects = () => client.ofType("effect").map(({ effect }) => effect);
+    assert.strictEqual(effects().length, 1);
+    tick(region, 58);
+    assert.ok(!effects().includes(null));
+    tick(region, 64);
+    assert.deepStrictEqual(effects().slice(1), [null]);
+  });
+});
+
 describe("what players are told about each other", () => {
   it("is enough to draw them by, whoever came first", () => {
     emptyRegion();

@@ -1,8 +1,8 @@
 # Sound system design
 
-**Status: approved, and steps 1 and 2 of 4 are built**: the synthesizer, the editor at
-`/editor/sounds`, and the creatures. The rest is a plan; see [the order](#in-what-order). What every
-sound is for is in [sounds.md](sounds.md).
+**Status: approved, and steps 1 to 3 of 4 are built**: the synthesizer, the editor at
+`/editor/sounds`, the creatures, and places and hearing. Speech is a plan; see
+[the order](#in-what-order). What every sound is for is in [sounds.md](sounds.md).
 
 ## What it is for
 
@@ -220,55 +220,57 @@ and a note that we changed them, in `LICENSE.md` and somewhere a player can find
 
 ## Places
 
-Each type of region gets a scene:
+Each type of region has a scene, in `places.ts`:
 
-| Region      | Echo                       | Music                               | Now and then                    |
-| ----------- | -------------------------- | ----------------------------------- | ------------------------------- |
-| Field       | none                       | as it is                            | birds, a gust of wind           |
-| House, shop | very short, boxy           | muffled, as if from outside         | a creak, a fire                 |
-| Dungeon     | long and dark, 1.8 seconds | faint and very low, almost a rumble | drips, a stone, a far-off groan |
+| Region      | Echo                       | Music                               | Always there      | Now and then                  |
+| ----------- | -------------------------- | ----------------------------------- | ----------------- | ----------------------------- |
+| Field       | none                       | as it is                            | a light wind      | birds, a gust                 |
+| House, shop | very short, boxy           | muffled, as if from outside         | the wind, outside | a creak, a bird outside; jars |
+| Dungeon     | long and dark, 1.8 seconds | faint and very low, almost a rumble | a low rumble      | drips, stones, a far-off moan |
 
-- **Echo** is a `ConvolverNode` whose impulse is made of fading noise, in about a
-  millisecond, so there is no file for it either.
-- **The old echo rings out** while the new one fades in, so the portal sound trails
+- **Echo** is a `ConvolverNode` whose impulse is made of fading noise (`echo.ts`), so
+  there is no file for it either.
+- **The old echo rings out** while the new one starts, so the portal sound trails
   off behind you.
 - **The same music everywhere**, filtered. That gives each place its own mood out of
   one track.
-- **The client has to know the type of region.** It only gets a tileset, which
-  houses and shops share, so `level` gets a `kind`.
+- **`level` has a `kind`** for the client to know the type of region. Before it only
+  got a tileset, which houses and shops share.
+- **There is no fire indoors**, which was the plan, because there is none to be seen.
 
 **Ambience** is played by each client on its own, and no two players hear the same
-drip. A scene has a list of sounds with how often and how far away, and may have a
-**bed**: a loop of filtered noise for wind or a rumble. A drip is an ordinary patch
-at a random spot around you, so it gets its echo and its direction for free.
+drip. A drip is an ordinary patch at a random spot around you, so it gets its echo and
+its direction for free. What is always there is a loop of filtered noise, that comes
+and goes on two slow waves.
 
-**Rain** is a bed and many small drops, and muffled indoors. The sound is easy. But
-rain has to be the same for everybody and be seen as well as heard, so it needs
-weather on the server first, which is a project of its own.
+**Rain** is the same: a loop of noise and many small drops, and muffled indoors. The
+sound is easy. But rain has to be the same for everybody and be seen as well as heard,
+so it needs weather on the server first, which is a project of its own.
 
-**Distance** should do more than turn the volume down. Far sounds also lose their
-highs, and `StereoPannerNode` puts them to the left or right.
+**Distance** does more than turn the volume down. Far sounds also lose their highs,
+and a `StereoPannerNode` puts them to the left or right, though never into one ear
+alone.
 
 ## Hearing
 
 What the canvas does for the eyes, this does for the ears. Each effect is a setting
-for a fixed row of nodes at the end, which are always there and usually neutral, so
-that going from one to another is a glide.
+for a fixed row of nodes at the end (`mixer.ts`), which are always there and usually
+neutral, so that going from one to another is a glide. The numbers are in `hearing.ts`.
 
-| Effect       | On screen      | To the ears                                            |
-| ------------ | -------------- | ------------------------------------------------------ |
-| `flip`       | upside down    | sounds play backwards, and wobble on a slow sine       |
-| `blindness`  | nearly black   | sharper: you hear further, and the music steps back    |
-| `drained`    | washed out     | thin, quiet and distant                                |
-| `invincible` | nothing        | bright and doubled, which would be the only sign of it |
-| Low health   | shaking hearts | muffled, with a heartbeat                              |
-| Death        | particles      | everything drops away for a second                     |
+| Effect       | On screen           | To the ears                                         |
+| ------------ | ------------------- | --------------------------------------------------- |
+| `flip`       | upside down         | sounds play backwards, and wobble on a slow sine    |
+| `blindness`  | nearly black        | sharper: you hear further, and the music steps back |
+| `drained`    | washed out          | thin, quiet and distant                             |
+| `invincible` | you, in odd colours | bright and doubled                                  |
+| Low health   | shaking hearts      | muffled, with a heartbeat                           |
+| Death        | particles           | everything drops away for a second                  |
 
-Backwards means that the samples of a take are reversed when it is made, or when it
-is taken from those that are ready. The music and the beds only wobble.
+Backwards means that the samples of a take are reversed when it is taken from those
+that are ready. The music and the noise only wobble.
 
-Potions last 1 to 2 seconds. That is hardly time to notice any of this, so they
-should last longer.
+Potions used to last 1 to 2 seconds, which is hardly time to notice any of this. Now it
+is 6 to 12.
 
 A spectator hears what the player does: effects already reach them, and health is
 kept from them on purpose, so they get no heartbeat.
@@ -294,27 +296,26 @@ page. Nothing is ever sent back, so there is nothing to protect.
 - A file is checked before it is used: numbers are kept within their limits, unknown
   names are ignored, and anything else is refused with the reason.
 
+- **Listening** is how it sounds to a player: in which place, under which potion, and
+  from how far to the left or right.
+
 Loading a file belongs in the game's settings too, once there are any: they only have
-to call `savePatches`. Still to come, with the steps that make them possible: trying
-a sound in a scene, with an effect, a voice, a distance or arguments.
+to call `savePatches`. Still to come, with step 4: trying a sound with a voice or
+arguments.
 
 ## Volume
 
 **M** mutes everything, and the browser remembers it. Levels for music, sounds and
 voices belong in a settings screen, which is tracked on its own. Speech and ambience
-make it urgent, so it should come before step 4 at the latest. In step 3 each of the
-three gets a node of its own for it to turn.
+make it urgent, so it should come before step 4 at the latest. Each has a node of its
+own in `mixer.ts` for it to turn, and so does ambience: voices get one with step 4.
 
 A limiter at the end keeps ten zombies from clipping, at most 24 sounds play at
 once, and the same sound cannot start twice within 40 ms.
 
 ## What changes in the protocol
 
-With step 3 below:
-
-- `level` gets `kind`, the type of region.
-
-With step 4:
+With step 3 `level` got a `kind`, the type of region. With step 4:
 
 - An entity gets `voice`.
 - `sound` gets `args`.
@@ -334,8 +335,8 @@ Each step is worth having without the next.
 2. **Creatures. Done.** Layers can have a mouth, which makes grunts, bleats, howls and,
    for now, groans. Animals and the undead no longer grunt like people. The recordings
    and everything that loaded them are gone.
-3. **Places and hearing.** Echo, direction, ambience, filtered music, potions,
-   reversed sounds, and low health.
+3. **Places and hearing. Done.** Echo, direction, ambience, filtered music, potions,
+   reversed sounds, low health and death.
 4. **Who is speaking.** The samples, voices from the server, spoken chat, groans and
    grunts, and arguments. Best done after NPC profiles, or along with them.
 
@@ -343,8 +344,8 @@ Each step is worth having without the next.
 
 Rendering uses `Math.random()`, so tests are about what holds for every take. For
 every patch: no invalid samples, no clipping, silent at the end, and not too long, also
-with the largest tweaks. Later, every type of region has a scene, and long lines are
-cut. What the nodes do can only be checked in a browser, and what any of it sounds like
+with the largest tweaks. Every type of region has a scene, or it does not compile.
+Later, long lines are cut. What the nodes do can only be checked in a browser, and what any of it sounds like
 only by ear, so both go into `test/SMOKE.md`.
 
 ## Other ideas

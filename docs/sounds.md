@@ -35,15 +35,33 @@ For something wet, leave the filters' **Resonance** alone, which rings like meta
 short sine waves that slide up, which are bubbles, and noise with a mouth that goes
 from "oo" to "ah". Repeat them, and turn up **Uneven**, or they sound like a machine.
 
+## Trying it out
+
+**Listening**, in the editor, is how a sound comes to a player: in which kind of
+region, under which potion, and from how far to the left or right. It changes nothing
+about the sound, and is forgotten when you leave.
+
+## Places
+
+What each kind of region sounds like is in `src/client/places.ts`: its echo, what its
+walls leave of the music, the noise that is always there, and which sounds happen now
+and then, how often and how far away. What potions do is in `src/client/hearing.ts`.
+To add something that happens now and then, put its name in `AMBIENT_SOUNDS`
+(`src/client/soundTable.ts`), and the sound in a place.
+
 ## Who plays what
 
 - **World** sounds are announced by the server, in a `sound` message
   ([protocol.md](protocol.md)), and heard by everybody in the region. They fade
-  with distance, to nothing at 25 tiles. They come from both ears alike.
+  with distance, to nothing at 25 tiles, and lose what is high before that. They come
+  from the side that they are on.
+- **Ambient** sounds are in the world as well, but each client makes up its own. No
+  two players hear the same drip.
 - **Private** sounds are played by the client on its own, at full volume, and
-  nobody else hears them.
-- **Spectators** hear the world as the player they watch does, and as loud, but
-  none of the private sounds.
+  nobody else hears them. Neither echoes nor potions do anything to them.
+- **Spectators** hear the world as the player they watch does, potions included, and
+  as loud. They have ambient sounds of their own, and none of the private ones. They
+  are not told about the player's health, so they hear nothing of that.
 
 **M** turns all sound off and on, and the browser remembers it.
 
@@ -84,10 +102,25 @@ chat, and people will speak their grunts.
 | `pot_smash`         | a clay pot breaks                                   | world        | a bright crash, and shards               |
 | `inventory_forward` | you turn the inventory forward (K)                  | private      | a tick, going up                         |
 | `inventory_back`    | you turn the inventory backward (J)                 | private      | the same, lower and going down           |
+| `heartbeat`         | your health is below 30, faster the lower it is     | private      | two low thumps                           |
 
 `door` and `portal` are heard at both ends: by those left behind, and by those
 where the player comes out. The player, and whoever is spectating it, hears them
 once.
+
+The heartbeat starts out loud, and gets quieter until you are hurt again.
+
+## Now and then
+
+| Name     | Where                                  | Who hears it | Made of                                 |
+| -------- | -------------------------------------- | ------------ | --------------------------------------- |
+| `bird`   | fields, and outside of houses or shops | ambient      | a few rising chirps and two falling     |
+| `gust`   | fields                                 | ambient      | wind that swells and dies down          |
+| `creak`  | houses and shops                       | ambient      | a floorboard, twice                     |
+| `clink`  | shops                                  | ambient      | two jars that touch                     |
+| `drip`   | dungeons                               | ambient      | a drop into a puddle, going up          |
+| `stones` | dungeons, a way off                    | ambient      | pebbles coming down, with a few thuds   |
+| `moan`   | dungeons, seldom and far off           | ambient      | wind, or not: a hollow "oh" with breath |
 
 ## Proposed
 
@@ -97,7 +130,6 @@ Not wired. Roughly in the order I would add them.
 | -------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `player_death`             | you die                                       | Dying should not sound like any other blow.                                                                  |
 | `creature_death`           | anything else dies                            | Same. The last blow already grunts, so it is not silent.                                                     |
-| `heartbeat`                | your health is below 30                       | The hearts already shake then, but you are looking at the fight. Needs a loop and good judgement of volume.  |
 | `refused`                  | you eat at full health, or pick up when full  | Both do nothing at all today, which looks like a bug. Needs the server to say that it refused.               |
 | `chest_hit`                | a blow to a chest that does not break it      | It gives up an item each time, in silence.                                                                   |
 | `weapon_hit`               | a swing lands                                 | Would tell a hit from a miss, but whoever is hit mostly does so already.                                     |
@@ -106,8 +138,7 @@ Not wired. Roughly in the order I would add them.
 | `soldier_alarm`            | a soldier goes after somebody                 | Tells you that you are in trouble before he is on the screen.                                                |
 | `step_grass`, `step_stone` | every other stride, by tileset or tile        | Adds the most life, and the most noise: every villager walks. After the graphics are redone, and only yours. |
 | `chat_message`             | somebody else says something near you         | Useful in a hidden tab, but villagers chatter all the time, so only for players.                             |
-| `effect_end`               | a potion wears off                            | Blindness and flipping end visibly; the end of invincibility you would want to hear.                         |
-| dungeon and night music    | in place of the one `daylight` loop           | The client can already fade from one loop to another. Only the tracks are missing.                           |
+| dungeon and night music    | in place of the one `daylight` loop           | A dungeon only filters it. The client can fade from one loop to another: only the tracks are missing.        |
 
 Sounds for walking from one field to the next, for menus and for weather are left
 out on purpose: the first happens all the time, and the game has neither of the

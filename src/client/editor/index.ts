@@ -4,8 +4,13 @@
  * game that is open in another tab. A file of them goes into the source as
  * `src/client/synth/patches.json`.
  */
+import { RegionType } from "../../shared/regionType.ts";
 import * as audio from "../audio.ts";
+import { HEARD_EFFECTS, hearingWith } from "../hearing.ts";
+import { heardFrom } from "../mixing.ts";
+import { PLACES } from "../places.ts";
 import {
+  OUR_SOUNDS,
   PRIVATE_SOUNDS,
   SOUNDS,
   SOUND_NAMES,
@@ -92,21 +97,29 @@ const say = (text: string) => {
 
 // ----- playing ------------------------------------------------------------
 
-let playing: audio.Voice[] = [];
+let playing: AudioBufferSourceNode | null = null;
 /** Counts up, for a row that is under way to notice that it is over. */
 let turn = 0;
 
 /** Plays a sound `count` times, each a little different, in place of the last. */
 async function play(patch: Patch, count = 1) {
   const ours = ++turn;
-  for (const { source } of playing) source.stop();
-  playing = [];
+  playing?.stop();
+  playing = null;
   await audio.allowSound();
+  const isOurs = (OUR_SOUNDS as readonly string[]).includes(selected);
+  const { isBackwards, reach } = hearing();
   for (let i = 0; i < count && ours === turn; i++) {
     const samples = render(patch, chance(patch.vary), audio.SAMPLE_RATE);
     drawWave(samples);
-    const voice = audio.playOnce(audio.toBuffer(samples), 1);
-    if (voice) playing = [voice];
+    const buffer = audio.toBuffer(samples);
+    playing = isOurs
+      ? audio.playOnce(buffer, "ours")
+      : audio.playOnce(
+          isBackwards ? audio.reversed(buffer) : buffer,
+          "sounds",
+          heardFrom(listening.tiles, 0, reach)!,
+        );
     const seconds = samples.length / audio.SAMPLE_RATE + PAUSE;
     if (i < count - 1) {
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
@@ -132,6 +145,81 @@ function drawWave(samples: Float32Array) {
   }
   const seconds = (samples.length / audio.SAMPLE_RATE).toFixed(2);
   find("length").textContent = `${seconds} s`;
+}
+
+// ----- listening ----------------------------------------------------------
+
+const NEARLY_DEAD = "nearly dead";
+
+/**
+ * How a sound is tried out. That is no part of the sound, so it is neither saved
+ * nor undone.
+ */
+const listening = { place: "", state: "", tiles: 0 };
+
+const DISTANCE: Setting = {
+  label: "Sideways",
+  min: -24,
+  max: 24,
+  step: 1,
+  initial: 0,
+  unit: "tiles",
+};
+
+const hearing = () =>
+  listening.state === NEARLY_DEAD
+    ? hearingWith(null, 1)
+    : hearingWith(listening.state, 100);
+
+function listen(change: Partial<typeof listening>) {
+  Object.assign(listening, change);
+  if (change.place !== undefined) {
+    const kind = Object.values(RegionType).find((k) => k === change.place);
+    audio.setPlace(kind ? PLACES[kind] : null);
+  }
+  audio.setHearing(hearing());
+  void play(patchOf(selected));
+}
+
+function choice(
+  name: "place" | "state",
+  label: string,
+  none: string,
+  options: readonly string[],
+) {
+  const select = h(
+    "select",
+    { id: name, onchange: () => listen({ [name]: select.value }) },
+    h("option", { value: "", textContent: none }),
+    ...options.map((option) => h("option", {}, option)),
+  );
+  select.value = listening[name];
+  return h(
+    "div",
+    { className: "choice" },
+    h("label", { htmlFor: name, textContent: label }),
+    select,
+  );
+}
+
+function listeningView() {
+  const places = Object.values(RegionType);
+  const states = [...HEARD_EFFECTS, NEARLY_DEAD];
+  return h(
+    "section",
+    { className: "layer" },
+    h("h3", {}, "Listening"),
+    h("p", {}, "How it sounds to a player. None of this changes the sound."),
+    h(
+      "div",
+      { className: "listening" },
+      choice("place", "Where", "nowhere", places),
+      choice("state", "While", "all is well", states),
+      slider("tiles", DISTANCE, listening.tiles, false, (tiles) =>
+        listen({ tiles }),
+      ),
+    ),
+  );
 }
 
 // ----- changing -----------------------------------------------------------
@@ -394,6 +482,7 @@ function editorView() {
       h("canvas", { id: "wave", width: 600, height: 80 }),
       h("span", { id: "length" }),
     ),
+    listeningView(),
     ...layers.map(layerView),
     button(
       "Add a layer",

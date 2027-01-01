@@ -1,10 +1,5 @@
-export const RegionType = {
-  Field: "field",
-  Dungeon: "dungeon",
-  Shop: "shop",
-  House: "house",
-} as const;
-export type RegionType = (typeof RegionType)[keyof typeof RegionType];
+// The client has to know them too.
+export { RegionType } from "../shared/regionType.ts";
 
 export const WorldType = {
   Overworld: "overworld",
