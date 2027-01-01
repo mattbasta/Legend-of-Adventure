@@ -14,6 +14,7 @@ const SHEEP: SpeciesTraits = {
   image: "sheep",
   nametag: "Innocent Sheep",
   hurtParticle: "bloodspatter",
+  hurtSound: "sheep_hurt",
   disposition: new Peaceful(),
 };
 

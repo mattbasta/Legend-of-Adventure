@@ -17,7 +17,15 @@ export interface Setting {
   unit?: string;
   /** For a slider where equal distances are equal ratios. Needs a `min` > 0. */
   log?: true;
+  /** What to call its whole numbers, from 0. */
+  names?: readonly string[];
 }
+
+/**
+ * In the order in which the tongue moves forward, so that those in between are
+ * vowels as well, and a slide from one end to the other passes through them all.
+ */
+export const VOWELS = ["oo", "oh", "ah", "eh", "ee"] as const;
 
 /**
  * Everything a layer can set besides its wave. The editor has a slider for each,
@@ -56,6 +64,11 @@ export const SETTINGS = {
     initial: 0.15,
     unit: "s",
   },
+  /**
+   * How much later each repeat may come, as a part of the time between two, and
+   * how much higher or lower it may be, in octaves. Different every time.
+   */
+  uneven: { label: "Uneven", min: 0, max: 1, step: 0.01, initial: 0 },
 
   /** Of noise, how often it changes: lower is coarser. */
   pitch: {
@@ -103,6 +116,34 @@ export const SETTINGS = {
   },
   /** Only of a square wave: which part of the time it is up. */
   width: { label: "Width", min: 0.05, max: 0.95, step: 0.01, initial: 0.5 },
+
+  /** How much of it comes out of a mouth, which is what makes it a voice. */
+  mouth: { label: "Mouth", min: 0, max: 1, step: 0.01, initial: 0 },
+  vowel: {
+    label: "Vowel",
+    min: 0,
+    max: 4,
+    step: 0.1,
+    initial: 2,
+    names: VOWELS,
+  },
+  vowelSlide: {
+    label: "Vowel slide",
+    min: -4,
+    max: 4,
+    step: 0.1,
+    initial: 0,
+  },
+  /** Against that of a man. Whoever is bigger has a longer one. */
+  throat: {
+    label: "Throat",
+    min: 0.4,
+    max: 2.5,
+    step: 0.05,
+    initial: 1,
+    unit: "×",
+    log: true,
+  },
 
   /** Off at the maximum. */
   low: {

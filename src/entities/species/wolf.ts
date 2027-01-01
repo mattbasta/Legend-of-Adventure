@@ -17,6 +17,7 @@ const WOLF: SpeciesTraits = {
   image: "wolf",
   nametag: "Big Bad Wolf",
   hurtParticle: "bloodspatter",
+  hurtSound: "wolf_hurt",
   weapon: FANGS,
   // Enough for the odd accident.
   packLeeway: 0.25,

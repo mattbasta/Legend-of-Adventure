@@ -83,9 +83,8 @@ describe("HTTP routes", () => {
     ["/", "text/html; charset=utf-8", /client\.js/],
     ["/spectate/e1", "text/html; charset=utf-8", /spectate\.js/],
     ["/editor/sounds", "text/html; charset=utf-8", /soundEditor\.js/],
-    ["/sounds.json", "application/json; charset=utf-8", /"bleat\.mp3"/],
     ["/static/style.css", "text/css; charset=utf-8", /canvas/],
-    ["/static/sounds/bleat.mp3", "audio/mpeg", /./],
+    ["/static/images/favicon.png", "image/png", /./],
   ] as const;
 
   for (const [path, type, content] of ROUTES) {
@@ -146,7 +145,6 @@ describe("HTTP routes", () => {
       "/spectate/e1/",
       "/spectate/e1/e2",
       "/SPECTATE/e1",
-      "/sounds.json/",
       "/static/nope",
       "/staticx",
       // Only for WebSockets.

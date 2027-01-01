@@ -25,6 +25,7 @@ const ZOMBIE: SpeciesTraits = {
   // `zombiesquish` instead of blood. In the otto port this needed a `wasHurt`
   // override that declined to call `sup()`; here it is one field.
   hurtParticle: "zombiesquish",
+  hurtSound: "zombie_hurt",
   weapon: CLAWS,
   strikeSound: "zombie_attack",
   // They stand closer together than wolves, and have accidents enough as it is.

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 
-import { SYNTHESIZED_NAMES } from "../src/client/soundTable.ts";
+import { SOUND_NAMES } from "../src/client/soundTable.ts";
 import {
   formatOwn,
   GAME_PATCHES,
@@ -17,6 +17,7 @@ import {
   type Patch,
   parsePatch,
   parsePatches,
+  settingOf,
   type Tweak,
   TWEAK_NAMES,
 } from "../src/client/synth/patch.ts";
@@ -43,6 +44,17 @@ function pitchOf(samples: Float32Array) {
   return (rises * RATE) / samples.length;
 }
 
+/** How much of a wave of this pitch there is in a sound. */
+function strength(samples: Float32Array, hertz: number) {
+  let [re, im] = [0, 0];
+  samples.forEach((sample, i) => {
+    const turn = (2 * Math.PI * hertz * i) / RATE;
+    re += sample * Math.cos(turn);
+    im += sample * Math.sin(turn);
+  });
+  return (2 * Math.hypot(re, im)) / samples.length;
+}
+
 const isAbout = (actual: number, expected: number, within = 0.05) =>
   assert.ok(
     Math.abs(actual / expected - 1) < within,
@@ -56,10 +68,10 @@ describe("the game's sounds", () => {
 
   it("are all there, and nothing else is", () => {
     const names = Object.keys(JSON.parse(readFileSync(FILE, "utf-8")));
-    assert.deepEqual(names.sort(), [...SYNTHESIZED_NAMES].sort());
+    assert.deepEqual(names.sort(), [...SOUND_NAMES].sort());
   });
 
-  for (const name of SYNTHESIZED_NAMES) {
+  for (const name of SOUND_NAMES) {
     it(`come out well however chance has it: ${name}`, () => {
       const patch = GAME_PATCHES[name];
       const extreme = (sign: number): Tweak =>
@@ -71,12 +83,17 @@ describe("the game's sounds", () => {
         assert.ok(samples.every(Number.isFinite));
         const loudest = peak(samples);
         assert.ok(loudest > 0.1 && loudest <= 1.000001, String(loudest));
-        assert.ok(samples.length < 2 * RATE, "it is too long");
+        assert.ok(samples.length < 3 * RATE, "it is too long");
         // Or it would click.
         assert.ok(Math.abs(samples.at(-1)!) < 0.01, "it is cut off");
       }
     });
   }
+});
+
+it("the death waker summons for as long as it shakes", () => {
+  const { length } = render(GAME_PATCHES.death_waker_summon, {}, RATE);
+  isAbout(length / RATE, 2.5, 0.02);
 });
 
 describe("render", () => {
@@ -111,6 +128,31 @@ describe("render", () => {
     isAbout(samples.length / RATE, 0.352);
   });
 
+  it("repeats unevenly if it is told to, in time and in pitch", () => {
+    const sound = {
+      pitch: 1000,
+      hold: 0.05,
+      decay: 0.01,
+      times: 2,
+      every: 0.2,
+    };
+    const starts = new Set<number>();
+    const pitches = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      const samples = make({ ...sound, uneven: 0.5 });
+      // It is silent from the end of the one until the other.
+      const last = samples.slice(0.17 * RATE);
+      const start = 0.17 + last.findIndex((sample) => sample !== 0) / RATE;
+      assert.ok(start > 0.199 && start < 0.301, `at ${start}`);
+      starts.add(start);
+      const pitch = pitchOf(last.slice((start - 0.17) * RATE).slice(0, 2000));
+      assert.ok(pitch > 680 && pitch < 1450, `${pitch} Hz`);
+      pitches.add(Math.round(pitch / 50));
+    }
+    assert.ok(starts.size > 10);
+    assert.ok(pitches.size > 3);
+  });
+
   it("filters what is above or below", () => {
     const sound = { hold: 0.2, decay: 0.01, level: 0.5 };
     const loud = (layer: Omit<Layer, "wave">) =>
@@ -119,6 +161,48 @@ describe("render", () => {
     isAbout(loud({ pitch: 100, low: 4000 }), 0.5);
     assert.ok(loud({ pitch: 100, high: 2000 }) < 0.05);
     isAbout(loud({ pitch: 4000, high: 100 }), 0.5);
+  });
+
+  describe("with a mouth", () => {
+    const VOICE: Layer = { wave: "saw", pitch: 100, hold: 0.9, decay: 0.1 };
+    const speak = (layer: Omit<Layer, "wave">, tweak: Tweak = {}) =>
+      render({ layers: [{ ...VOICE, mouth: 1, ...layer }] }, tweak, RATE);
+    /**
+     * Where the second resonance is: above 1 near that of "oo", below 1 near that
+     * of "ee", and 1 without a mouth.
+     */
+    const ooToEe = (samples: Float32Array, size = 1) =>
+      (strength(samples, 900 * size) * 900) /
+      (strength(samples, 2300 * size) * 2300);
+    const from = (samples: Float32Array, seconds: number) =>
+      samples.slice(seconds * RATE, (seconds + 0.1) * RATE);
+
+    it("says the vowel that it is told to", () => {
+      isAbout(ooToEe(from(speak({ mouth: 0 }), 0.3)), 1);
+      assert.ok(ooToEe(from(speak({ vowel: 0 }), 0.3)) > 1.4);
+      assert.ok(ooToEe(from(speak({ vowel: 4 }), 0.3)) < 0.6);
+    });
+
+    it("goes from one vowel to another", () => {
+      const samples = speak({ vowel: 0, vowelSlide: 4 });
+      assert.ok(ooToEe(from(samples, 0)) > 1.4);
+      assert.ok(ooToEe(from(samples, 0.9)) < 0.6);
+    });
+
+    it("sounds bigger with a longer throat, at the same pitch", () => {
+      const samples = from(speak({ vowel: 4, throat: 2, pitch: 50 }), 0.3);
+      assert.ok(ooToEe(samples, 0.5) < 0.6);
+      assert.ok(strength(samples, 50) > strength(samples, 70) * 5);
+      const small = from(speak({ vowel: 0 }, { bright: 1 }), 0.3);
+      assert.ok(ooToEe(small, 2) > 1.4);
+    });
+
+    it("can be half open, and is not there at first", () => {
+      const loud = (mouth: number) =>
+        strength(from(speak({ mouth, vowel: 0 }), 0.3), 2300);
+      assert.ok(loud(0) > loud(0.5) && loud(0.5) > loud(1));
+      assert.equal(settingOf(VOICE, "mouth"), 0);
+    });
   });
 
   it("goes by a tweak", () => {
@@ -143,6 +227,9 @@ describe("render", () => {
       resonance: 0.95,
       wobble: 12,
       wobbleRate: 60,
+      mouth: 1,
+      vowelSlide: 4,
+      throat: 0.4,
     };
     const patch = { layers: Array.from({ length: MAX_LAYERS }, () => layer) };
     const samples = render(patch, { pitch: 12, bright: 2, level: 12 }, RATE);

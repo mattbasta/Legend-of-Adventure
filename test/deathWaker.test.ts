@@ -75,6 +75,9 @@ const advanceUntil = (
 const broodSize = (region: FakeRegion): number =>
   region.spawned.filter(({ eid }) => region.has(eid)).length;
 
+const heard = (region: FakeRegion, sound: string): number =>
+  region.eventsOfType("sound").filter((event) => event.sound === sound).length;
+
 const strikesBy = (region: FakeRegion, eid: string) =>
   region.eventsOfType("attack").filter(({ origin }) => origin === eid);
 
@@ -113,6 +116,20 @@ describe("DeathWaker", () => {
     }
     assert.ok(!region.has(waker.eid));
     assert.deepStrictEqual(region.items, []);
+  });
+
+  it("gurgles every 6 to 12 seconds", () => {
+    const region = new FakeRegion();
+    makeWaker(region);
+    let last = 0;
+    for (let gurgles = 1; gurgles <= 30; gurgles++) {
+      while (heard(region, "death_waker_gurgle") < gurgles) {
+        region.tick();
+        assert.ok(region.now - last <= 12_000 + TICK_MS, "it went quiet");
+      }
+      assert.ok(region.now - last >= 6_000, `after ${region.now - last}ms`);
+      last = region.now;
+    }
   });
 
   it("runs when hurt, and never hits back", () => {
@@ -211,6 +228,20 @@ describe("Summoning", () => {
       interrupted > 0 && interrupted < RUNS,
       "expected to catch it both moving and at rest",
     );
+  });
+
+  it("can be heard from the first shake on, and does not gurgle as well", () => {
+    const { region, waker } = makeScene();
+    for (let i = 1; i <= 50; i++) {
+      advanceUntil(region, waker, true);
+      assert.strictEqual(heard(region, "death_waker_summon"), i);
+      const gurgles = heard(region, "death_waker_gurgle");
+      advanceUntil(region, waker, false);
+      assert.strictEqual(heard(region, "death_waker_gurgle"), gurgles);
+      assert.strictEqual(heard(region, "death_waker_summon"), i);
+      region.spawned.forEach(({ eid }) => region.removeDummy(eid));
+    }
+    assert.ok(heard(region, "death_waker_gurgle") > 0);
   });
 
   it("comes around again within ten seconds", () => {

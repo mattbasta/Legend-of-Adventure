@@ -1,22 +1,33 @@
 import { afterEach, describe, it } from "node:test";
 import * as assert from "assert";
 
-import { disposeAllRegions, getRegion, Region } from "../src/regions.ts";
+import { disposeAllRegions, getRegion } from "../src/regions.ts";
 import { Terrain } from "../src/terrain.ts";
 import { RegionType } from "../src/terrainGen/constants.ts";
 import {
+  check,
   DungeonRoomType,
-  getDungeonLayout,
-} from "../src/terrainGen/dungeons.ts";
+  getLevelPlan,
+  planLevel,
+  roomAt,
+  type LevelPlan,
+} from "../src/terrainGen/dungeons/levelPlan.ts";
+import { OPPOSITE, Side } from "../src/terrainGen/plan.ts";
+import * as rng from "../src/rng.ts";
 
 const PARENTS = Array.from({ length: 200 }, (_, i) => `overworld,field:${i}:3`);
 
-/** Every room of a dungeon, with its region coordinates: the entrance is 0, 0. */
-function roomsOf(parentID: string) {
-  const { grid, entranceX, entranceY } = getDungeonLayout(parentID);
-  return grid.flatMap((row, y) =>
-    row.map((room, x) => ({ room, x: x - entranceX, y: y - entranceY })),
-  );
+/**
+ * Every place of a dungeon's level, with its region coordinates: the entrance
+ * is 0, 0. Not every place has a room, but every one is a region.
+ */
+function placesOf(parentID: string) {
+  const plan = getLevelPlan(parentID);
+  return Array.from({ length: plan.width * plan.height }, (_, i) => {
+    const x = plan.left + (i % plan.width);
+    const y = plan.top + Math.floor(i / plan.width);
+    return { room: roomAt(plan, x, y), x, y };
+  });
 }
 
 function draw(parentID: string, x: number, y: number) {
@@ -25,9 +36,8 @@ function draw(parentID: string, x: number, y: number) {
     parentID,
     x,
     y,
-    isTown: () => false,
-    isDungeonEntrance: () => false,
-  } as unknown as Region);
+    instance: null,
+  });
 }
 
 /**
@@ -35,14 +45,14 @@ function draw(parentID: string, x: number, y: number) {
  * from room to room. Returns a test for whether a tile of a room was stood on.
  */
 function explore(parentID: string, rooms: Map<string, Terrain>) {
-  const { grid, entranceX, entranceY } = getDungeonLayout(parentID);
+  const plan = getLevelPlan(parentID);
   const { width, height } = rooms.get("0,0")!;
-  // One map of all the rooms side by side, counted from the grid's top left.
-  const across = grid[0]!.length * width;
-  const down = grid.length * height;
+  // One map of all the rooms side by side, counted from the level's top left.
+  const across = plan.width * width;
+  const down = plan.height * height;
   const indexOf = (roomX: number, roomY: number, x: number, y: number) =>
-    ((roomY + entranceY) * height + y) * across +
-    (roomX + entranceX) * width +
+    ((roomY - plan.top) * height + y) * across +
+    (roomX - plan.left) * width +
     x;
 
   const open = new Uint8Array(across * down);
@@ -84,12 +94,13 @@ describe("dungeons", () => {
 
   it("have one lobby, which is the room you arrive in", () => {
     for (const parentID of PARENTS) {
-      const lobbies = roomsOf(parentID).filter(
-        ({ room }) => room.type === DungeonRoomType.Lobby,
+      const plan = getLevelPlan(parentID);
+      const lobbies = plan.rooms.filter(
+        ({ type }) => type === DungeonRoomType.Lobby,
       );
       assert.deepStrictEqual(
-        lobbies.map(({ x, y, room }) => ({ x, y, initial: room.initial })),
-        [{ x: 0, y: 0, initial: true }],
+        lobbies.map(({ id, x, y }) => ({ id, x, y })),
+        [{ id: plan.entrance, x: 0, y: 0 }],
         parentID,
       );
     }
@@ -97,7 +108,7 @@ describe("dungeons", () => {
 
   it("have the way out in the lobby and nowhere else", () => {
     for (const parentID of PARENTS.slice(0, 40)) {
-      for (const { x, y } of roomsOf(parentID)) {
+      for (const { x, y } of placesOf(parentID)) {
         const waysOut = [...draw(parentID, x, y).portals].filter(
           ({ target }) => target === "..",
         );
@@ -108,9 +119,9 @@ describe("dungeons", () => {
   });
 
   it("use each of the ordinary room types about as often", () => {
-    const types = PARENTS.flatMap(roomsOf)
-      .filter(({ room }) => room.defined)
-      .map(({ room }) => room.type);
+    const types = PARENTS.flatMap(
+      (parentID) => getLevelPlan(parentID).rooms,
+    ).map(({ type }) => type);
     const ordinary = [
       DungeonRoomType.Room,
       DungeonRoomType.Treasure,
@@ -133,13 +144,15 @@ describe("dungeons", () => {
     const cutOff = Object.fromEntries(special.map((type) => [type, 0]));
     for (let i = 0; i < 3_000; i++) {
       const parentID = `overworld,field:${i}:3`;
-      const rooms = roomsOf(parentID);
       const drawn = new Map(
-        rooms.map(({ x, y }) => [`${x},${y}`, draw(parentID, x, y)]),
+        placesOf(parentID).map(({ x, y }) => [
+          `${x},${y}`,
+          draw(parentID, x, y),
+        ]),
       );
       const isVisited = explore(parentID, drawn);
-      for (const { room, x, y } of rooms) {
-        const type = special.find((it) => it === room.type);
+      for (const { type: roomType, x, y } of getLevelPlan(parentID).rooms) {
+        const type = special.find((it) => it === roomType);
         if (!type) {
           continue;
         }
@@ -165,20 +178,18 @@ describe("dungeons", () => {
   it("always have a dead end for the stairs to go in", () => {
     for (let i = 0; i < 3_000; i++) {
       const parentID = `overworld,field:${i}:3`;
-      const deadEnds = roomsOf(parentID).filter(
-        ({ room }) => room.defined && room.outboundPassages === 0,
-      );
+      const plan = getLevelPlan(parentID);
+      const deadEnds = plan.rooms.filter((room) => room.deadEnd);
       assert.ok(deadEnds.length > 0, parentID);
-      assert.ok(!deadEnds.some(({ room }) => room.initial), parentID);
+      assert.ok(!deadEnds.some(({ id }) => id === plan.entrance), parentID);
     }
   });
 
   it("have no regions beyond the edges of their grid", () => {
     const parentID = "overworld,field:1:0";
-    const { grid, entranceX, entranceY } = getDungeonLayout(parentID);
-    const [left, top] = [-entranceX, -entranceY];
-    const right = left + grid[0]!.length - 1;
-    const bottom = top + grid.length - 1;
+    const { left, top, width, height } = getLevelPlan(parentID);
+    const right = left + width - 1;
+    const bottom = top + height - 1;
     const find = (x: number, y: number) =>
       getRegion(parentID, RegionType.Dungeon, x, y);
 
@@ -199,6 +210,220 @@ describe("dungeons", () => {
       // Twice: a region that failed to generate used to stay in the cache.
       assert.strictEqual(find(x, y), null, `${x}, ${y}`);
       assert.strictEqual(find(x, y), null, `${x}, ${y} again`);
+    }
+  });
+});
+
+const planOf = (seed: number) => planLevel(new rng.MT(seed));
+
+describe("the plan of a dungeon's level", () => {
+  it("has nothing wrong with it", () => {
+    for (let seed = 0; seed < 10_000; seed++) {
+      assert.deepStrictEqual(check(planOf(seed)), [], `plan ${seed}`);
+    }
+  });
+
+  it("is the same for the same dice, and is plain data", () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const plan = planOf(seed);
+      assert.deepStrictEqual(planOf(seed), plan);
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(plan)), plan);
+    }
+  });
+
+  it("gives a room a passage wherever a link says it has one", () => {
+    for (let seed = 0; seed < 500; seed++) {
+      const plan = planOf(seed);
+      const passages = new Map(plan.rooms.map(({ id }) => [id, [] as Side[]]));
+      for (const { from, to, side } of plan.links) {
+        passages.get(from)!.push(side);
+        passages.get(to)!.push(OPPOSITE[side]);
+      }
+      for (const room of plan.rooms) {
+        assert.deepStrictEqual(
+          [...room.passages].sort(),
+          passages.get(room.id)!.sort(),
+          `plan ${seed} ${room.id}`,
+        );
+        // A dead end is a room that only its own way in leads to.
+        assert.strictEqual(
+          room.deadEnd,
+          !plan.links.some(({ from }) => from === room.id),
+          `plan ${seed} ${room.id}`,
+        );
+      }
+    }
+  });
+
+  it("leaves some places in the level without a room", () => {
+    const plans = Array.from({ length: 500 }, (_, seed) => planOf(seed));
+    const full = plans.filter(
+      (plan) => plan.rooms.length === plan.width * plan.height,
+    );
+    assert.ok(full.length > 0 && full.length < plans.length, `${full.length}`);
+  });
+
+  it("has many shapes", () => {
+    const shapes = new Set(
+      Array.from({ length: 300 }, (_, seed) =>
+        JSON.stringify(planOf(seed).links),
+      ),
+    );
+    assert.ok(shapes.size > 250, `only ${shapes.size} shapes`);
+  });
+});
+
+describe("checking the plan of a level", () => {
+  /** Three rooms in a row, the lobby in the middle. */
+  const plan = (): LevelPlan => ({
+    left: -1,
+    top: 0,
+    width: 3,
+    height: 1,
+    rooms: [
+      {
+        id: "room:-1,0",
+        x: -1,
+        y: 0,
+        type: DungeonRoomType.Stairwell,
+        passages: [Side.Right],
+        deadEnd: true,
+      },
+      {
+        id: "room:0,0",
+        x: 0,
+        y: 0,
+        type: DungeonRoomType.Lobby,
+        passages: [Side.Left, Side.Right],
+        deadEnd: false,
+      },
+      {
+        id: "room:1,0",
+        x: 1,
+        y: 0,
+        type: DungeonRoomType.Boss,
+        passages: [Side.Left],
+        deadEnd: true,
+      },
+    ],
+    links: [
+      { from: "room:0,0", to: "room:-1,0", side: Side.Left },
+      { from: "room:0,0", to: "room:1,0", side: Side.Right },
+    ],
+    entrance: "room:0,0",
+  });
+
+  it("passes a good one", () => {
+    assert.deepStrictEqual(check(plan()), []);
+  });
+
+  it("finds the stairs that cannot be walked to", () => {
+    const broken = plan();
+    broken.links.shift();
+    assert.deepStrictEqual(check(broken), [
+      "room:-1,0 cannot be walked to from the entrance",
+    ]);
+  });
+
+  it("finds a second way out, and none", () => {
+    const two = plan();
+    two.rooms[2]!.type = DungeonRoomType.Lobby;
+    assert.deepStrictEqual(check(two), [
+      "the way out is in room:0,0 and room:1,0, which is not the room you " +
+        "arrive in and no other",
+    ]);
+
+    const none = plan();
+    none.rooms[1]!.type = DungeonRoomType.Room;
+    assert.deepStrictEqual(check(none), [
+      "the way out is in no room, which is not the room you arrive in and " +
+        "no other",
+    ]);
+  });
+
+  it("finds rooms that are joined but are not side by side", () => {
+    const broken = plan();
+    broken.links[1]!.side = Side.Top;
+    assert.deepStrictEqual(check(broken), [
+      "room:1,0 is not on the top of room:0,0, but is joined to it",
+    ]);
+  });
+
+  it("finds a room outside the level, and a level with no dead end", () => {
+    const outside = plan();
+    outside.width = 2;
+    assert.deepStrictEqual(check(outside), ["room:1,0 is outside the level"]);
+
+    const noDeadEnd = plan();
+    for (const room of noDeadEnd.rooms) {
+      room.deadEnd = false;
+    }
+    assert.deepStrictEqual(check(noDeadEnd), [
+      "no room is a dead end, and the stairs go in one",
+    ]);
+  });
+});
+
+describe("a dungeon room", () => {
+  const parentID = "overworld,field:1:0";
+
+  it("says where its floor, its passages and its stairs are", () => {
+    const plan = getLevelPlan(parentID);
+    for (const room of plan.rooms) {
+      const { areas, portals } = draw(parentID, room.x, room.y);
+      const labelled = (label: string) =>
+        areas.filter((area) => area.label === label);
+
+      assert.deepStrictEqual(labelled("floor"), [
+        { label: "floor", x: 4, y: 4, width: 20, height: 20 },
+      ]);
+      assert.deepStrictEqual(
+        areas
+          .map(({ label }) => label)
+          .filter((label) => label.startsWith("passage:"))
+          .sort(),
+        room.passages.map((side) => `passage:${side}`).sort(),
+        room.id,
+      );
+
+      const stairs = {
+        [DungeonRoomType.Lobby]: "way out",
+        [DungeonRoomType.Stairwell]: "way down",
+      }[room.type as string];
+      assert.strictEqual(portals.size, stairs ? 1 : 0, room.id);
+      for (const portal of portals) {
+        const [paved] = labelled(stairs!);
+        assert.ok(paved, room.id);
+        assert.ok(
+          portal.x >= paved.x &&
+            portal.y >= paved.y &&
+            portal.x + portal.width <= paved.x + paved.width &&
+            portal.y + portal.height <= paved.y + paved.height,
+          room.id,
+        );
+      }
+    }
+  });
+
+  it("is sealed where no passage was dug to it", () => {
+    const sealed = PARENTS.flatMap((parent) =>
+      placesOf(parent)
+        .filter(({ room }) => !room)
+        .map((place) => ({ parent, ...place })),
+    ).slice(0, 20);
+    assert.strictEqual(sealed.length, 20);
+    for (const { parent, x, y } of sealed) {
+      const { areas, portals, hitmap, width, height } = draw(parent, x, y);
+      assert.deepStrictEqual(
+        areas.map(({ label }) => label),
+        ["floor"],
+      );
+      assert.strictEqual(portals.size, 0);
+      // Nothing to walk on touches the edge of the region.
+      for (let i = 0; i < width; i++) {
+        assert.ok(hitmap.get(i, 0) && hitmap.get(i, height - 1));
+        assert.ok(hitmap.get(0, i) && hitmap.get(width - 1, i));
+      }
     }
   });
 });
