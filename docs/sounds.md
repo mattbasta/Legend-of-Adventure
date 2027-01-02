@@ -57,10 +57,12 @@ To add something that happens now and then, put its name in `AMBIENT_SOUNDS`
   from the side that they are on.
 - **Ambient** sounds are in the world as well, but each client makes up its own. No
   two players hear the same drip.
+- **Steps** are like that too. Each client works out from who is moving when a foot comes
+  down, and the server knows nothing of it. They are heard from up to 10 tiles away.
 - **Private** sounds are played by the client on its own, at full volume, and
   nobody else hears them. Neither echoes nor potions do anything to them.
 - **Spectators** hear the world as the player they watch does, potions included, and
-  as loud. They have ambient sounds of their own, and none of the private ones. They
+  as loud. They have ambient sounds and steps of their own, and none of the private ones. They
   are not told about the player's health, so they hear nothing of that.
 
 **M** turns all sound off and on, and the browser remembers it.
@@ -121,22 +123,42 @@ The heartbeat starts out loud, and gets quieter until you are hurt again.
 | `stones` | dungeons, a way off          | ambient      | pebbles coming down, with a few thuds   |
 | `moan`   | dungeons, seldom and far off | ambient      | wind, or not: a hollow "oh" with breath |
 
+## Walking
+
+| Name         | Where            | Who hears it | Made of                           |
+| ------------ | ---------------- | ------------ | --------------------------------- |
+| `step_grass` | fields           | steps        | a soft swish, and a faint thud    |
+| `step_stone` | dungeons         | steps        | a dry tap, and the toe after it   |
+| `step_wood`  | houses and shops | steps        | a hollow knock on the floorboards |
+
+There is one for each kind of region, in `places.ts`, and not for each tile. So the
+paving of a town sounds like the grass around it.
+
+How somebody walks is in `FOOTSTEPS` (`src/client/footsteps.ts`), by type of entity:
+
+- **`heft`**, from 0 to 1, where 0.5 is a grown-up. The step gets it as its `weight`.
+- **`cadence`**, in steps a second. It does not depend on how fast they go.
+- **`footwear`**, which is shoes, boots, bare feet, paws or hooves, and changes the sound
+  of the ground a little. What each does is in `FOOTWEAR`.
+
+Whoever is not in the list makes no sound. In the editor, **Weight** and **Feet** try out
+any of them.
+
 ## Proposed
 
 Not wired. Roughly in the order I would add them.
 
-| Name                       | When                                          | Why, and why not yet                                                                                         |
-| -------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `player_death`             | you die                                       | Dying should not sound like any other blow.                                                                  |
-| `creature_death`           | anything else dies                            | Same. The last blow already grunts, so it is not silent.                                                     |
-| `refused`                  | you eat at full health, or pick up when full  | Both do nothing at all today, which looks like a bug. Needs the server to say that it refused.               |
-| `chest_hit`                | a blow to a chest that does not break it      | It gives up an item each time, in silence.                                                                   |
-| `weapon_hit`               | a swing lands                                 | Would tell a hit from a miss, but whoever is hit mostly does so already.                                     |
-| `swing_sword`, `swing_axe` | in place of `weapon_swing`, by kind of weapon | The weight of each can be heard already. Worth it once they also differ in damage and speed.                 |
-| `wolf_bite`                | a wolf strikes                                | Zombies have such a sound and wolves do not.                                                                 |
-| `soldier_alarm`            | a soldier goes after somebody                 | Tells you that you are in trouble before he is on the screen.                                                |
-| `step_grass`, `step_stone` | every other stride, by tileset or tile        | Adds the most life, and the most noise: every villager walks. After the graphics are redone, and only yours. |
-| dungeon and night music    | in place of the one `daylight` loop           | A dungeon only filters it. The client can fade from one loop to another: only the tracks are missing.        |
+| Name                       | When                                          | Why, and why not yet                                                                                  |
+| -------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `player_death`             | you die                                       | Dying should not sound like any other blow.                                                           |
+| `creature_death`           | anything else dies                            | Same. The last blow already grunts, so it is not silent.                                              |
+| `refused`                  | you eat at full health, or pick up when full  | Both do nothing at all today, which looks like a bug. Needs the server to say that it refused.        |
+| `chest_hit`                | a blow to a chest that does not break it      | It gives up an item each time, in silence.                                                            |
+| `weapon_hit`               | a swing lands                                 | Would tell a hit from a miss, but whoever is hit mostly does so already.                              |
+| `swing_sword`, `swing_axe` | in place of `weapon_swing`, by kind of weapon | The weight of each can be heard already. Worth it once they also differ in damage and speed.          |
+| `wolf_bite`                | a wolf strikes                                | Zombies have such a sound and wolves do not.                                                          |
+| `soldier_alarm`            | a soldier goes after somebody                 | Tells you that you are in trouble before he is on the screen.                                         |
+| dungeon and night music    | in place of the one `daylight` loop           | A dungeon only filters it. The client can fade from one loop to another: only the tracks are missing. |
 
 Sounds for walking from one field to the next, for menus and for weather are left
 out on purpose: the first happens all the time, and the game has neither of the

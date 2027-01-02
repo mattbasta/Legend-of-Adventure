@@ -326,6 +326,16 @@ browser. No sound is quite the same twice.
 - [ ] `/efx flip`: speech is backwards. In a dungeon it echoes
 - [ ] Go through a door while somebody talks: they do not follow you inside
 
+### Footsteps
+
+- [ ] Walk in a field, a house and a dungeon: a swish, a knock and a tap that echoes. They
+      are quieter than all else, and stop when you do. Walk into a wall: silence
+- [ ] Tap a key quickly: no more steps than in walking
+- [ ] `/spn soldier`, `/spn child`, `/spn sheep` and `/spn wolf`: heavy boots, light and quick
+      shoes, small hooves with each hop, and paws that are hard to hear. None beyond 10
+      tiles
+- [ ] The other player's steps come from the side they are on. A spectator hears them all
+
 ### Places and hearing
 
 With headphones. `/god on` first. What should be there is in
@@ -371,6 +381,7 @@ Open `/editor/sounds` in one tab and the game in another.
       typed. Moving a slider changes the voice, and a reload brings it back
 - [ ] `hit_grunt`, from nobody: the synthesized one. From a child: a child's. With more
       Force it is louder and longer. Other words, with commas between them, take turns
+- [ ] `step_wood`: Weight and Feet change it, and are not saved
 - [ ] Nudge, undo, redo. Change a second sound and undo twice: the editor goes back to
       the first
 - [ ] Save to a file, reset all sounds, and load the file: your changes are back

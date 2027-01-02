@@ -16,7 +16,8 @@ function hash(text: string): number {
   return ((hashed ^ (hashed >>> 13)) >>> 0) / 2 ** 32;
 }
 
-const round = (value: number) => Math.round(value * 100) / 100;
+/** Adding 0 turns -0 into 0, which is all that JSON can say. */
+const round = (value: number) => Math.round(value * 100) / 100 + 0;
 
 /**
  * A voice of somebody's own. It comes from their eid and not from their dice,

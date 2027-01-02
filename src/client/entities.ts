@@ -1,3 +1,4 @@
+import { EntityType } from "../shared/entityType.ts";
 import { LOCAL_EID } from "../shared/localEid.ts";
 import type {
   EntityChanges,
@@ -29,6 +30,7 @@ type Entity = {
   /** When the server last told us about it, on the clock of frames. */
   heardAt: number;
   eid: string;
+  type: EntityType;
 
   canvas: HTMLCanvasElement;
   image: images.GameImages;
@@ -132,7 +134,7 @@ function update(eid: string, changes: EntityChanges) {
 }
 
 export function register(
-  props: Omit<EntityRecord, "type" | "proto">,
+  props: Omit<EntityRecord, "proto">,
   proto?: EntityRecord["proto"],
 ) {
   const direction = props.direction ?? [0, 1];
@@ -223,6 +225,7 @@ function registerLocal() {
   register(
     {
       eid: LOCAL_EID,
+      type: EntityType.player,
       x: 0,
       y: 0,
       // As on the server, which hears of it once there is a second level.
@@ -250,6 +253,8 @@ level.on("unload", function () {
 });
 
 export const getLocal = () => registry["local"]!;
+
+export const getAll = () => Object.values(registry);
 
 export const voiceOf = (eid: string | null): Voice | null =>
   (eid !== null && registry[eid]?.voice) || null;

@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, it } from "node:test";
 
-import { AMBIENT_SOUNDS, SOUND_NAMES } from "../src/client/soundTable.ts";
+import { FOOTWEAR } from "../src/client/footsteps.ts";
+import {
+  AMBIENT_SOUNDS,
+  SOUND_NAMES,
+  STEP_SOUNDS,
+} from "../src/client/soundTable.ts";
 import {
   formatOwn,
   GAME_PATCHES,
@@ -76,12 +81,12 @@ describe("the game's sounds", () => {
     assert.deepEqual(names.sort(), [...SOUND_NAMES].sort());
   });
 
-  const ambient = new Set<string>(AMBIENT_SOUNDS);
+  const quiet = new Set<string>([...AMBIENT_SOUNDS, ...STEP_SOUNDS]);
   for (const name of SOUND_NAMES) {
     it(`come out well however chance has it: ${name}`, () => {
       const patch = GAME_PATCHES[name];
       // What is in the background may be quiet, but has to be there.
-      const least = ambient.has(name) ? 0.05 : 0.1;
+      const least = quiet.has(name) ? 0.05 : 0.1;
       const extreme = (sign: number): Tweak =>
         Object.fromEntries(
           TWEAK_NAMES.map((t) => [t, sign * (patch.vary?.[t] ?? 0)]),
@@ -100,6 +105,25 @@ describe("the game's sounds", () => {
         assert.ok(samples.length < 3 * RATE, "it is too long");
         // Or it would click.
         assert.ok(Math.abs(samples.at(-1)!) < 0.01, "it is cut off");
+      }
+    });
+  }
+});
+
+describe("footsteps", () => {
+  for (const name of STEP_SOUNDS) {
+    it(`are short, and heavier ones louder, whatever is on the foot: ${name}`, () => {
+      const patch = GAME_PATCHES[name];
+      const volume = (samples: Float32Array) =>
+        samples.reduce((sum, sample) => sum + sample * sample, 0);
+      for (const [footwear, tweak] of Object.entries(FOOTWEAR)) {
+        const step = (weight: number) =>
+          render(patch, addTweaks(tweakBy(patch, { weight }), tweak), RATE);
+        const [light, heavy] = [step(0.1), step(1)];
+        assert.ok(volume(heavy) > volume(light) * 2, footwear);
+        assert.ok(peak(light) > 0.03 && peak(heavy) < 1, footwear);
+        // Nobody's next step comes before the last one is over.
+        assert.ok(heavy.length < RATE / 4, footwear);
       }
     });
   }
