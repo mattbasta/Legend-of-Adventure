@@ -89,11 +89,13 @@ Where what was built differs from the sketches further down:
   chests and pots in them came out the same to the last digit and the last
   item. Putting the trader behind the counter changes who is where, and
   wants the dice of item 9 first.
-- **Three things about those dice were kept.** Nobody starts along the
-  bottom of a region, as a place is rolled as if `y` were the top of a body
-  and tested as its bottom. A building's people are rolled from its door's
-  number and not its town, so the same family is behind the third door of
-  every town. And the last weapon prefix and the last food are never found.
+- **Two things about those dice were kept.** A building's people are rolled
+  from its door's number and not its town, so the same family is behind the
+  third door of every town. And the last weapon prefix and the last food are
+  never found. A third was kept and has since been put right: nobody started
+  along the bottom of a region, as a place was rolled as the top of a body and
+  tested as its bottom. That moved everyone, and refilled the chests and pots
+  of some buildings, which are rolled for after their people.
 - **The dice are one stream, thrown in the old order.** So `drawFloor`
   furnishes rooms in a second pass, `storage` throws chests at the whole
   room the way it always did, and `STORAGE_ROOM_CLEAR_COLUMN` is still

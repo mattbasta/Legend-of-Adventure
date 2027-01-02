@@ -15,6 +15,8 @@ ARG NPM_REGISTRY=https://registry.npmjs.org/
 FROM base AS client
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --prefer-offline --registry="$NPM_REGISTRY"
+# esbuild takes `strict` and the like from tsconfig.json, which extends the other.
+COPY tsconfig.json tsconfig.base.json ./
 COPY scripts ./scripts
 COPY src ./src
 COPY www ./www

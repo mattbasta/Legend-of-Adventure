@@ -12,6 +12,7 @@ import {
   roomAt,
   type LevelPlan,
 } from "../src/terrainGen/dungeons/levelPlan.ts";
+import { DUNGEONS } from "../src/terrainGen/dungeons/tiles.ts";
 import { OPPOSITE, Side } from "../src/terrainGen/plan.ts";
 import * as rng from "../src/rng.ts";
 
@@ -403,6 +404,46 @@ describe("a dungeon room", () => {
         );
       }
     }
+  });
+
+  it("takes you up or down from where its stairs are drawn", () => {
+    let stairwells = 0;
+    for (const parentID of PARENTS) {
+      for (const { id, type, x, y } of getLevelPlan(parentID).rooms) {
+        const { portals, tiles, width } = draw(parentID, x, y);
+        for (const portal of portals) {
+          const stairs =
+            portal.target === ".." ? DUNGEONS.stairsUp : DUNGEONS.stairsDown;
+          const at = tiles.indexOf(stairs);
+          assert.ok(at >= 0, id);
+          // They are in its bottom right corner.
+          assert.deepStrictEqual(
+            { x: portal.x + portal.width - 1, y: portal.y + portal.height - 1 },
+            { x: at % width, y: Math.floor(at / width) },
+            `${type} ${id} of ${parentID}`,
+          );
+        }
+        stairwells += type === DungeonRoomType.Stairwell ? 1 : 0;
+      }
+    }
+    assert.ok(stairwells > 30, `only ${stairwells} stairwells`);
+  });
+
+  it("does not take you back down when you come up into it", () => {
+    // Whoever went down by the stairs comes out below them. Whoever was
+    // teleported down has only the way out's own word for where to go.
+    const stairwell = getLevelPlan(parentID).rooms.find(
+      ({ type }) => type === DungeonRoomType.Stairwell,
+    )!;
+    const { x, y } = stairwell;
+    const above = draw(parentID, x, y);
+    const below = draw(`${parentID},dungeon:${x}:${y}`, 0, 0);
+    const [down] = above.portals;
+    const [up] = below.portals;
+    assert.strictEqual(up!.target, "..");
+    const arrival = { x: up!.destX, y: up!.destY, width: 1, height: 1 };
+    assert.ok(above.hitmap.fits(arrival.x, arrival.y, 1, 1));
+    assert.ok(!down!.collidingWithEntity(arrival));
   });
 
   it("is sealed where no passage was dug to it", () => {

@@ -477,19 +477,15 @@ export class Canvas {
   /**
    * Puts a creature somewhere on this canvas that it fits, and returns where.
    * Two can end up in the same place. Throws if nowhere was found.
-   *
-   * Nobody is put along the bottom of the canvas. The place is rolled as if
-   * `y` were the top of a body and tested with it as the bottom, which is how
-   * regions have always been filled, and who is where depends on it.
    */
   addEntityAnywhere(type: Creature, r: RNG, body = BODY): Point {
     for (let tries = 0; tries < TRIES; tries++) {
       const x = r.uniform() * (this.width - body.width);
-      const y = r.uniform() * (this.height - body.height);
+      const top = r.uniform() * (this.height - body.height);
       // Worked out as the region's coordinates only once, so that what is
       // tested is what is kept to the last bit.
       const left = this.#left + x;
-      const bottom = this.#top + y;
+      const bottom = this.#top + top + body.height;
       if (this.#fits(left, bottom, body.width, body.height)) {
         this.#drawing.entities.push({ type, x: left, y: bottom });
         return { x: left - this.#left, y: bottom - this.#top };

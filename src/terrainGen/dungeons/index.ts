@@ -38,8 +38,13 @@ const PASSAGES: Record<
   [Side.Left]: [0, 12, 4, 4],
 };
 
-/** Where whoever takes the stairs is put, in the room they lead to. */
-const ARRIVAL = { x: 14, y: 14 };
+/** Where whoever takes the stairs down is put, in the room they lead to. */
+const BELOW = { x: 14, y: 14 };
+/**
+ * Where whoever takes the stairs up is put, if they never came down them: a
+ * tile clear of the stairs down, which would take them right back.
+ */
+const ABOVE = { x: 14, y: 15 };
 
 /** What a room needs to be drawn: what it is for, and its ways out. */
 type RoomToDraw = Pick<LevelRoom, "type" | "passages">;
@@ -126,13 +131,13 @@ function paving(floor: Canvas, label: string): Canvas {
 function wayOut(floor: Canvas) {
   const paved = paving(floor, "way out");
   paved.set(2, 1, T.stairsUp);
-  paved.child(1, 0, 2, 2).portal("..", ARRIVAL);
+  paved.child(1, 0, 2, 2).portal("..", ABOVE);
 }
 
 function wayDown(floor: Canvas) {
   const paved = paving(floor, "way down");
   paved.set(2, 3, T.stairsDown);
-  paved.child(1, 0, 2, 2).portal("dungeon:0:0", ARRIVAL);
+  paved.child(1, 2, 2, 2).portal("dungeon:0:0", BELOW);
 }
 
 const nothing = () => {};
