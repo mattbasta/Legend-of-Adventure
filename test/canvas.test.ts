@@ -335,12 +335,20 @@ describe("who is on a canvas", () => {
       assert.strictEqual(type, EntityType.zombie);
       assert.ok(x >= 6 && x <= 10 && y >= 3 && y <= 7, `${x}, ${y}`);
     }
-    // All over the room and not in one spot, but for along the bottom.
+    // All over the room, and as likely along its edges as in the middle.
     const cells = new Set(
       entities.map(({ x, y }) => `${Math.floor(x)},${Math.floor(y - 0.5)}`),
     );
-    assert.ok(cells.size >= 10, `${cells.size} cells`);
-    assert.ok(entities.every(({ y }) => y < 6));
+    assert.ok(cells.size >= 14, `${cells.size} cells`);
+    const along = {
+      top: entities.filter(({ y }) => y < 4).length,
+      bottom: entities.filter(({ y }) => y > 6).length,
+      left: entities.filter(({ x }) => x < 7).length,
+      right: entities.filter(({ x }) => x > 9).length,
+    };
+    for (const [edge, count] of Object.entries(along)) {
+      assert.ok(count > 40, `${count} along the ${edge}`);
+    }
   });
 
   it("gives up where there is no room for one", () => {
