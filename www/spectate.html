@@ -1,23 +1,23 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <title>Legend of Adventure: spectating</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <link rel="stylesheet" href="/static/fonts.css" />
     <link rel="stylesheet" href="/static/style.css" />
     <link rel="icon" href="/static/images/favicon.png" />
   </head>
   <body class="loading">
-    <div>
-      <!-- There is no inventory below it to stay clear of. -->
-      <div id="chatbox" style="bottom: 0">
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-      </div>
-      <div id="bg_tile_wrap">
+    <!-- The buttons and the settings are made by src/client/. -->
+    <div id="game" class="watching offline">
+      <div id="scene">
         <canvas id="output_full"></canvas>
+        <div id="chatbox" role="log" aria-label="Chat">
+          <div id="messages"></div>
+        </div>
       </div>
     </div>
     <script type="text/javascript" src="/static/spectate.js"></script>

@@ -1,29 +1,34 @@
 import * as comm from "./comm.ts";
+import { h } from "./dom.ts";
+import { button } from "./press.ts";
 
-// Sits below the loading spinner, which shows whenever there is no level.
-const banner = document.createElement("div");
-banner.setAttribute("role", "status");
-Object.assign(banner.style, {
-  position: "fixed",
-  top: "calc(50% + 40px)",
-  width: "100%",
-  textAlign: "center",
-  color: "#fff",
-  font: 'bold 32px "Pixel Operator", monospace',
-  zIndex: "7",
-  pointerEvents: "none",
-});
-document.body.appendChild(banner);
+const game = document.getElementById("game") as HTMLDivElement;
+const scene = document.getElementById("scene") as HTMLDivElement;
 
-comm.connection.on("waiting", (outage) => {
-  banner.textContent = outage;
-});
-comm.connection.on("ended", (reason) => {
-  banner.textContent = reason;
-});
+// Below the picture that shows whenever there is no level.
+const text = h("p", { role: "status" });
+const banner = h("div", { id: "status" }, text);
+scene.append(banner);
+
+// By the time there is something to say, there may be no server to get it from.
+document.fonts.load('bold 24px "Pixel Operator"').catch(console.error);
+
+const say = (what: string) => {
+  text.textContent = what;
+};
+
+comm.connection.on("waiting", say);
+comm.connection.on("ended", say);
 comm.connection.on("connected", () => {
-  banner.textContent = "";
+  say("");
+  game.classList.remove("offline");
 });
+comm.connection.on("disconnected", () => game.classList.add("offline"));
 comm.connection.on("outdated", () => {
-  banner.textContent = "There is a new version. Please reload the page.";
+  say("There is a new version. Please reload the page.");
+  // The server is there, but nothing we say to it will do anything.
+  game.classList.add("offline", "outdated");
+  banner.append(
+    button("Reload", () => location.reload(), { className: "gold" }),
+  );
 });

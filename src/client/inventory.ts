@@ -1,4 +1,5 @@
 import * as comm from "./comm.ts";
+import EventTarget from "./events.ts";
 import * as keys from "./keys.ts";
 import * as sound from "./sound.ts";
 
@@ -13,11 +14,14 @@ const slots: [ItemSlot, ItemSlot, ItemSlot, ItemSlot, ItemSlot] = [
 const count = [0, 0, 0, 0, 0];
 let selected = 0;
 
+const events = new EventTarget<{ changed: [] }>();
+
 comm.messages.on("inventory", (message) => {
   message.slots.forEach((slot, i) => {
     slots[i] = slot?.code ?? null;
     count[i] = slot?.count ?? 0;
   });
+  events.fire("changed");
 });
 
 // The next connection comes with a new player and a new inventory.
@@ -25,6 +29,7 @@ comm.connection.on("disconnected", () => {
   slots.fill(null);
   count.fill(0);
   selected = 0;
+  events.fire("changed");
 });
 
 function incrSel(incr: number) {
@@ -32,7 +37,7 @@ function incrSel(incr: number) {
   selected = (selected + incr + slots.length) % slots.length;
 }
 
-function cycle(to: "forward" | "back") {
+export function cycle(to: "forward" | "back") {
   if (!comm.send({ type: "cycle", to })) return;
   incrSel(to === "forward" ? 1 : -1);
   // With fewer than two things in it, nothing moves.
@@ -48,7 +53,7 @@ keys.up.on("KeyL", useSelected);
 keys.up.on("Space", useSelected);
 
 /** Uses what is in a slot right where it is, if there is anything. */
-function useSlot(slot: number) {
+export function useSlot(slot: number) {
   if (!slots[slot]) return;
   comm.send({ type: "use", slot });
 }
@@ -61,7 +66,8 @@ slots.forEach((_, slot) => {
   });
 });
 
-function dropSelected() {
+/** Drops one of what is in the hand. */
+export function dropSelected() {
   comm.send({ type: "drop" });
 }
 keys.up.on("KeyQ", dropSelected);
@@ -76,3 +82,5 @@ export const setSelected = (sel: number) => {
 };
 export const getContents = () => [...slots];
 export const getCount = (i: number) => count[i]!;
+
+export const on = events.endpoint().on;

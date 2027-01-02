@@ -1,10 +1,9 @@
 import { LOCAL_EID } from "../shared/localEid.ts";
-import type { Heading } from "../shared/messages.ts";
 import * as comm from "./comm.ts";
 import * as entities from "./entities.ts";
 import { runGame } from "./gameLoop.ts";
+import { getHeading, letGo } from "./heading.ts";
 import * as hitmapping from "./hitmapping.ts";
-import * as keys from "./keys.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
 import { steer, walk } from "./steering.ts";
@@ -34,10 +33,10 @@ comm.connection.on("disconnected", () => {
 });
 
 // Coming out of a portal, the way we were going can lead straight back into it.
-// So we stop there, and wherever we did not walk to at all, until a key is
-// pressed anew. Walking off the edge is just walking on.
+// So we stop there, and wherever we did not walk to at all, until the player
+// starts anew. Walking off the edge is just walking on.
 comm.messages.on("leavingLevel", () => {
-  if (!sliding) keys.releaseArrows();
+  if (!sliding) letGo();
 });
 
 /** Two decimals are plenty, and a lot shorter. */
@@ -67,13 +66,8 @@ function slide(dx: number, dy: number, x: number, y: number) {
 
 function tick(ms: number) {
   // Move Avatar
-  let _x: Heading[0] = 0;
-  let _y: Heading[1] = 0;
-  if (keys.keys.leftArrow) _x = -1;
-  else if (keys.keys.rightArrow) _x = 1;
-  if (keys.keys.upArrow) _y = -1;
-  else if (keys.keys.downArrow) _y = 1;
-  const pressed: Heading = [_x, _y];
+  const pressed = getHeading();
+  const [_x, _y] = pressed;
 
   const avatar = entities.getLocal();
 
@@ -134,6 +128,6 @@ const loop = runGame({ step: tick, steered: LOCAL_EID });
 // that is let go of meanwhile is never reported either.
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
-  keys.releaseArrows();
+  letGo();
   if (loop.running) tick(settings.stepMs);
 });

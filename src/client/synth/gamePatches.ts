@@ -21,6 +21,20 @@ export const withOwn = (text: string): Patches => ({
 });
 
 /**
+ * Reads a file of sounds, which need not have all of them. Throws if it is no good,
+ * with a message for whoever picked it.
+ */
+export function readFile(text: string): {
+  patches: Partial<Patches>;
+  count: number;
+} {
+  const patches = parsePatches(JSON.parse(text), SOUND_NAMES);
+  const count = Object.keys(patches).length;
+  if (!count) throw new Error("None of its sounds are in this game");
+  return { patches, count };
+}
+
+/**
  * Only what differs from the game, so that the rest keeps up with it, or null if
  * nothing does.
  */

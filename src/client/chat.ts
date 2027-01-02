@@ -1,13 +1,19 @@
 import { LOCAL_EID } from "../shared/localEid.ts";
 import { showMessage } from "./chatLog.ts";
 import * as comm from "./comm.ts";
+import { chatButton } from "./corner.ts";
 import * as entities from "./entities.ts";
 import * as keys from "./keys.ts";
 import * as level from "./level.ts";
+import * as panels from "./panels.ts";
+import { iconButton, onPress } from "./press.ts";
 import * as sound from "./sound.ts";
 
-const chatbox = document.getElementById("chatbox") as HTMLDivElement;
-const textbox = document.getElementById("talkbar") as HTMLInputElement;
+const form = document.getElementById("talkbar") as HTMLFormElement;
+const textbox = form.querySelector("input")!;
+
+form.prepend(iconButton("close", "Close chat", () => panels.close("chat")));
+form.append(iconButton("send", "Send", () => form.requestSubmit()));
 
 comm.messages.on("youDied", () => {
   showMessage("<span>You have died.</span>");
@@ -19,47 +25,39 @@ function sayOwn(text: string) {
   sound.say(LOCAL_EID, text, x, y);
 }
 
-export function stopChat() {
-  textbox.value = "";
-  // Hiding it is not enough: it would go on swallowing keys until the browser
-  // got around to taking the focus away.
-  textbox.blur();
-  textbox.style.display = "none";
-  chatbox.style.bottom = "100px";
-}
-
-level.on("pause", stopChat);
-
-export function startChat() {
-  if (!comm.isConnected()) return;
-  textbox.style.display = "block";
-  setTimeout(function () {
-    textbox.focus();
-  }, 0);
-  textbox.onkeydown = function (e) {
-    e.stopPropagation();
-    switch (e.code) {
-      case "Enter": {
-        const text = textbox.value;
-        if (text && comm.send({ type: "chat", text })) {
-          showMessage(text);
-          if (!text.startsWith("/")) sayOwn(text);
-        }
-        stopChat();
-        break;
-      }
-      case "Escape":
-        stopChat();
-    }
-  };
-  // This stops keyup events from mucking with the game.
-  textbox.onkeyup = function (e) {
-    e.stopPropagation();
-  };
-  chatbox.style.bottom = "130px";
-}
-
-comm.ready.then(() => {
-  keys.up.on("KeyT", startChat);
-  keys.up.on("Escape", stopChat);
+panels.on("changed", (open, before) => {
+  if (before === "chat") {
+    textbox.value = "";
+    // Hiding it is not enough: it would go on swallowing keys until the browser
+    // got around to taking the focus away.
+    textbox.blur();
+  }
+  // At once, as a phone only brings up its keyboard while it handles a press.
+  if (open === "chat") textbox.focus();
 });
+
+level.on("pause", () => panels.close("chat"));
+
+function startChat() {
+  if (comm.isConnected()) panels.show("chat");
+}
+onPress(chatButton, startChat);
+keys.up.on("KeyT", startChat);
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const text = textbox.value;
+  if (text && comm.send({ type: "chat", text })) {
+    showMessage(text);
+    if (!text.startsWith("/")) sayOwn(text);
+  }
+  panels.close("chat");
+});
+
+textbox.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") panels.close("chat");
+});
+// This stops key events from mucking with the game.
+for (const type of ["keydown", "keyup"] as const) {
+  textbox.addEventListener(type, (e) => e.stopPropagation());
+}

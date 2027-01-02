@@ -1,16 +1,13 @@
-# Mobile UI design
+# Mobile UI
 
 What the game looks like, and how it is played, on a phone, and what of it the
-desktop gets too. This is a design: nothing of it is built. The owner reviewed
-the first round on 2027-01-01, and [what they decided](#what-was-decided) is in.
+desktop has too. The owner reviewed the design on 2027-01-01, and
+[what they decided](#what-was-decided) is in.
 
 **The design:**
 [Legend of Adventure mobile UI](https://claude.ai/artifact/4rcUAtspwtG6BqrBPQptRw)
 (private to the owner until they share it). The first board, "Playing (try it)",
 works: walk, use, cycle and drop items, chat, and change the settings.
-
-Today nothing in the game answers to touch but the chat's text field, and there
-is no way to open that without a keyboard.
 
 In short:
 
@@ -18,11 +15,11 @@ In short:
   only cover the game when the stick is used up there.
 - **Sideways and on a tablet**, the same controls lie over the scene in the
   lower corners, at the same size.
-- **The desktop** gets the settings, the fading chat and the loading picture. Its
-  inventory stays as it is.
+- **The desktop** has the settings, the fading chat and the loading picture too. Its
+  inventory is as it was.
 - Everything that can be done has a button that can be seen. Nothing needs a
   gesture that the player has to find out about.
-- The look comes from the brackets around today's inventory slots: silver at
+- The look comes from the brackets around the desktop's inventory slots: silver at
   rest, gold while pressed, dark when empty or off.
 
 ## The controls
@@ -40,12 +37,17 @@ In short:
 - **The stick** has a base of 96 CSS pixels, and its knob reaches 16 past the
   edge when pushed all the way. The settings have a fixed pad of 120 for those
   who prefer one.
-- **Health** is ten hearts, top left. Below 30 they jump, as today, and the edge
-  of the scene turns red.
+- **Health** is ten hearts, top left. Below 30 they jump, as on the desktop, and
+  the edge of the scene turns red.
 - **Typing** replaces the deck with the phone's keyboard. The text field sits
   right above it, with the log and the player above that.
-- **Connection**: the same messages as today, with the controls dark. A new
-  version gets a Reload button.
+- **Connection**: the same messages as on the desktop, with the controls dark. A
+  new version gets a Reload button, everywhere. Sideways the controls make room
+  for it.
+
+Whether there are touch controls is up to `(pointer: coarse)` in `style.css`, and
+nothing else: they are always made, and hidden where a mouse is what people use. A
+tablet held sideways is as wide as a small laptop, so the width would not do.
 
 ## The chat log
 
@@ -60,8 +62,8 @@ fades as a whole, however many lines it takes.
 - **While the chat is open, everything is at 100%.** Closing it goes back to what
   the age says, so old messages are gone at once.
 
-This replaces the rules in `style.css` that dim the first three lines, and the
-limit in `chatLog.ts`, which lets eleven through.
+`chatLog.ts` sets the most, and an animation in `style.css` does the fading. It
+goes on while the chat is open, where it does not show.
 
 The newest message is always at the bottom, and the others keep their places
 while they fade. Sideways, the log therefore sits above the stick, not below the
@@ -73,24 +75,28 @@ while open.
 Sound, music, mute, and loading your own sounds. It leaves the hearts in view,
 because the game does not pause. Upright, the deck goes on working as well.
 
-"Walk with" is for the stick and the pad, so it shows only where the touch
-controls do. One test should decide both. The best one is probably
-`(pointer: coarse)` and not the width: a tablet held sideways is as wide as a
-small laptop.
+- **Sound** is everything that is not music: voices and ambience too.
+- Both go from 0 to 10. **8 is where they start**, and how loud everything was
+  before there were settings, so there is a little room above it.
+- While there are sounds of your own, the button that loads them is **Reset**, and
+  brings back the game's. The [sound editor](sound-system.md) makes such files.
+- **Walk with** is for the stick and the pad, so it shows only where the touch
+  controls do.
+- The browser remembers all of it.
 
-On the desktop a gear in the top right opens it, and the M key goes on muting.
+A gear in the top right opens it, on the desktop too, and the M key goes on muting.
+Only one of the settings and the chat is open at a time. Escape closes either.
 
 ## Spectating
 
-Spectators get the gear and the speech bubble, and no other controls. Their
+Spectators have the gear and the speech bubble, and no other controls. Their
 settings have no "Walk with". The speech bubble turns gold and shows the whole
 log at 100%, with no text field, until it is pressed again.
 
 ## Loading
 
-Eight squares going round, with one of them gold, in place of
-`ajax-loader.gif`. It is the same on every page, with the message below it when
-there is one.
+Eight squares going round, with one of them gold. It is the same on every page,
+with the message below it when there is one.
 
 ## Sizes
 
@@ -113,6 +119,15 @@ In Pixelify Sans a 2 was hard to tell from an 8, and a 5 from an S or a 9. So th
 copy in `www/fonts/` has a 2 with a flat bottom and a 5 with a flat top. The
 boards still show the old ones.
 
+Which layout is used depends on the size of the window, where there are touch
+controls:
+
+| Window                         | Layout                                              |
+| ------------------------------ | --------------------------------------------------- |
+| Up to 500 wide                 | The deck, a little tighter below 390 and 360        |
+| Wider                          | Over the scene, with smaller slots up to 640        |
+| At least 720 wide and 600 high | Over the scene, further from the edges, for tablets |
+
 ## What was decided
 
 By the owner, on 2027-01-01:
@@ -128,28 +143,41 @@ By the owner, on 2027-01-01:
 Left out: a mirrored layout for the left hand, and walking to where one taps,
 which would need the client to find a path.
 
-## What building it touches
+## Where it is
 
-| Where                                                      | What                                                                                                                                            |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `www/index.html`, `www/spectate.html`                      | A viewport meta tag, which neither has, with `viewport-fit=cover`                                                                               |
-| `www/style.css`                                            | The layouts, safe areas, `touch-action: none` on the controls, and the loading picture                                                          |
-| `src/client/level.ts`                                      | Centre on the part of the window that can be seen, not on all of it. Needed for the deck and the keyboard                                       |
-| `src/client/keys.ts`                                       | A second source for the four directions. `releaseArrows` has to let go of the stick too, or the player walks straight back out through a portal |
-| `src/client/inventory.ts`                                  | Export cycle and drop, which only keys can reach today                                                                                          |
-| `src/client/playerStatsOverlay.ts`                         | Slots and hearts, now one canvas that listens to the mouse only                                                                                 |
-| `src/client/chat.ts`, `src/client/chatLog.ts`              | The text field above the keyboard (`visualViewport`), the age of each message, and the fade                                                     |
-| `src/client/mute.ts`, `src/client/audio.ts`                | Mute from a button, and a volume each for sound and music. The message that says "M turns it on" is wrong on a phone                            |
-| `src/client/connectionStatus.ts`, `src/client/outdated.ts` | The Reload button                                                                                                                               |
-| `src/client/spectate.ts`                                   | The gear and the speech bubble                                                                                                                  |
-| A new module for the settings                              | Used by the game and the spectate page. `src/client/settings.ts` is taken: it holds constants                                                   |
+All of it is in `src/client/`, and the protocol knows nothing about it.
 
-The protocol does not change.
+| File                            | What                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------ |
+| `viewport.ts`                   | Keeps the game on the part of the window that can be seen, above the keyboard              |
+| `stick.ts`                      | From where a thumb is to one of eight directions. Nothing but sums, so it has tests        |
+| `heading.ts`                    | Where the player wants to go, by the keys or the stick. A portal lets go of both           |
+| `touchControls.ts`              | The stick, the slots, the arrows, the hand and Drop                                        |
+| `press.ts`                      | Buttons: gold while held, act when let go, and don't when slid off                         |
+| `hearts.ts`, `heartFrames.ts`   | The ten hearts                                                                             |
+| `itemArt.ts`                    | Where the picture of an item is, for the slots here and for the desktop's canvas           |
+| `corner.ts`                     | The gear and the speech bubble                                                             |
+| `panels.ts`                     | Which of the chat and the settings is open. `data-open` on `#game` says it to `style.css`  |
+| `settingsPanel.ts`, `volume.ts` | The settings, and how loud things are. `settings.ts` is something else: it holds constants |
+| `chat.ts`, `chatLog.ts`         | The text field, and the log                                                                |
+| `connectionStatus.ts`           | The messages about the connection, and the Reload button                                   |
+
+`www/style.css` has all of the layouts. The art is in `www/images/ui/`,
+at half the size it shows at.
+
+## Safari
+
+Tried in the simulator, on an iPhone and an iPad with iOS 27. All of it works there, but
+on a phone held sideways there is little room to type:
+
+- The keyboard leaves about 46 CSS pixels. That is enough for the
+  text field, and for nothing of the game or the log.
+- With more than one tab open there are only 2 left, since the row of tabs takes
+  the rest. The field is there, but cannot be seen. There is nothing a page can do
+  about that.
 
 ## Not checked
 
-- Anything on a real phone: whether thumbs reach, the real keyboard, the notch,
-  and sharpness at density 3.
-- How it reads over the new art. The scenes are today's tiles at the new size.
-- The working board in Claude Design itself. Its own code passed when run
-  outside of it in Chrome, with a mouse and with two fingers at once.
+- Anything in a real hand: whether thumbs reach, and how it feels.
+- Android, other than as Chrome on a computer that pretends to be a phone.
+- As an app on the home screen, which would also get rid of Safari's bars.

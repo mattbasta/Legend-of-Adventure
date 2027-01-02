@@ -56,11 +56,7 @@ window.addEventListener("keyup", function (e) {
   keypress(e, false);
 });
 
-/**
- * Lets go of the arrows, until they are pressed anew. For when it is not known
- * whether they are still down, or when going on would lead somewhere else than
- * the player meant to go.
- */
+/** Lets go of the arrows, until they are pressed anew. */
 export function releaseArrows() {
   keys.leftArrow = false;
   keys.upArrow = false;

@@ -8,6 +8,7 @@ import {
   formatOwn,
   GAME_PATCHES,
   isChanged,
+  readFile,
   withOwn,
 } from "../src/client/synth/gamePatches.ts";
 import {
@@ -107,6 +108,21 @@ describe("the game's sounds", () => {
 it("the death waker summons for as long as it shakes", () => {
   const { length } = render(GAME_PATCHES.death_waker_summon, {}, RATE);
   isAbout(length / RATE, 2.5, 0.02);
+});
+
+describe("a file of sounds", () => {
+  it("need not have all of them", () => {
+    const { patches, count } = readFile(
+      JSON.stringify({ potion: GAME_PATCHES.potion }),
+    );
+    assert.equal(count, 1);
+    assert.deepEqual(patches, { potion: GAME_PATCHES.potion });
+  });
+
+  it("says what is wrong with it", () => {
+    assert.throws(() => readFile("{}"), /None of its sounds are in this game/);
+    assert.throws(() => readFile("not a file of sounds"), SyntaxError);
+  });
 });
 
 describe("render", () => {

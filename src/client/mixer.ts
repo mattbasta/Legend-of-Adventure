@@ -9,6 +9,9 @@ import { makeEcho } from "./synth/echo.ts";
  */
 export type Channel = "sounds" | "voices" | "ambience" | "ours";
 
+/** What the player turns up and down: music, or everything that is not. */
+export type Part = "sound" | "music";
+
 /** Something that plays, and that can be faded. */
 export interface Playing {
   source: AudioBufferSourceNode;
@@ -55,7 +58,6 @@ const PANNED = Math.SQRT2;
  */
 export class Mixer {
   private readonly ctx: BaseAudioContext;
-  /** Each is one thing for the player to turn up or down. */
   private readonly channels: Record<Channel, GainNode>;
   /** Where music goes in. */
   readonly music: GainNode;
@@ -166,12 +168,19 @@ export class Mixer {
   }
 
   setMuted(isMuted: boolean): void {
-    // Not at once, which would click.
-    this.volume.gain.setTargetAtTime(
-      isMuted ? 0 : 1,
-      this.ctx.currentTime,
-      0.02,
-    );
+    this.turn(this.volume, isMuted ? 0 : 1);
+  }
+
+  /** Turns a part up or down. 1 is how loud it is made to be. */
+  setVolume(part: Part, gain: number): void {
+    const nodes =
+      part === "music" ? [this.music] : Object.values(this.channels);
+    for (const node of nodes) this.turn(node, gain);
+  }
+
+  /** Not at once, which would click. */
+  private turn({ gain }: GainNode, value: number): void {
+    gain.setTargetAtTime(value, this.ctx.currentTime, 0.02);
   }
 
   // ----- what it is made of -----------------------------------------------

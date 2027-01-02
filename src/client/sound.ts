@@ -21,6 +21,7 @@ import {
 import { between, NowAndThen } from "./nowAndThen.ts";
 import { type Occasion, PLACES } from "./places.ts";
 import { type OurSound, SOUND_NAMES, type SoundName } from "./soundTable.ts";
+import type { Patches } from "./synth/gamePatches.ts";
 import { loadPatches, onPatchesChanged } from "./synth/ownPatches.ts";
 import { wordsOf } from "./synth/patch.ts";
 import { type Cause, perform } from "./synth/perform.ts";
@@ -59,10 +60,13 @@ const takes = new Takes<SoundName, AudioBuffer>({
   },
 });
 takes.prepare(SOUND_NAMES);
-onPatchesChanged((changed) => {
+
+/** Plays these sounds from now on. */
+export function usePatches(changed: Patches) {
   patches = changed;
   takes.prepare(SOUND_NAMES);
-});
+}
+onPatchesChanged(usePatches);
 
 const loops = new Map<LoopName, AudioBuffer>();
 

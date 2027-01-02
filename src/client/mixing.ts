@@ -11,6 +11,20 @@ export const loopUrls = (name: string) => [
   `/static/music/${name}.mp3`,
 ];
 
+/** The player sets a volume to a whole number from 0 up to this. */
+export const LOUDEST = 10;
+/** Where it is until they do. Everything is made to sound right like that. */
+const USUAL = 8;
+
+/** What to multiply by for a volume. The steps sound about as large as another. */
+export const gainAt = (volume: number) => (volume / USUAL) ** 2;
+
+/** Reads a volume that the browser remembered, or didn't. */
+export function parseVolume(text: string | null): number {
+  const isVolume = text !== null && /^\d+$/.test(text);
+  return isVolume && Number(text) <= LOUDEST ? Number(text) : USUAL;
+}
+
 /** How far away a sound can be heard, in tiles. */
 const EARSHOT = 25;
 

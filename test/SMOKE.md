@@ -22,6 +22,9 @@ Run the sections a change touches. Start the server with `npm run dev` (set
 - [ ] Chat (T): multi-word message reaches a second client intact
 - [ ] Chat is white, on a shade that follows each line of text and is not one big
       box; the box to type in ends where the chat does
+- [ ] Say ten things quickly: the higher up, the fainter. Each fades away from one
+      to six seconds after it came. T: all ten are back in full. Escape: the old ones
+      are gone at once
 - [ ] Reload with the cache off and the network throttled: names and item counts
       appear a little later than the rest, and never in another font. No request
       goes to another host, on `/`, `/spectate/EID` or `/editor/sounds`
@@ -111,6 +114,44 @@ both consoles open; neither should show an error.
 - [ ] `/tel 40 40`: gone from one spot and standing at the other
 - [ ] Go through a door, or close the tab: gone from the other's screen
 
+## Settings
+
+- [ ] The gear opens and closes them, and so does Escape. WASD still walks, and Space
+      on a button of the panel presses it rather than using what is in your hand
+- [ ] Sound down to 0: only music. Music down to 0 and Sound up: only the rest,
+      ambience and voices included. Each step of Sound ticks. A reload forgets nothing
+- [ ] Mute, by the button and by M: both show it, and the gear becomes a speaker
+- [ ] Load a file from the sound editor: it says how many sounds, they are heard, and
+      an open editor has them too. Reset: the game's own again. Load a picture: it says
+      why not, and nothing changes
+- [ ] No "Walk with" on a computer
+- [ ] `/spectate/EID`: the same settings. The speech bubble turns gold and shows the
+      whole log, with no field to type in, until it is pressed again
+
+## Touch
+
+On a phone, upright and then sideways. To get there from another machine, use the
+computer's address in place of `localhost`. Chrome's device toolbar will do for most
+of it, but has no keyboard and one finger.
+
+- [ ] Nothing is under the notch or the bar at the bottom. The scene is not zoomed by
+      pinching a button or tapping twice
+- [ ] Put a thumb down left of the middle of the scene: the stick comes to it. Push in
+      all eight directions, and let go: the player stops, still facing that way
+- [ ] Walk with one thumb and press the hand with the other: both work
+- [ ] The hand is gold while held, and used when let go. Slide off it first: nothing
+      happens. The same for the slots, the arrows and Drop
+- [ ] Hold the stick through a door: you stop on the other side, and the knob is no
+      longer gold, until the thumb has been back in the middle
+- [ ] Settings, Pad: a pad in place of the stick. A reload keeps it
+- [ ] The speech bubble brings up the keyboard, with the field right above it and the
+      log above that. Send something, and close it: all is where it was
+- [ ] Turn the phone while walking, and while the settings are open
+- [ ] The first touch starts the music
+- [ ] `/hea 20`: the hearts jump, and the edge of the scene is red
+- [ ] Stop the server: the spinner, and dark controls. Start it: all is back
+- [ ] The same on a tablet, and in a small window on it
+
 ## Spectating
 
 Type `/get #eid` into chat in one tab, and open `/spectate/EID` in a second one,
@@ -140,7 +181,8 @@ side by side.
 - [ ] Let go of the arrow just as you walk out of a house, and `/tel 30 90` with an
       arrow held: the spectator ends up where you are
 - [ ] Put another tab over the spectator's, walk ten tiles or more in a straight
-      line and say something: it is there when you come back
+      line and say something: it is there when you come back, or once the speech
+      bubble is pressed if that took more than six seconds
 - [ ] `kill -9` the server while watching, start it again and join: the spectator
       says "There is no such player.", and does not show the new one
 - [ ] `/spectate/nobody`: "There is no such player." and no further tries
@@ -202,7 +244,8 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
       further and further apart, never more than 15 seconds, and no messages.
       Start it again and you come back without a reload
 - [ ] Raise `PROTOCOL_VERSION` in `src/shared/protocolVersion.ts` with the page
-      open: once the server is back, the page reloads itself, once
+      open: once the server is back, the page reloads itself, once. If that does not
+      help, it says that there is a new version, with a button to reload
 - [ ] Load the page while the server runs with `MAX_CONNECTED_PLAYERS=1` and
       another tab has the place: "The server is full. Trying again…". Close the
       other tab and you get in

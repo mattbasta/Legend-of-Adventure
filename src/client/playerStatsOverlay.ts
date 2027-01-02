@@ -1,6 +1,6 @@
-import * as comm from "./comm.ts";
 import * as inventory from "./inventory.ts";
 import * as images from "./images.ts";
+import { artOf, ITEM_SIZE } from "./itemArt.ts";
 import {
   canDrawLabels,
   LABEL_CAP_HEIGHT,
@@ -38,9 +38,7 @@ canvas.addEventListener("mousemove", function (e) {
   redraw();
 });
 
-comm.messages.on("inventory", function () {
-  redraw();
-});
+inventory.on("changed", redraw);
 
 function useDown() {
   selected = true;
@@ -61,24 +59,6 @@ keys.up.on("KeyL", useUp);
 
 keys.down.on("Space", useDown);
 keys.up.on("Space", useUp);
-
-const weapon_order = ["sw", "bo", "ma", "ax", "ha", "st"];
-const weapon_prefixes_order = [
-  "plain",
-  "forged",
-  "sharp",
-  "broad",
-  "old",
-  "leg",
-  "fla",
-  "agile",
-  "bane",
-  "ench",
-  "evil",
-  "spite",
-  "ether",
-  "ancie",
-];
 
 /** Writes how many or how strong, on a shade that ends at `right`. */
 function drawLabel(text: string, right: number, top: number) {
@@ -103,27 +83,10 @@ function doRedraw(inventoryImg: HTMLImageElement, itemsImg: HTMLImageElement) {
     code: string | null,
   ) {
     if (!code) return;
-    let sy = 0;
-    let sx = 0;
-    let modifier;
-    if (code[0] == "w") {
-      // Weapons have special codes to allow modifiers
-      const attributes = code.slice(1).split(".");
-      sx = weapon_prefixes_order.indexOf(attributes[1]!) * 24 + 5 * 24;
-      sy = weapon_order.indexOf(attributes[0]!) * 24;
+    const art = artOf(code);
+    ctx.drawImage(itemsImg, art.x, art.y, ITEM_SIZE, ITEM_SIZE, x, y, w, h);
 
-      modifier = attributes[2];
-    } else {
-      const c = parseInt(code.slice(1), 10);
-      sx = (c % 5) * 24;
-      sy = Math.floor(c / 5) * 24;
-      if (code[0] === "p") {
-        sy += 120;
-      }
-    }
-    ctx.drawImage(itemsImg, sx, sy, 24, 24, x, y, w, h);
-
-    if (modifier) drawLabel(modifier, 24 + x, 49);
+    if (art.level) drawLabel(art.level, 24 + x, 49);
   }
 
   const slots = inventory.getContents();
@@ -222,5 +185,17 @@ export async function redraw() {
 
 redraw();
 labelFontSettled.then(redraw);
+
+/** So that the hearts shake. */
+let shaking: ReturnType<typeof setInterval> | null = null;
+player.on("health", () => {
+  if (!player.healthIsLow()) {
+    if (shaking) clearInterval(shaking);
+    shaking = null;
+  } else {
+    shaking ??= setInterval(redraw, 100);
+  }
+  redraw();
+});
 
 level.on("redraw", redraw);

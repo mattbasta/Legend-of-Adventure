@@ -1,27 +1,38 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
     <title>Legend of Adventure</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <link rel="stylesheet" href="/static/fonts.css" />
     <link rel="stylesheet" href="/static/style.css" />
     <link rel="icon" href="/static/images/favicon.png" />
   </head>
   <body class="loading">
-    <div>
-      <input type="text" id="talkbar" maxlength="2000" />
-      <div id="chatbox">
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-        <p></p>
-      </div>
-      <div id="inventory">
-        <canvas id="canvas_inventory" width="374" height="85"></canvas>
-      </div>
-      <div id="bg_tile_wrap">
+    <!-- The buttons and the settings are made by src/client/. -->
+    <div id="game" class="offline">
+      <div id="scene">
         <canvas id="output_full"></canvas>
+        <div id="chatbox" role="log" aria-label="Chat">
+          <div id="messages"></div>
+        </div>
+        <div id="inventory">
+          <canvas id="canvas_inventory" width="374" height="85"></canvas>
+        </div>
       </div>
+      <form id="talkbar">
+        <label>
+          <input
+            type="text"
+            aria-label="Say something"
+            maxlength="2000"
+            enterkeyhint="send"
+            autocomplete="off"
+          />
+        </label>
+      </form>
     </div>
     <script type="text/javascript" src="/static/client.js"></script>
   </body>

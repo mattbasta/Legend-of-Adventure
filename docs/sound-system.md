@@ -322,14 +322,18 @@ page. Nothing is ever sent back, so there is nothing to protect.
   voice is made of. That is only to try them out. They come from the server, so what is
   found there goes into `src/shared/voices.ts` by hand.
 
-Loading a file belongs in the game's settings too, once there are any: they only have
-to call `savePatches`.
+The game's settings can load such a file as well, and go back to the game's own sounds.
+Both read it with `readFile` in `gamePatches.ts`.
 
 ## Volume
 
-**M** mutes everything, and the browser remembers it. Levels for music, sounds and
-voices belong in a settings screen, which is tracked on its own. Each has a node of its
-own in `mixer.ts` for it to turn, and so does ambience.
+The [settings](mobile-ui.md#settings) have a level for music and one for everything
+else, which is sounds, voices and ambience. **M** mutes all of it, and so does a button
+in the settings. The browser remembers them.
+
+Levels go from 0 to 10, and multiply by `(level / 8)²`, so that each step sounds about as
+large as the last. 8 is where they start, and changes nothing. Voices and ambience each
+have a node of their own in `mixer.ts`, should they ever need a level of their own.
 
 A limiter at the end keeps ten zombies from clipping, at most 24 sounds play at
 once, and the same sound cannot start twice within 40 ms.

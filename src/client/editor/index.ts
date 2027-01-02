@@ -20,7 +20,12 @@ import {
   SOUND_NAMES,
   type SoundName,
 } from "../soundTable.ts";
-import { GAME_PATCHES, isChanged, type Patches } from "../synth/gamePatches.ts";
+import {
+  GAME_PATCHES,
+  isChanged,
+  type Patches,
+  readFile,
+} from "../synth/gamePatches.ts";
 import {
   loadPatches,
   onPatchesChanged,
@@ -33,7 +38,6 @@ import {
   MAX_WORDS_LENGTH,
   type Patch,
   parsePatch,
-  parsePatches,
   type Setting,
   type SettingName,
   SETTINGS,
@@ -47,7 +51,7 @@ import {
 import { type Cause, perform } from "../synth/perform.ts";
 import { render } from "../synth/render.ts";
 import { type Letters, speak } from "../synth/speech.ts";
-import { button, h } from "./dom.ts";
+import { button, h } from "../dom.ts";
 import { newLayer, nudge, START_NAMES, startFrom } from "./explore.ts";
 import { History } from "./history.ts";
 import { fromPosition, LOG_STEPS, toPosition } from "./scale.ts";
@@ -451,14 +455,13 @@ function download() {
 
 async function upload(file: File) {
   try {
-    const loaded = parsePatches(JSON.parse(await file.text()), SOUND_NAMES);
+    const { patches: loaded, count } = readFile(await file.text());
     const names = Object.keys(loaded) as SoundName[];
-    if (!names.length) throw new Error("None of its sounds are in this game");
     selected = names.includes(selected) ? selected : names[0]!;
     isTalking = false;
     commit({ ...history.current.patches, ...loaded }, selected);
     tell(
-      `Loaded ${names.length} ${names.length === 1 ? "sound" : "sounds"} from ${file.name}.`,
+      `Loaded ${count} ${count === 1 ? "sound" : "sounds"} from ${file.name}.`,
     );
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);

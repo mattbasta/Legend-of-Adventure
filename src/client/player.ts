@@ -1,15 +1,13 @@
 import * as comm from "./comm.ts";
 import { LOW_HEALTH } from "./constants.ts";
-// Circular with playerStatsOverlay (it draws our health); safe because both
-// modules only dereference each other inside event handlers, never at
-// module-evaluation time.
-import * as playerStatsOverlay from "./playerStatsOverlay.ts";
+import EventTarget from "./events.ts";
 import * as sound from "./sound.ts";
 
 const MAX_HEALTH = 100;
 
+const events = new EventTarget<{ health: [] }>();
+
 let health = MAX_HEALTH;
-let lowHealth: ReturnType<typeof setInterval> | null = null;
 
 comm.messages.on("health", function (message) {
   setHealth(Math.trunc(message.health));
@@ -21,17 +19,10 @@ comm.connection.on("disconnected", () => setHealth(MAX_HEALTH));
 function setHealth(newHealth: number) {
   health = newHealth;
   sound.setHealth(health);
-
-  if (healthIsLow()) {
-    if (!lowHealth)
-      lowHealth = setInterval(() => playerStatsOverlay.redraw(), 100);
-  } else {
-    if (lowHealth) clearInterval(lowHealth);
-    lowHealth = null;
-  }
-
-  playerStatsOverlay.redraw();
+  events.fire("health");
 }
 
 export const getHealth = () => health;
 export const healthIsLow = () => health < LOW_HEALTH;
+
+export const on = events.endpoint().on;

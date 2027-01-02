@@ -1,9 +1,16 @@
+/*
+ * The game, for players and spectators. What a phone has is at the end, and how
+ * it all came to be like this is in docs/mobile-ui.md.
+ */
 *,
 *:before,
 *:after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+}
+[hidden] {
+  display: none !important;
 }
 html,
 body {
@@ -12,49 +19,125 @@ body {
 body {
   background: #222;
   overflow: hidden;
+  overscroll-behavior: none;
 }
-body.loading {
-  background: #222 url(/static/images/ajax-loader.gif) no-repeat center center;
+
+/* ----- where things go --------------------------------------------------- */
+
+#game {
+  /* How far things stay from the top and the sides. */
+  --top: 24px;
+  --side: 24px;
+
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #fff;
+  font:
+    22px/26px "Pixelify Sans",
+    monospace;
+  -webkit-tap-highlight-color: transparent;
 }
-#bg_tile_wrap,
-#bg_tile_wrap {
-  z-index: 5;
+#scene {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
-#bg_tile_full {
+#output_full {
   position: absolute;
   top: 0;
   left: 0;
-  height: 100%;
-  width: 100%;
 }
+canvas {
+  image-rendering: pixelated;
+}
+#inventory {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 4;
+  line-height: 0;
+}
+
+/* ----- waiting ------------------------------------------------------------ */
+
+/* Behind the canvas, which covers it for as long as there is a level on it. */
+body.loading #scene::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 60px);
+  left: calc(50% - 24px);
+  width: 48px;
+  height: 48px;
+  background: url(/static/images/ui/spinner.png) 0 0 / 384px 48px;
+  image-rendering: pixelated;
+  animation: spin 0.96s steps(8) infinite;
+}
+@keyframes spin {
+  to {
+    background-position-x: -384px;
+  }
+}
+#status {
+  position: absolute;
+  top: calc(50% + 12px);
+  left: 30px;
+  right: 30px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  pointer-events: none;
+}
+/* There is nothing above it then. */
+.outdated #status {
+  inset: 0 30px;
+  justify-content: center;
+}
+#status p {
+  max-width: 600px;
+  font:
+    bold 24px/30px "Pixel Operator",
+    monospace;
+  text-align: center;
+  text-wrap: balance;
+}
+#status .button {
+  width: 120px;
+  height: 60px;
+  pointer-events: auto;
+}
+
+/* ----- chat --------------------------------------------------------------- */
+
+/* Upside down, so that it starts out scrolled to the end. */
 #chatbox {
   position: absolute;
-  bottom: 130px;
   left: 0;
+  bottom: 100px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column-reverse;
   max-width: 50%;
-  padding: 0.5em;
-  z-index: 6;
+  max-height: calc(100% - 100px);
+  padding: 16px;
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
 #chatbox,
-#talkbar {
+#talkbar input {
   font:
-    bold 32px "Pixel Operator",
+    bold 32px/36px "Pixel Operator",
     monospace;
 }
 #chatbox p {
-  color: #fff;
-  line-height: 36px;
-  opacity: 0;
   overflow-wrap: break-word;
-}
-#chatbox p + p {
-  opacity: 0.4;
-}
-#chatbox p + p + p {
-  opacity: 0.8;
-}
-#chatbox p + p + p + p {
-  opacity: 1;
 }
 /* The padding fills the line, so that the shades of two lines meet. */
 #chatbox .text {
@@ -62,6 +145,21 @@ body.loading {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   padding: 2px 8px;
+  animation: fade 5s linear 1s forwards;
+}
+/* From however much its place in the log lets it show, which is up to chatLog.ts. */
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+/* It goes on ageing meanwhile. */
+[data-open="chat"] #chatbox p,
+[data-open="chat"] #chatbox .text {
+  opacity: 1 !important;
+}
+#game:not([data-open="chat"]) #chatbox {
+  pointer-events: none;
 }
 #chatbox .text span {
   color: #f88;
@@ -69,28 +167,680 @@ body.loading {
 #chatbox .text span.nametag {
   color: #8cf;
 }
-#talkbar {
-  background: #000;
-  border-radius: 5px;
-  bottom: 100px;
-  color: #fff;
-  display: none;
-  left: 0.5em;
-  padding: 0 8px;
-  position: absolute;
-  width: calc(50% - 1em);
-  z-index: 1000;
+[data-open="chat"]:not(.watching) #chatbox {
+  bottom: 130px;
+  max-height: calc(100% - 130px);
+}
+.watching #chatbox {
+  bottom: 0;
+  max-height: 100%;
 }
 
-#talkbar.empty {
-  color: #aaa;
+#talkbar {
+  display: none;
+  position: absolute;
+  left: 16px;
+  bottom: 100px;
+  width: calc(50% - 32px);
+  z-index: 5;
 }
-#inventory {
-  z-index: 8;
-  position: fixed;
-  left: 0;
-  bottom: 0;
+[data-open="chat"] #talkbar {
+  display: flex;
 }
-canvas {
+#talkbar label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+#talkbar input {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: #000;
+  color: #fff;
+}
+#talkbar .button {
+  display: none;
+}
+
+/* ----- buttons ------------------------------------------------------------ */
+
+.button {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.button:focus-visible,
+#talkbar input:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.button > * {
+  position: relative;
+  z-index: 1;
+}
+/* Both frames are always there, or the first press would have to load its own. */
+.button::before,
+.button::after,
+#settings section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 16px solid transparent;
+  border-image: url(/static/images/ui/frame-silver.png) 8 fill;
   image-rendering: pixelated;
+  pointer-events: none;
+}
+.button::after,
+.button.gold::before,
+.button.pressed::before,
+.button[aria-expanded="true"]::before,
+.button[aria-pressed="true"]::before {
+  opacity: 0;
+}
+.button::after {
+  border-image-source: url(/static/images/ui/frame-gold.png);
+}
+.button.gold::after,
+.button.pressed::after,
+.button[aria-expanded="true"]::after,
+.button[aria-pressed="true"]::after {
+  opacity: 1;
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+  background: url(/static/images/ui/icons.png) calc(var(--place) * -24px) 0 /
+    216px 24px;
+  image-rendering: pixelated;
+}
+.gear {
+  --place: 0;
+}
+.mute {
+  --place: 1;
+}
+.chat {
+  --place: 2;
+}
+.left {
+  --place: 3;
+}
+.right {
+  --place: 4;
+}
+.close {
+  --place: 5;
+}
+.send {
+  --place: 6;
+}
+.plus {
+  --place: 7;
+}
+.minus {
+  --place: 8;
+}
+
+#corner {
+  position: absolute;
+  top: var(--top);
+  right: var(--side);
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+}
+/* There is the T key. */
+#game:not(.watching) .chat-button {
+  display: none;
+}
+
+/* ----- settings ----------------------------------------------------------- */
+
+#settings {
+  display: none;
+  position: absolute;
+  inset: 12px;
+  z-index: 6;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  pointer-events: none;
+}
+[data-open="settings"] #settings {
+  display: grid;
+}
+#settings section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 366px;
+  max-height: 100%;
+  padding: 18px;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#settings section::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background: rgba(26, 26, 26, 0.9);
+}
+#settings section > * {
+  position: relative;
+  z-index: 1;
+}
+#settings .title,
+#settings .named,
+#settings .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#settings h2 {
+  font: inherit;
+  font-size: 33px;
+}
+#settings .rows {
+  display: grid;
+  gap: 12px 30px;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+/* On a low screen the last rows fade for as long as there are more below. */
+@property --more {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@supports (animation-timeline: scroll(self)) {
+  #settings .rows {
+    mask-image: linear-gradient(#000 calc(100% - var(--more)), transparent);
+    animation: more linear;
+    animation-timeline: scroll(self);
+  }
+  @keyframes more {
+    from {
+      --more: 48px;
+    }
+  }
+}
+#settings .row {
+  gap: 12px;
+  min-height: 48px;
+}
+#settings .for-touch {
+  display: none;
+}
+#settings .choices {
+  display: flex;
+  gap: 6px;
+}
+#settings .word {
+  width: 78px;
+}
+#settings .wide {
+  width: 84px;
+}
+#settings .blocks {
+  display: flex;
+  gap: 6px;
+}
+#settings .blocks span {
+  width: 12px;
+  height: 24px;
+  background: #3a3a3a;
+  box-shadow: inset 0 2px #4b4b4b;
+}
+#settings .blocks .lit {
+  background: #ffae00;
+  box-shadow: inset 0 2px #ffde98;
+}
+#settings .told:empty {
+  display: none;
+}
+@media (min-width: 652px) {
+  #settings section {
+    max-width: 628px;
+  }
+  #settings .rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #settings .told {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Safari on a phone held sideways. All of it just fits like this. */
+@media (min-width: 652px) and (max-height: 349px) {
+  #settings section {
+    gap: 6px;
+    padding: 12px 18px;
+  }
+  #settings .rows {
+    row-gap: 6px;
+  }
+}
+
+/* ----- a screen that is played on with the thumbs ------------------------- */
+
+#controls,
+#deck,
+#hearts {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  /*
+   * Phones held sideways, where the controls lie over the lower corners of the
+   * scene. Notches are at the sides then.
+   */
+  #game {
+    --top: max(12px, calc(env(safe-area-inset-top) + 6px));
+    --side: max(
+      24px,
+      calc(env(safe-area-inset-left) + 12px),
+      calc(env(safe-area-inset-right) + 12px)
+    );
+    /* How far the buttons are from the bottom, and the stick from its corner. */
+    --low: max(24px, env(safe-area-inset-bottom));
+    --stick-low: max(36px, env(safe-area-inset-bottom));
+    --stick-left: calc(var(--side) + 6px);
+    --bag-low: var(--low);
+    --drop-low: calc(var(--low) + 114px);
+    --drop-right: var(--side);
+    --hand-right: var(--side);
+    --log-low: calc(var(--stick-low) + 120px);
+    --log-side: var(--side);
+    --log-width: 330px;
+    --slot: 60px;
+    --arrow: 48px;
+    --slot-gap: 6px;
+
+    touch-action: none;
+  }
+  #inventory {
+    display: none;
+  }
+
+  #controls {
+    display: block;
+  }
+  #controls > * {
+    position: absolute;
+  }
+  #ground {
+    top: 130px;
+    left: 0;
+    width: 50%;
+    bottom: 0;
+    z-index: 3;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  #walker {
+    left: var(--stick-left);
+    bottom: var(--stick-low);
+    z-index: 4;
+    width: 96px;
+    height: 96px;
+    pointer-events: none;
+  }
+  .stick {
+    position: absolute;
+    inset: 0;
+    background: url(/static/images/ui/stick.png) 0 0 / 96px 96px;
+    image-rendering: pixelated;
+  }
+  .knob {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: 56px;
+    height: 56px;
+    background: url(/static/images/ui/knobs.png) 0 0 / 112px 56px;
+    image-rendering: pixelated;
+  }
+  .knob.pushed {
+    background-position-x: -56px;
+  }
+  .pad {
+    position: absolute;
+    inset: -12px;
+    background: url(/static/images/ui/pad.png) 0 calc(var(--frame) * -120px) /
+      120px 1080px;
+    image-rendering: pixelated;
+  }
+
+  #controls .button {
+    z-index: 4;
+  }
+  #bag {
+    left: 0;
+    right: 0;
+    bottom: var(--bag-low);
+    z-index: 4;
+    display: flex;
+    justify-content: center;
+    gap: var(--slot-gap);
+    pointer-events: none;
+  }
+  #bag .button {
+    flex: 0 1 var(--slot);
+    min-width: 0;
+    height: 60px;
+    pointer-events: auto;
+  }
+  #bag .arrow {
+    flex: none;
+    width: var(--arrow);
+  }
+  #hand {
+    right: var(--hand-right);
+    bottom: var(--low);
+    width: 96px;
+    height: 96px;
+  }
+  #drop {
+    right: var(--drop-right);
+    bottom: var(--drop-low);
+    width: 72px;
+  }
+  .item {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    background: url(/static/images/items.png) 0 0 / 912px 720px;
+    image-rendering: pixelated;
+  }
+  .pressed .item {
+    top: 2px;
+  }
+  #controls .count,
+  #controls .level {
+    position: absolute;
+    padding: 0 5px;
+    background: rgba(0, 0, 0, 0.72);
+    line-height: 20px;
+  }
+  #controls .count:empty,
+  #controls .level:empty {
+    display: none;
+  }
+  #controls .count {
+    top: 2px;
+    right: 2px;
+  }
+  #controls .level {
+    bottom: 2px;
+    left: 2px;
+  }
+  #hand .count {
+    top: 10px;
+    right: 10px;
+  }
+  #hand .level {
+    bottom: 10px;
+    left: 10px;
+  }
+
+  /* There is nothing in it, or nothing that it could do. */
+  #controls .off::before,
+  .offline #controls .button::before,
+  .offline:not(.watching) .chat-button::before {
+    border-image-source: url(/static/images/ui/frame-off.png);
+  }
+  .offline #controls .icon,
+  .offline #walker,
+  .offline:not(.watching) .chat-button .icon {
+    opacity: 0.35;
+  }
+  .offline #drop {
+    color: #8a8a8a;
+  }
+
+  #game:not(.watching) .chat-button {
+    display: flex;
+  }
+
+  /* Each is as far from the next as the row is wide enough for. */
+  #hearts {
+    position: absolute;
+    top: calc(var(--top) + 16px);
+    left: var(--side);
+    z-index: 3;
+    display: flex;
+    gap: var(--heart-gap, 6px);
+    pointer-events: none;
+  }
+  .offline #hearts {
+    display: none;
+  }
+  #hearts span {
+    width: 18px;
+    height: 16px;
+    background: url(/static/images/ui/hearts.png) calc(var(--frame) * -18px) 0 /
+      180px 16px;
+    image-rendering: pixelated;
+  }
+  .low-health #hearts span:not(.empty) {
+    animation: jump 0.6s steps(1) infinite;
+  }
+  .low-health #hearts span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .low-health #hearts span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+  .low-health:not(.offline) #scene::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 24px solid transparent;
+    border-image: url(/static/images/ui/danger.png) 12 repeat;
+    image-rendering: pixelated;
+    pointer-events: none;
+  }
+
+  #chatbox,
+  #talkbar input {
+    font-size: 24px;
+    line-height: 30px;
+  }
+  #game #chatbox {
+    left: var(--log-side);
+    bottom: var(--log-low);
+    max-width: min(var(--log-width), calc(100% - 2 * var(--log-side)));
+    max-height: 240px;
+    /* Whole lines only, in browsers that can. */
+    max-height: round(
+      down,
+      min(240px, calc(100% - var(--log-low) - var(--top) - 42px)),
+      30px
+    );
+    padding: 0;
+  }
+  #game[data-open="chat"] #chatbox {
+    max-height: calc(100% - var(--log-low) - var(--top) - 42px);
+    touch-action: pan-y;
+  }
+  .watching {
+    --log-low: max(6px, calc(env(safe-area-inset-bottom) + 6px));
+    --log-width: 480px;
+  }
+
+  /* The keyboard takes the place of the controls. */
+  #game[data-open="chat"]:not(.watching) {
+    --log-low: 6px;
+    --log-width: 480px;
+  }
+  [data-open="chat"]:not(.watching) #controls,
+  [data-open="chat"]:not(.watching) #deck,
+  [data-open="chat"]:not(.watching) #corner {
+    display: none;
+  }
+  /* Sideways, Safari and its keyboard leave less room than this would like. */
+  #talkbar {
+    position: static;
+    flex: 0 1 calc(60px + env(safe-area-inset-bottom));
+    gap: 6px;
+    align-items: center;
+    width: auto;
+    min-height: 48px;
+    padding: 0 var(--log-side) env(safe-area-inset-bottom);
+    background: #222;
+  }
+  .keyboard #talkbar {
+    flex-basis: 60px;
+    padding-bottom: 0;
+  }
+  #talkbar .button {
+    display: flex;
+  }
+  #talkbar label::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 16px solid transparent;
+    border-image: url(/static/images/ui/frame-gold.png) 8 fill;
+    image-rendering: pixelated;
+  }
+  #talkbar input {
+    height: 48px;
+    padding: 0 14px;
+    /* The frame is gold for as long as it is there. */
+    outline: none !important;
+    border-radius: 0;
+    background: none;
+  }
+
+  /* The hearts stay in view, as the game goes on. */
+  #settings {
+    inset: calc(var(--top) + 42px) 12px 6px;
+    place-items: start center;
+  }
+  #settings .for-touch {
+    display: flex;
+  }
+  [data-open="settings"] #corner,
+  [data-open="settings"] #chatbox {
+    visibility: hidden;
+  }
+}
+
+/* Too narrow for a full row of slots between the stick and the hand. */
+@media (pointer: coarse) and (max-width: 640px) {
+  #game {
+    --slot: 48px;
+    --arrow: 36px;
+    --slot-gap: 3px;
+  }
+}
+
+/* Nothing in the middle fits together with the controls, other than with a deck. */
+@media (pointer: coarse) and (min-width: 501px) and (max-height: 599px) {
+  [data-open="settings"] #controls,
+  .outdated #controls {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 720px) and (min-height: 600px) {
+  #game {
+    --top: max(24px, calc(env(safe-area-inset-top) + 6px));
+    --side: 48px;
+    --low: 48px;
+    --stick-low: 48px;
+    --stick-left: 66px;
+    --log-low: 178px;
+    --log-width: 480px;
+  }
+  #settings {
+    place-items: center;
+  }
+}
+
+/* A phone held upright has a deck for the controls, below the scene. */
+@media (pointer: coarse) and (max-width: 500px) {
+  #game {
+    --side: 18px;
+    --low: max(24px, calc(env(safe-area-inset-bottom) + 14px));
+    --stick-low: var(--low);
+    --stick-left: 36px;
+    --bag-low: calc(var(--low) + 114px);
+    --drop-low: var(--low);
+    --drop-right: 126px;
+    --hand-right: 12px;
+    --log-low: 6px;
+    --log-side: 0px;
+    --log-width: 374px;
+    --slot: 60px;
+    --arrow: 48px;
+    --slot-gap: 6px;
+  }
+  #deck {
+    display: block;
+    flex: none;
+    height: calc(186px + var(--low));
+    border-top: 2px solid #000;
+    background: #222 url(/static/images/ui/bricks.png) 0 0 / 48px 24px;
+    box-shadow: inset 0 2px #5f5f5f;
+    image-rendering: pixelated;
+  }
+  /* What is next to a slot is not for walking. */
+  #bag {
+    padding: 0 12px;
+    pointer-events: auto;
+  }
+  #talkbar {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+@media (pointer: coarse) and (max-width: 389px) {
+  #game {
+    --heart-gap: 4px;
+  }
+}
+@media (pointer: coarse) and (max-width: 359px) {
+  #game {
+    --side: 12px;
+    --heart-gap: 1px;
+    --stick-left: 18px;
+    --arrow: 36px;
+  }
+  #drop {
+    width: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .low-health #hearts span:not(.empty) {
+    animation: none;
+  }
 }

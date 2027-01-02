@@ -5,6 +5,7 @@ import * as entities from "./entities.ts";
 import EventTarget from "./events.ts";
 import type { GameImages } from "./images.ts";
 import settings from "./settings.ts";
+import { onFit } from "./viewport.ts";
 
 interface Point {
   x: number;
@@ -13,8 +14,11 @@ interface Point {
 
 let offsetX = 0;
 let offsetY = 0;
-let offsetW = document.body.offsetWidth;
-let offsetH = document.body.offsetHeight;
+
+/** What the game is drawn in: all that the controls and the keyboard leave. */
+const scene = document.getElementById("scene") as HTMLDivElement;
+let offsetW = scene.clientWidth;
+let offsetH = scene.clientHeight;
 
 const tilesize = settings.tilesize;
 
@@ -36,11 +40,17 @@ const levelEvents = new EventTarget<{
   ];
 }>();
 
-window.addEventListener("resize", () => {
-  offsetW = document.body.offsetWidth;
-  offsetH = document.body.offsetHeight;
+function measure() {
+  const { clientWidth, clientHeight } = scene;
+  if (clientWidth === offsetW && clientHeight === offsetH) return;
+  offsetW = clientWidth;
+  offsetH = clientHeight;
   setCenterPosition();
-});
+}
+// In time for the next frame. The observer is a frame late, but also notices when
+// something else in the page makes room or takes it.
+onFit(measure);
+new ResizeObserver(measure).observe(scene);
 
 /** Not there until the server has sent the first level. */
 let levelData: LevelData;

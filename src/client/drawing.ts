@@ -302,9 +302,8 @@ comm.connection.on("disconnected", () => {
 });
 
 // Nothing is coming, so there is nothing to wait for either.
-comm.connection.on("ended", () => {
-  document.body.className = "";
-});
+comm.connection.on("ended", start);
+comm.connection.on("outdated", start);
 
 level.on("pause", stop);
 level.on("unpause", start);

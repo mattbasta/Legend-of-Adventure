@@ -5,14 +5,40 @@ import { describe, it } from "node:test";
 
 import {
   Crowd,
+  gainAt,
   heardFrom,
   LOOPS,
   loopUrls,
   LoopSwitch,
+  LOUDEST,
+  parseVolume,
   volumeAt,
 } from "../src/client/mixing.ts";
 
 const WWW = path.join(import.meta.dirname, "../www");
+
+describe("what the player turns up and down", () => {
+  it("leaves things as they were made until it is changed", () => {
+    assert.equal(gainAt(parseVolume(null)), 1);
+  });
+
+  it("goes from nothing to louder than that", () => {
+    assert.equal(gainAt(0), 0);
+    assert.ok(gainAt(LOUDEST) > 1 && gainAt(LOUDEST) < 2);
+  });
+
+  it("is remembered as it was", () => {
+    for (let volume = 0; volume <= LOUDEST; volume++) {
+      assert.equal(parseVolume(String(volume)), volume);
+    }
+  });
+
+  it("starts over if what was remembered makes no sense", () => {
+    for (const text of ["", "loud", "-1", "11", "2.5", "1e1"]) {
+      assert.equal(parseVolume(text), parseVolume(null), text);
+    }
+  });
+});
 
 describe("music files", () => {
   it("all exist", () => {

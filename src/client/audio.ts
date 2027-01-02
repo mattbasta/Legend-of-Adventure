@@ -1,5 +1,5 @@
 import { CLEAR, type Hearing } from "./hearing.ts";
-import { type Channel, Mixer, type Playing } from "./mixer.ts";
+import { type Channel, Mixer, type Part, type Playing } from "./mixer.ts";
 import { HERE } from "./mixing.ts";
 import type { Place } from "./places.ts";
 
@@ -56,6 +56,7 @@ let output: Output | null = null;
 
 // What it is to be like once there is one.
 let isMuted = false;
+const volumes: Record<Part, number> = { sound: 1, music: 1 };
 let place: Place | null = null;
 let hearing: Hearing = CLEAR;
 
@@ -64,6 +65,8 @@ export async function allowSound(): Promise<void> {
   if (!output) {
     const context = new AudioContext();
     const mixer = new Mixer(context, isMuted);
+    mixer.setVolume("sound", volumes.sound);
+    mixer.setVolume("music", volumes.music);
     mixer.setPlace(place);
     mixer.setHearing(hearing);
     output = { context, mixer };
@@ -79,6 +82,12 @@ export const isRunning = () => running() !== null;
 export function setMuted(muted: boolean) {
   isMuted = muted;
   output?.mixer.setMuted(muted);
+}
+
+/** Turns a part up or down. 1 is how loud it is made to be. */
+export function setVolume(part: Part, gain: number) {
+  volumes[part] = gain;
+  output?.mixer.setVolume(part, gain);
 }
 
 export function setPlace(next: Place | null) {
@@ -106,7 +115,8 @@ export function unlockOnGesture(onUnlock: () => void) {
     void allowSound();
     onUnlock();
   };
-  for (const type of ["keydown", "pointerdown", "click"]) {
+  // A finger counts when it is lifted, and not when it comes down.
+  for (const type of ["keydown", "pointerdown", "touchend", "click"]) {
     // Capturing, because the chat box keeps its key presses to itself.
     window.addEventListener(type, unlock, { capture: true });
   }
