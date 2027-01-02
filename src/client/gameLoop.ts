@@ -5,6 +5,7 @@ import { FixedStep } from "./fixedStep.ts";
 import { FrameLoop } from "./frameLoop.ts";
 import * as level from "./level.ts";
 import settings from "./settings.ts";
+import * as sound from "./sound.ts";
 
 export interface GameLoopOptions {
   /** Moves the game on by this much. */
@@ -27,6 +28,7 @@ export function runGame({ step, steered }: GameLoopOptions): FrameLoop {
     // A step can walk off the edge of the level, which stops the loop.
     for (let i = 0; i < steps && loop.running; i++) {
       step(settings.stepMs);
+      sound.walk(settings.stepMs);
     }
   };
   const loop: FrameLoop = new FrameLoop({

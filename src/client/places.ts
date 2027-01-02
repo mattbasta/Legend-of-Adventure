@@ -1,5 +1,5 @@
 import type { RegionType } from "../shared/regionType.ts";
-import type { AmbientSound } from "./soundTable.ts";
+import type { AmbientSound, StepSound } from "./soundTable.ts";
 
 /** Somewhere from the first to the second, and different each time. */
 type Between = readonly [least: number, most: number];
@@ -39,6 +39,8 @@ export interface Place {
   /** The same music everywhere, and what is left of it here. `low` is in hertz. */
   music: { level: number; low: number };
   bed: Bed | null;
+  /** What everybody walks on, all over the place. */
+  step: StepSound;
   nowAndThen: readonly Occasion[];
 }
 
@@ -48,6 +50,7 @@ const INDOORS: Place = {
   music: { level: 1, low: 500 },
   // Whoever is in there makes the noise.
   bed: null,
+  step: "step_wood",
   nowAndThen: [],
 };
 
@@ -56,6 +59,7 @@ export const PLACES: Record<RegionType, Place> = {
     echo: null,
     music: { level: 1, low: 20_000 },
     bed: { pitch: 450, closeness: 0.5, level: 0.035, sway: 0.9 },
+    step: "step_grass",
     nowAndThen: [{ sound: "bird", every: [5, 20], distance: [5, 18] }],
   },
   house: INDOORS,
@@ -64,6 +68,7 @@ export const PLACES: Record<RegionType, Place> = {
     echo: { seconds: 1.8, delay: 0.025, low: 2400, level: 0.7 },
     music: { level: 1.4, low: 170 },
     bed: { pitch: 110, closeness: 0.8, level: 0.2, sway: 0.5 },
+    step: "step_stone",
     nowAndThen: [
       { sound: "drip", every: [2, 9], distance: [3, 16] },
       { sound: "stones", every: [25, 80], distance: [8, 18] },

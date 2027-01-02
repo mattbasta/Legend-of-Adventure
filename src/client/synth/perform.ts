@@ -14,6 +14,8 @@ export interface Cause {
   args?: { [arg in SoundArg]?: number };
   /** That of whoever makes it, if they have one. */
   voice?: Tweak | null;
+  /** Anything else about it, such as what is on a foot. */
+  tweak?: Tweak;
 }
 
 /**
@@ -22,11 +24,11 @@ export interface Cause {
  */
 export function perform(
   patch: Patch,
-  { args = {}, voice = null }: Cause,
+  { args = {}, voice = null, tweak: more = {} }: Cause,
   letters: Letters | null,
   sampleRate: number,
 ): Float32Array<ArrayBuffer> {
-  const tweak = addTweaks(chance(patch.vary), tweakBy(patch, args));
+  const tweak = addTweaks(chance(patch.vary), tweakBy(patch, args), more);
   const words = wordsOf(patch);
   const word = words[Math.floor(Math.random() * words.length)];
   const spoken =

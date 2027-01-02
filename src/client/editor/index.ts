@@ -8,6 +8,7 @@ import { RegionType } from "../../shared/regionType.ts";
 import { type Voice, VOICES } from "../../shared/voices.ts";
 import { SOUND_ARGS, type SoundArg } from "../../shared/worldSounds.ts";
 import * as audio from "../audio.ts";
+import { FOOTWEAR, type Footwear } from "../footsteps.ts";
 import { HEARD_EFFECTS, hearingWith } from "../hearing.ts";
 import { loadLetters } from "../letters.ts";
 import type { Channel, Playing } from "../mixer.ts";
@@ -19,6 +20,7 @@ import {
   SOUNDS,
   SOUND_NAMES,
   type SoundName,
+  STEP_SOUNDS,
 } from "../soundTable.ts";
 import { GAME_PATCHES, isChanged, type Patches } from "../synth/gamePatches.ts";
 import {
@@ -189,20 +191,28 @@ const listening = {
   state: "",
   tiles: 0,
   voice: "player",
+  footwear: "shoes",
   args: { weight: 0.5, force: 0.5 } satisfies Record<SoundArg, number>,
 };
 
 const isVoice = (name: string): name is keyof typeof VOICES =>
   Object.hasOwn(VOICES, name);
 
+const isStep = (name: SoundName) =>
+  (STEP_SOUNDS as readonly string[]).includes(name);
+
 const cause = (): Cause => ({
   args: listening.args,
+  tweak: isStep(selected) ? FOOTWEAR[listening.footwear as Footwear] : {},
   voice: isVoice(listening.voice) ? VOICES[listening.voice] : null,
 });
 
-/** What the server says along with a sound. */
+/** What is said along with a sound: by the server, but for steps. */
 const argsOf = (name: SoundName): readonly SoundArg[] =>
-  (SOUND_ARGS as { [name in SoundName]?: readonly SoundArg[] })[name] ?? [];
+  isStep(name)
+    ? ["weight"]
+    : ((SOUND_ARGS as { [name in SoundName]?: readonly SoundArg[] })[name] ??
+      []);
 
 const ARGS: Record<SoundArg, { label: string; most: string; least: string }> = {
   weight: {
@@ -245,7 +255,7 @@ function listen(change: Partial<typeof listening>) {
 }
 
 function choice(
-  name: "place" | "state" | "voice",
+  name: "place" | "state" | "voice" | "footwear",
   label: string,
   none: string | null,
   options: readonly string[],
@@ -280,6 +290,9 @@ function listeningView() {
       choice("place", "Where", "nowhere", places),
       choice("state", "While", "all is well", states),
       hasWords && choice("voice", "From", "nobody", Object.keys(VOICES)),
+      !isTalking &&
+        isStep(selected) &&
+        choice("footwear", "Feet", null, Object.keys(FOOTWEAR)),
       slider("tiles", DISTANCE, listening.tiles, false, (tiles) =>
         listen({ tiles }),
       ),

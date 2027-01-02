@@ -29,7 +29,7 @@ export const WORLD_SOUNDS = [
 
 export type WorldSound = (typeof WORLD_SOUNDS)[number];
 
-/** What a sound can be told about what happened. */
+/** What a sound can be told about what happened, by the server or by the client. */
 export type SoundArg = "weight" | "force";
 
 /**

@@ -256,12 +256,23 @@ Each type of region has a scene, in `places.ts`:
 - **`level` has a `kind`** for the client to know the type of region. Before it only
   got a tileset, which houses and shops share.
 - **Indoors makes no noise of its own.** That is for whoever is in there: what they
-  say now, and their footsteps later.
+  say, and their footsteps.
 
 **Ambience** is played by each client on its own, and no two players hear the same
 drip. A drip is an ordinary patch at a random spot around you, so it gets its echo and
 its direction for free. What is always there is a loop of filtered noise, that comes
 and goes on two slow waves.
+
+**Footsteps** are made up by each client as well, out of what it knows anyway: who is
+moving, and what type they are. `footsteps.ts` has a list of how each type walks, and
+whoever is not in it is silent. The ground is one sound for each kind of region, to
+which the weight of the walker and what is on their feet are tweaks. Starting to walk
+puts a foot down within a third of a step, and stopping in between never makes them
+come faster. They carry 10 tiles. In a crowd, steps that fall together are heard as one,
+but your own are never left out, since a gap in those would stand out.
+
+One sound for each tile, so that paving and grass differ, can follow once the terrain
+has settled. It only changes where `sound.ts` looks up the ground.
 
 **Rain** is the same: a loop of noise and many small drops, and muffled indoors. The
 sound is easy. But rain has to be the same for everybody and be seen as well as heard,
@@ -373,7 +384,7 @@ only by ear, so both go into `test/SMOKE.md`.
 
 Tracked on their own:
 
-- **Footsteps** by what you walk on, for yourself only. After the graphics are redone,
+- **Footsteps by tile**, instead of by kind of region. After the graphics are redone,
   which will change the tiles they depend on.
 - **Potion of helium**: an effect that is a tweak to your own voice, which everybody
   hears.

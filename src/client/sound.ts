@@ -4,6 +4,7 @@ import * as audio from "./audio.ts";
 import * as comm from "./comm.ts";
 import { LOW_HEALTH } from "./constants.ts";
 import * as entities from "./entities.ts";
+import { FOOTWEAR, Strides } from "./footsteps.ts";
 import { Heart } from "./heart.ts";
 import { hearingWith } from "./hearing.ts";
 import { loadLetters } from "./letters.ts";
@@ -37,6 +38,8 @@ const DEATH_SECONDS = 0.8;
 const TALK_VOLUME = 0.6;
 /** How far a voice carries, as a part of how far a sound does. */
 const TALK_REACH = 0.5;
+/** The same for footsteps, which there are many of. */
+const STEP_REACH = 0.4;
 /** Of somebody who is cut off. */
 const CUT_SECONDS = 0.04;
 
@@ -167,7 +170,7 @@ comm.connection.on("disconnected", () => enter(null));
 
 // ----- playing -------------------------------------------------------------
 
-const crowd = new Crowd<`${Channel} ${SoundName}`>();
+const crowd = new Crowd<string>();
 
 /** Plays samples, the way they sound to the player right now. */
 function start(buffer: AudioBuffer, channel: Channel, heard: Heard) {
@@ -184,10 +187,13 @@ function play(
   channel: Channel,
   heard: Heard,
   cause: Cause = {},
+  /** Whoever should not be kept from making a sound by others who make the same. */
+  who = "",
 ) {
   // A tab can be open for hours before anybody allows it to make a sound.
   if (!audio.isRunning()) return;
-  if (!crowd.enter(`${channel} ${name}`, performance.now() / 1000)) return;
+  if (!crowd.enter(`${channel} ${name} ${who}`, performance.now() / 1000))
+    return;
   const isPlain = !cause.args && !cause.voice;
   const take = isPlain ? takes.take(name) : makeTake(name, cause);
   start(take, channel, heard)!.source.onended = () => crowd.leave();
@@ -220,6 +226,28 @@ comm.messages.on("sound", ({ origin, sound, x, y, args }) => {
 
 /** Plays what is not in the world, such as a click. */
 export const playClick = (name: OurSound) => play(name, "ours", HERE);
+
+// ----- walking -------------------------------------------------------------
+
+const strides = new Strides();
+
+/** Lets everybody who is on their way walk on for `ms`, and plays their steps. */
+export function walk(ms: number) {
+  const following = entities.getFollowing();
+  for (const [walker, steps] of strides.tick(ms, entities.getAll())) {
+    if (!kind) continue;
+    const [dx, dy] = [walker.x - following.x, walker.y - following.y];
+    const heard = heardFrom(dx, dy, hearing.reach * STEP_REACH);
+    if (!heard) continue;
+    const cause = {
+      args: { weight: steps.heft },
+      tweak: FOOTWEAR[steps.footwear],
+    };
+    // A gap in our own steps would stand out, and one in those of a crowd does not.
+    const who = walker === following ? walker.eid : "";
+    play(PLACES[kind].step, "sounds", heard, cause, who);
+  }
+}
 
 // ----- talking -------------------------------------------------------------
 
