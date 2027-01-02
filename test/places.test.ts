@@ -3,7 +3,7 @@ import { afterEach, describe, it } from "node:test";
 
 import { NowAndThen } from "../src/client/nowAndThen.ts";
 import { PLACES } from "../src/client/places.ts";
-import { AMBIENT_SOUNDS } from "../src/client/soundTable.ts";
+import { AMBIENT_SOUNDS, STEP_SOUNDS } from "../src/client/soundTable.ts";
 import { disposeAllRegions, getRegion } from "../src/regions.ts";
 import type { RegionType } from "../src/shared/regionType.ts";
 import { WorldType } from "../src/terrainGen/constants.ts";
@@ -33,6 +33,11 @@ describe("places", () => {
       assert.ok(distance[0] < distance[1] && distance[1] < 25, sound);
     }
   });
+});
+
+it("every kind of footstep is heard somewhere", () => {
+  const steps = new Set(Object.values(PLACES).map(({ step }) => step));
+  assert.deepEqual([...steps].sort(), [...STEP_SOUNDS]);
 });
 
 describe("NowAndThen", () => {

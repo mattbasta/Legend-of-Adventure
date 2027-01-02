@@ -1026,5 +1026,148 @@
       "bright": 0.2,
       "level": 2
     }
+  },
+  "step_grass": {
+    "layers": [
+      {
+        "wave": "noise",
+        "level": 0.25,
+        "attack": 0.012,
+        "decay": 0.075,
+        "pitch": 7000,
+        "low": 1500,
+        "lowSlide": -0.8,
+        "resonance": 0.2,
+        "high": 350
+      },
+      {
+        "wave": "noise",
+        "level": 0.14,
+        "at": 0.06,
+        "attack": 0.015,
+        "decay": 0.06,
+        "pitch": 9000,
+        "low": 2600,
+        "high": 700
+      },
+      {
+        "wave": "sine",
+        "level": 0.19,
+        "decay": 0.05,
+        "pitch": 95,
+        "slide": -9
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.2,
+      "bright": 0.35,
+      "level": 2
+    },
+    "args": {
+      "weight": {
+        "pitch": -4,
+        "length": 0.3,
+        "bright": -0.5,
+        "level": 5
+      }
+    }
+  },
+  "step_stone": {
+    "layers": [
+      {
+        "wave": "noise",
+        "level": 0.26,
+        "attack": 0.001,
+        "decay": 0.03,
+        "pitch": 8000,
+        "low": 2200,
+        "resonance": 0.45,
+        "high": 300
+      },
+      {
+        "wave": "triangle",
+        "level": 0.21,
+        "decay": 0.045,
+        "pitch": 190,
+        "slide": -8
+      },
+      {
+        "wave": "noise",
+        "level": 0.09,
+        "at": 0.06,
+        "attack": 0.006,
+        "decay": 0.045,
+        "pitch": 9000,
+        "low": 3200,
+        "high": 900
+      }
+    ],
+    "vary": {
+      "pitch": 2,
+      "length": 0.15,
+      "bright": 0.3,
+      "level": 2
+    },
+    "args": {
+      "weight": {
+        "pitch": -4,
+        "length": 0.3,
+        "bright": -0.5,
+        "level": 5
+      }
+    }
+  },
+  "step_wood": {
+    "layers": [
+      {
+        "wave": "triangle",
+        "level": 0.29,
+        "decay": 0.075,
+        "pitch": 150,
+        "slide": -5
+      },
+      {
+        "wave": "sine",
+        "level": 0.14,
+        "decay": 0.045,
+        "pitch": 330,
+        "slide": -3
+      },
+      {
+        "wave": "noise",
+        "level": 0.17,
+        "attack": 0.001,
+        "decay": 0.022,
+        "pitch": 6000,
+        "low": 1300,
+        "resonance": 0.3,
+        "high": 200
+      },
+      {
+        "wave": "noise",
+        "level": 0.06,
+        "at": 0.07,
+        "attack": 0.006,
+        "decay": 0.04,
+        "pitch": 6000,
+        "low": 1600,
+        "high": 400
+      }
+    ],
+    "vary": {
+      "pitch": 1.5,
+      "length": 0.15,
+      "bright": 0.3,
+      "level": 2
+    },
+    "args": {
+      "weight": {
+        "pitch": -4,
+        "length": 0.3,
+        "bright": -0.5,
+        "level": 5
+      }
+    }
   }
 }
