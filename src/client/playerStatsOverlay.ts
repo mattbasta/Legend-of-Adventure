@@ -60,6 +60,8 @@ keys.up.on("KeyL", useUp);
 keys.down.on("Space", useDown);
 keys.up.on("Space", useUp);
 
+keys.on("forgotten", useUp);
+
 /** Writes how many or how strong, on a shade that ends at `right`. */
 function drawLabel(text: string, right: number, top: number) {
   if (!canDrawLabels()) return;

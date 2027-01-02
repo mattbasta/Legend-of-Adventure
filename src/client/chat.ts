@@ -32,8 +32,12 @@ panels.on("changed", (open, before) => {
     // got around to taking the focus away.
     textbox.blur();
   }
-  // At once, as a phone only brings up its keyboard while it handles a press.
-  if (open === "chat") textbox.focus();
+  if (open === "chat") {
+    // The text field keeps what is let go of from here on to itself.
+    keys.forgetAll();
+    // At once, as a phone only brings up its keyboard while it handles a press.
+    textbox.focus();
+  }
 });
 
 level.on("pause", () => panels.close("chat"));

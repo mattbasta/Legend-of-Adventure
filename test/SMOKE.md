@@ -257,6 +257,11 @@ Before each of these, use `/tel 24 20 overworld,field:3:7`, `/giv p3`,
 - [ ] Hold a direction and switch to another tab: in a second window you see the
       first player stop at once. Come back a minute later: it has not moved, and
       the animals and people around are where the second window shows them
+- [ ] Hold a direction, click on another window next to the game, and let go: the
+      player stops as soon as the other window has the keyboard. The same when you
+      press T and let go in the chat, and on a Mac when you let go while Cmd is down
+- [ ] Hold Space and press T, or click on another window: nothing is used, and the
+      brackets around the first slot are not left lit
 - [ ] Hold a direction into the next region: one new level, and no errors
 - [ ] Keep walking, also into the next region, while resizing the window, and
       right after a restart of the server: the scene never flickers to the page's

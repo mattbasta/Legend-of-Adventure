@@ -2,6 +2,7 @@ import EventTarget from "./events.ts";
 
 const keyUpHandler = new EventTarget<Record<string, [KeyboardEvent]>>();
 const keyDownHandler = new EventTarget<Record<string, [KeyboardEvent]>>();
+const events = new EventTarget<{ forgotten: [] }>();
 
 export const keys = {
   leftArrow: false,
@@ -54,7 +55,11 @@ window.addEventListener("keydown", function (e) {
 });
 window.addEventListener("keyup", function (e) {
   keypress(e, false);
+  // Browsers on a Mac do not tell of keys that are let go of while Cmd is down.
+  if (e.key === "Meta") forgetAll();
 });
+// Whoever has the keyboard next is told what is let go of, and not us.
+window.addEventListener("blur", forgetAll);
 
 /** Lets go of the arrows, until they are pressed anew. */
 export function releaseArrows() {
@@ -64,5 +69,16 @@ export function releaseArrows() {
   keys.downArrow = false;
 }
 
+/**
+ * Lets go of every key, without doing what its release would have done. For when
+ * the game would not hear of that.
+ */
+export function forgetAll() {
+  releaseArrows();
+  pressed.clear();
+  events.fire("forgotten");
+}
+
 export const up = keyUpHandler;
 export const down = keyDownHandler;
+export const on = events.endpoint().on;
