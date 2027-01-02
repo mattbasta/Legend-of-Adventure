@@ -2,7 +2,6 @@
 //
 // `range(min, max)` stops short of `max`.
 
-import { WEAPON_RAW_PREFIXES } from "../../entities/constants.ts";
 import type * as rng from "../../rng.ts";
 import { EntityType } from "../../types.ts";
 import type { ChestContents, PotContents } from "../canvas.ts";
@@ -18,12 +17,28 @@ const POT_GUARD_ODDS = 1;
 
 const SWORD_MAX_LEVEL = 9;
 const POTIONS = 10;
-/** The last kind of food is never found. */
 const FOODS = 9;
 
-/** Any of them but the last, which is never found. */
+/**
+ * Every sword that has a picture. `spite`, `ether` and `ancie` are prefixes
+ * too, and go in here once they are drawn: until then nobody could see one.
+ */
+const SWORD_PREFIXES = [
+  "plain",
+  "forged",
+  "sharp",
+  "broad",
+  "old",
+  "leg",
+  "fla",
+  "agile",
+  "bane",
+  "ench",
+  "evil",
+] as const;
+
 const prefix = (r: rng.RNG) =>
-  WEAPON_RAW_PREFIXES[r.range(0, WEAPON_RAW_PREFIXES.length - 1)];
+  SWORD_PREFIXES[r.range(0, SWORD_PREFIXES.length)]!;
 
 /** A potion now and then, and otherwise something to eat. */
 const potionOrFood = (r: rng.RNG) =>

@@ -19,23 +19,6 @@ export const WEAPON_WEIGHTS: Record<string, number> = {
   ha: 1,
 };
 
-export const WEAPON_RAW_PREFIXES = [
-  "plain",
-  "forged",
-  "sharp",
-  "broad",
-  "old",
-  "leg",
-  "fla",
-  "agile",
-  "bane",
-  "ench",
-  "evil",
-  "spite",
-  "ether",
-  "ancie",
-];
-
 export const WEAPON_PREFIXES: Record<string, number> = {
   plain: 0,
   forged: 1,
