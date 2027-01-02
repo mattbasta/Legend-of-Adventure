@@ -79,6 +79,14 @@ describe("voices", () => {
     assert.ok(Math.max(...pitches) > VOICES.man.pitch + 0.8);
   });
 
+  it("are the same after a trip over the wire", () => {
+    // JSON has no -0, which is what a little less than nothing is rounded to.
+    for (let i = 0; i < 500; i++) {
+      const voice = voiceOf(VOICES.man, `entity${i}`);
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(voice)), voice);
+    }
+  });
+
   it("are told to whoever meets them, and not again at every turn", () => {
     const region = new FakeRegion();
     const child = region.place(new Child(region), 50, 50);
